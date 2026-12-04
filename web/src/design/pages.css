@@ -1,0 +1,1222 @@
+/*
+ * The second half of the design system: the components that only exist once a
+ * machine is on the page (preview, control surface, plate viewer, iris) and the
+ * five pages themselves.
+ *
+ * Same rules as components.css: radius 0 (2px on inputs), 1px hairlines for
+ * structure, no shadows, no gradients, and a fill only on the one primary
+ * action of a screen. Everything reads the room's tokens, so the same markup is
+ * correct on paper and in the darkroom.
+ */
+
+/* ── Skip link ─────────────────────────────────────────────────────────── */
+
+.skip {
+  position: absolute;
+  top: 0;
+  left: -9999px;
+  z-index: 200;
+  padding: var(--s-3) var(--s-4);
+  color: var(--bg);
+  background: var(--fg);
+}
+
+.skip:focus {
+  left: var(--page-margin);
+  top: var(--s-3);
+}
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+
+.page {
+  padding-block: var(--s-7) var(--s-9);
+}
+
+.masthead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding-block: var(--s-6) var(--s-7);
+}
+
+.masthead__title {
+  max-width: 13ch;
+}
+
+.section-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding-block: var(--s-6) var(--s-5);
+}
+
+/* ── Note: a sentence about the state of a page ────────────────────────── */
+
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  max-width: 62ch;
+  padding-block: var(--s-7);
+}
+
+.note__body {
+  margin: 0;
+}
+
+.note__action {
+  padding-top: var(--s-2);
+}
+
+/* ── Live preview ──────────────────────────────────────────────────────── */
+
+.preview {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--bg-2);
+  border: var(--hair) solid var(--hairline);
+}
+
+.preview__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.preview--broken .preview__img {
+  display: none;
+}
+
+.preview__empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* The specimen page shows the frame exactly as the machine sent it. */
+.preview--plate {
+  aspect-ratio: auto;
+  background: transparent;
+  border: 0;
+}
+
+.preview--plate .preview__img {
+  height: auto;
+  object-fit: contain;
+  border: var(--hair) solid var(--hairline);
+}
+
+.preview--plate.preview--broken {
+  aspect-ratio: 16 / 10;
+  border: var(--hair) solid var(--hairline);
+}
+
+/* ── Index ─────────────────────────────────────────────────────────────── */
+
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-5);
+  padding-block: var(--s-4);
+}
+
+.filter__item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-block: 4px;
+  font-size: var(--t-13);
+  color: var(--fg-2);
+  border-bottom: var(--hair) solid transparent;
+  transition:
+    color var(--dur-state) var(--ease-in),
+    border-color var(--dur-state) var(--ease-in);
+}
+
+.filter__item:hover {
+  color: var(--fg);
+}
+
+.filter__item[aria-pressed='true'] {
+  color: var(--fg);
+  border-bottom-color: var(--fg);
+}
+
+.filter__count {
+  font-size: var(--t-11);
+  color: var(--fg-3);
+}
+
+.index__name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.index__title {
+  font-size: var(--t-18);
+  font-weight: 500;
+  letter-spacing: var(--track-head);
+}
+
+.index__model {
+  color: var(--fg-3);
+}
+
+/* An index is a table; on a narrow screen it scrolls rather than lie. */
+@media (max-width: 900px) {
+  .table {
+    overflow-x: auto;
+  }
+
+  .table__row {
+    min-width: 760px;
+  }
+}
+
+/* On a phone the index is still a table — one instrument per row, a hairline
+   between rows — but its columns fold: the frame, the name, where the machine
+   is, and what it costs. Nothing scrolls sideways. */
+.index__meta {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .index.table {
+    overflow-x: visible;
+  }
+
+  .index .table__row {
+    min-width: 0;
+    grid-template-columns: 96px minmax(0, 1fr) auto;
+    column-gap: var(--s-4);
+    row-gap: var(--s-2);
+    align-items: start;
+  }
+
+  .index .table__row--head {
+    display: none;
+  }
+
+  .index .table__cell--preview {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+  }
+
+  .index .table__cell--name {
+    grid-column: 2 / span 2;
+    grid-row: 1 / span 2;
+  }
+
+  .index .table__cell--price {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: start;
+    text-align: left;
+  }
+
+  .index .table__cell--status {
+    grid-column: 3;
+    grid-row: 3;
+  }
+
+  .index .table__cell--place,
+  .index .table__cell--kind,
+  .index .table__cell--latency {
+    display: none;
+  }
+
+  /* The row's link lives in the number cell: keep it reachable, not visible. */
+  .index .table__cell--no {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .index__meta {
+    display: block;
+    color: var(--fg-3);
+  }
+}
+
+/* ── Specimen ──────────────────────────────────────────────────────────── */
+
+.specimen {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  column-gap: var(--s-8);
+  align-items: start;
+  padding-block: var(--s-6) var(--s-8);
+}
+
+.specimen__stage {
+  position: sticky;
+  top: var(--s-5);
+}
+
+.specimen__caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-5);
+  padding-top: var(--s-3);
+}
+
+.specimen__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  min-width: 0;
+}
+
+.specimen__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.specimen__title {
+  font-size: var(--t-48);
+}
+
+.specimen__model {
+  color: var(--fg-3);
+}
+
+.specimen__description {
+  color: var(--fg-2);
+}
+
+@media (max-width: 1000px) {
+  .specimen {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--s-6);
+  }
+
+  .specimen__stage {
+    position: static;
+  }
+}
+
+.price {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.price .t-small {
+  color: var(--fg-3);
+}
+
+/* ── The key: duration, route, and the press-and-hold ──────────────────── */
+
+.key {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.duration {
+  display: flex;
+  border: var(--hair) solid var(--hairline);
+}
+
+.duration__option {
+  flex: 1 1 auto;
+  height: 40px;
+  padding-inline: var(--s-3);
+  font-family: var(--font-mono);
+  font-size: var(--t-13);
+  color: var(--fg-2);
+  border-left: var(--hair) solid var(--hairline);
+  transition:
+    color var(--dur-state) var(--ease-in),
+    background-color var(--dur-state) var(--ease-in);
+}
+
+.duration__option:first-child {
+  border-left: 0;
+}
+
+.duration__option:hover:not(:disabled) {
+  color: var(--fg);
+}
+
+.duration__option[aria-checked='true'] {
+  color: var(--bg);
+  background: var(--fg);
+}
+
+.duration__option:disabled {
+  color: var(--fg-3);
+  cursor: not-allowed;
+}
+
+.key__total {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  margin: 0;
+  font-size: var(--t-18);
+}
+
+.key__dot {
+  color: var(--fg-3);
+}
+
+.key__note,
+.key__fine {
+  margin: 0;
+}
+
+.key__fine {
+  color: var(--fg-3);
+}
+
+.hold {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  padding: var(--s-6) var(--s-5);
+  text-align: center;
+  border: var(--hair) solid var(--hairline);
+  /* A hold must not scroll the page or select the label on a touch screen. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: border-color var(--dur-state) var(--ease-in);
+}
+
+.hold:hover:not(:disabled) {
+  border-color: var(--fg);
+}
+
+.hold[data-phase='holding'],
+.hold[data-phase='paying'],
+.hold[data-phase='locked'] {
+  border-color: var(--accent);
+}
+
+.hold:disabled {
+  color: var(--fg-3);
+  cursor: not-allowed;
+}
+
+.hold__aperture {
+  margin-block: var(--s-1);
+}
+
+.hold__label {
+  font-size: var(--t-24);
+  font-weight: 500;
+  letter-spacing: var(--track-head);
+}
+
+.hold__hint {
+  max-width: 36ch;
+  color: var(--fg-3);
+}
+
+.renew {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.renew__hint {
+  margin: 0;
+  color: var(--fg-3);
+}
+
+/* ── Facts ─────────────────────────────────────────────────────────────── */
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--s-4) var(--s-5);
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fact dd {
+  margin: 0;
+  font-size: var(--t-15);
+}
+
+/* ── Plates ────────────────────────────────────────────────────────────── */
+
+.fieldlog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+}
+
+.fieldlog__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding-top: var(--s-6);
+}
+
+.plates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--s-7) var(--s-6);
+}
+
+/* ── Plate viewer ──────────────────────────────────────────────────────── */
+
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: start center;
+  padding: var(--s-6) var(--page-margin);
+  overflow: auto;
+  background: var(--bg);
+}
+
+.viewer__sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  width: min(1100px, 100%);
+}
+
+.viewer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding-bottom: var(--s-3);
+  border-bottom: var(--hair) solid var(--hairline);
+}
+
+.viewer__img {
+  width: 100%;
+  height: auto;
+  border: var(--hair) solid var(--hairline);
+}
+
+.viewer__meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  max-width: 720px;
+}
+
+.viewer__caption {
+  margin: 0;
+  font-size: var(--t-24);
+}
+
+.viewer__rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.viewer__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding-block: 6px;
+  font-size: var(--t-13);
+  border-bottom: var(--hair) solid var(--hairline);
+}
+
+.viewer__row dt {
+  color: var(--fg-2);
+}
+
+.viewer__row dd {
+  margin: 0;
+  text-align: right;
+}
+
+.viewer__state-label {
+  padding-top: var(--s-3);
+}
+
+/* ── Iris: the move between the two rooms ──────────────────────────────── */
+
+.iris {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* ── Switch ────────────────────────────────────────────────────────────── */
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  text-align: left;
+}
+
+.switch__track {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 18px;
+  border: var(--hair) solid var(--fg);
+  transition: background-color var(--dur-state) var(--ease-in);
+}
+
+.switch__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  background: var(--fg);
+  transition: transform var(--dur-state) var(--ease-in);
+}
+
+.switch[aria-checked='true'] .switch__track {
+  background: var(--fg);
+}
+
+.switch[aria-checked='true'] .switch__thumb {
+  background: var(--bg);
+  transform: translateX(16px);
+}
+
+.switch__label {
+  font-size: var(--t-15);
+}
+
+.switch__state {
+  font-size: var(--t-13);
+  color: var(--fg-2);
+}
+
+.switch:disabled {
+  color: var(--fg-3);
+  cursor: not-allowed;
+}
+
+.switch:disabled .switch__track {
+  border-color: var(--fg-3);
+}
+
+.switch:disabled .switch__thumb {
+  background: var(--fg-3);
+}
+
+/* ── Control surface ───────────────────────────────────────────────────── */
+
+.surface {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+
+.surface__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.surface__items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.control {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.control__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.control__label {
+  font-size: var(--t-13);
+  color: var(--fg-2);
+}
+
+.control--critical .control__label {
+  color: var(--fg);
+}
+
+.control__read {
+  font-size: var(--t-13);
+  transition: color var(--dur-state) var(--ease-in);
+}
+
+/* The acknowledgement: the machine answered, and here is how fast. */
+.control--flash .control__read {
+  color: var(--accent);
+}
+
+.control__critical {
+  margin-left: var(--s-2);
+  color: var(--accent);
+}
+
+.control__hint,
+.control__ack {
+  margin: 0;
+  font-size: var(--t-13);
+  color: var(--fg-3);
+}
+
+.control__ack {
+  font-size: var(--t-11);
+}
+
+.control__action {
+  align-self: flex-start;
+}
+
+/* A range is a hairline with a mark on it, like a slider on an instrument. */
+.control__range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.control__range::-webkit-slider-runnable-track {
+  height: 1px;
+  background: var(--fg);
+}
+
+.control__range::-moz-range-track {
+  height: 1px;
+  background: var(--fg);
+}
+
+.control__range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 3px;
+  height: 16px;
+  margin-top: -7.5px;
+  background: var(--fg);
+  border: 0;
+  border-radius: 0;
+}
+
+.control__range::-moz-range-thumb {
+  width: 3px;
+  height: 16px;
+  background: var(--fg);
+  border: 0;
+  border-radius: 0;
+}
+
+.control__range:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  border: var(--hair) solid var(--hairline);
+}
+
+.segmented__option {
+  flex: 1 1 auto;
+  min-height: 32px;
+  padding: 6px 10px;
+  font-size: var(--t-13);
+  color: var(--fg-2);
+  border-left: var(--hair) solid var(--hairline);
+  transition:
+    color var(--dur-state) var(--ease-in),
+    background-color var(--dur-state) var(--ease-in);
+}
+
+.segmented__option:first-child {
+  border-left: 0;
+}
+
+.segmented__option:hover:not(:disabled) {
+  color: var(--fg);
+}
+
+.segmented__option[aria-checked='true'] {
+  color: var(--bg);
+  background: var(--fg);
+}
+
+.segmented__option:disabled {
+  color: var(--fg-3);
+  cursor: not-allowed;
+}
+
+.pad {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.pad__field {
+  position: relative;
+  width: 100%;
+  max-width: 260px;
+  aspect-ratio: 1 / 1;
+  border: var(--hair) solid var(--hairline);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.pad__cross {
+  position: absolute;
+  background: var(--hairline);
+}
+
+.pad__cross--h {
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 1px;
+}
+
+.pad__cross--v {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+}
+
+.pad__mark {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -5px 0 0 -5px;
+  background: transparent;
+  border: var(--hair) solid var(--accent);
+  border-radius: 50%;
+}
+
+.pad__axes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.pad__axis {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 76px;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.pad__axis-value {
+  font-size: var(--t-13);
+  text-align: right;
+}
+
+/* ── Cockpit ───────────────────────────────────────────────────────────── */
+
+.cockpit {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.cockpit__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-5);
+  min-height: 56px;
+  padding-inline: var(--page-margin);
+  border-bottom: var(--hair) solid var(--hairline);
+}
+
+.cockpit__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--t-15);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.cockpit__state {
+  margin-left: auto;
+}
+
+.cockpit__latency {
+  display: inline-flex;
+  gap: var(--s-5);
+  padding-left: var(--s-5);
+  border-left: var(--hair) solid var(--hairline);
+}
+
+.cockpit__body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 400px;
+}
+
+.cockpit__stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+  padding: var(--s-5) var(--page-margin);
+}
+
+.cockpit__side {
+  display: flex;
+  flex-direction: column;
+  border-left: var(--hair) solid var(--hairline);
+}
+
+@media (max-width: 1000px) {
+  .cockpit__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cockpit__side {
+    border-top: var(--hair) solid var(--hairline);
+    border-left: 0;
+  }
+
+  .cockpit__state {
+    margin-left: 0;
+  }
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 320px;
+  background: var(--bg-2);
+  border: var(--hair) solid var(--hairline);
+}
+
+.stage__video {
+  width: 100%;
+  height: auto;
+  max-height: calc(100vh - 220px);
+  object-fit: contain;
+  background: #000;
+}
+
+.stage__wait {
+  position: absolute;
+}
+
+/* The lease is over: the machine's aperture, closed, where the image was. */
+.stage__parked {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-4);
+  padding: var(--s-7) var(--s-5);
+  color: var(--fg-2);
+}
+
+.stage__parked p {
+  margin: 0;
+}
+
+.firstlight {
+  margin: 0;
+  font-size: var(--t-13);
+  color: var(--fg-2);
+}
+
+.fault {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-2);
+  padding: var(--s-4);
+  border: var(--hair) solid var(--accent);
+}
+
+.fault__message {
+  margin: 0;
+  font-size: var(--t-18);
+}
+
+.fault__detail {
+  margin: 0;
+  color: var(--fg-3);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-5);
+  border-bottom: var(--hair) solid var(--hairline);
+}
+
+.panel--meter {
+  gap: var(--s-5);
+}
+
+/* The side column is narrow: the meter's actions belong underneath, not in a
+ * third column that squeezes the countdown into a wrap. */
+.panel--meter .meter {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.panel--meter .meter__actions {
+  grid-column: 1 / -1;
+}
+
+.meter__through {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.readout {
+  display: flex;
+  flex-direction: column;
+}
+
+.readout__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding-block: 5px;
+  font-size: var(--t-13);
+  border-bottom: var(--hair) solid var(--hairline);
+}
+
+.readout__row dt {
+  color: var(--fg-2);
+}
+
+.readout__row dd {
+  margin: 0;
+  text-align: right;
+}
+
+.capture {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s-3);
+}
+
+.capture__field {
+  flex: 1;
+  min-width: 0;
+}
+
+.strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--s-4);
+}
+
+/* ── Receipt ───────────────────────────────────────────────────────────── */
+
+.receipt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  max-width: 620px;
+  padding: var(--s-6);
+  border: var(--hair) solid var(--hairline);
+}
+
+.receipt__headline {
+  margin: 0;
+}
+
+.receipt__rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.receipt__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding-block: 8px;
+  font-size: var(--t-13);
+  border-bottom: var(--hair) solid var(--hairline);
+}
+
+.receipt__row dt {
+  color: var(--fg-2);
+}
+
+.receipt__row dd {
+  margin: 0;
+  text-align: right;
+}
+
+.receipt__note {
+  margin: 0;
+  color: var(--fg-3);
+}
+
+.receipt__raw summary {
+  padding-block: 4px;
+  cursor: pointer;
+}
+
+.receipt__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  padding-top: var(--s-2);
+}
+
+/* ── Host ──────────────────────────────────────────────────────────────── */
+
+.host {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--s-8);
+  padding-block: var(--s-7);
+}
+
+@media (max-width: 1000px) {
+  .host {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-6);
+}
+
+@media (max-width: 640px) {
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding-top: var(--s-3);
+  border-top: var(--hair) solid var(--hairline);
+}
+
+.step__no {
+  font-size: var(--t-13);
+  color: var(--fg-3);
+}
+
+.step__title {
+  margin: 0;
+}
+
+.step .t-small {
+  color: var(--fg-2);
+}
+
+.host__open {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+  padding: var(--s-5);
+  border: var(--hair) solid var(--hairline);
+}
+
+.host__open .t-small {
+  color: var(--fg-3);
+}
+
+.qr {
+  border: var(--hair) solid var(--hairline);
+}
+
+.host__url {
+  margin: 0;
+  font-size: var(--t-13);
+  word-break: break-all;
+}
+
+.ledger,
+.network {
+  padding-bottom: var(--s-7);
+}
+
+.ledger__figures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s-6) var(--s-8);
+  padding-bottom: var(--s-6);
+}
+
+.ledger__figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.ledger__table {
+  margin-bottom: var(--s-6);
+}
+
+.ledger__sub {
+  padding-block: var(--s-2) var(--s-3);
+}
+
+.network__note {
+  margin: 0;
+  padding-bottom: var(--s-4);
+  color: var(--fg-3);
+}
+
+/* ── Footer ────────────────────────────────────────────────────────────── */
+
+.site-footer {
+  border-top: var(--hair) solid var(--hairline);
+}
+
+.site-footer__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-6);
+  min-height: 72px;
+  padding-block: var(--s-4);
+}
+
+.site-footer__mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-13);
+}

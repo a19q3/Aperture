@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# builds
+dist/
+*.tsbuildinfo
+
+# runtime state (disposable: `pnpm reset`)
+server/data/
+
+# local TLS material for the phone path (`pnpm tls`)
+server/tls/
+
+# self-hosted Fiber nodes: keys, chain data, logs
+fiber/nodes/
+fiber/bin/
+fiber/devnet/ckb-data/
+fiber/devnet/deployer.key
+
+# research scratch
+.research/
+
+# demo evidence is generated; the frames are kept as proof of the runs
+
+# environment
+.env
+.env.*
+!.env.example

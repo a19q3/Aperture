@@ -1,0 +1,238 @@
+/**
+ * Storage: `node:sqlite` (no native dependency) with the four tables from
+ * docs/04-architecture.md §6 — devices, leases, payments, captures.
+ *
+ * The database is disposable (`pnpm reset` wipes `server/data`), but it is not
+ * stateless: hold-invoice preimages live in `payments.preimage` so a lease can
+ * still be settled or cancelled after a restart. The file is therefore created
+ * with owner-only permissions, and preimages are never selected into anything
+ * that leaves the process.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+export type SqlParam = null | number | bigint | string | Uint8Array;
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS devices (
+  id                  TEXT PRIMARY KEY,
+  device_key          TEXT NOT NULL UNIQUE,
+  host_name           TEXT NOT NULL,
+  manifest_json       TEXT NOT NULL,
+  pricing_json        TEXT NOT NULL,
+  status              TEXT NOT NULL DEFAULT 'offline',
+  last_seen_at        INTEGER,
+  preview_updated_at  INTEGER,
+  current_lease_id    TEXT,
+  created_at          INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS leases (
+  id                            TEXT PRIMARY KEY,
+  device_id                     TEXT NOT NULL,
+  renter_id                     TEXT NOT NULL,
+  state                         TEXT NOT NULL,
+  price_per_second_shannons     TEXT NOT NULL,
+  purchased_seconds             INTEGER NOT NULL DEFAULT 0,
+  consumed_seconds              REAL NOT NULL DEFAULT 0,
+  total_shannons                TEXT NOT NULL DEFAULT '0',
+  settled_shannons              TEXT NOT NULL DEFAULT '0',
+  created_at                    INTEGER NOT NULL,
+  started_at                    INTEGER,
+  expires_at                    INTEGER,
+  ended_at                      INTEGER,
+  end_reason                    TEXT,
+  route_json                    TEXT,
+  auto_renew                    INTEGER NOT NULL DEFAULT 0,
+  auto_renew_budget_shannons    TEXT,
+  median_latency_ms             REAL
+);
+CREATE INDEX IF NOT EXISTS leases_device_idx ON leases (device_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS leases_state_idx ON leases (state);
+
+CREATE TABLE IF NOT EXISTS payments (
+  payment_hash      TEXT PRIMARY KEY,
+  lease_id          TEXT NOT NULL,
+  kind              TEXT NOT NULL DEFAULT 'lease',
+  invoice_address   TEXT NOT NULL,
+  amount_shannons   TEXT NOT NULL,
+  block_seconds     INTEGER NOT NULL DEFAULT 0,
+  status            TEXT NOT NULL,
+  fee_shannons      TEXT,
+  route_json        TEXT,
+  created_at        INTEGER NOT NULL,
+  resolved_at       INTEGER,
+  note              TEXT,
+  preimage          TEXT
+);
+CREATE INDEX IF NOT EXISTS payments_lease_idx ON payments (lease_id, created_at);
+
+CREATE TABLE IF NOT EXISTS captures (
+  id              TEXT PRIMARY KEY,
+  device_id       TEXT NOT NULL,
+  lease_id        TEXT NOT NULL,
+  plate           INTEGER NOT NULL,
+  caption         TEXT NOT NULL,
+  captured_at     INTEGER NOT NULL,
+  width           INTEGER NOT NULL,
+  height          INTEGER NOT NULL,
+  bytes           INTEGER NOT NULL,
+  telemetry_json  TEXT NOT NULL,
+  payment_hash    TEXT,
+  author          TEXT NOT NULL,
+  file_name       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS captures_device_idx ON captures (device_id, plate DESC);
+CREATE INDEX IF NOT EXISTS captures_lease_idx ON captures (lease_id);
+`;
+
+export interface DeviceRow {
+  id: string;
+  device_key: string;
+  host_name: string;
+  manifest_json: string;
+  pricing_json: string;
+  status: string;
+  last_seen_at: number | null;
+  preview_updated_at: number | null;
+  current_lease_id: string | null;
+  created_at: number;
+}
+
+export interface LeaseRow {
+  id: string;
+  device_id: string;
+  renter_id: string;
+  state: string;
+  price_per_second_shannons: string;
+  purchased_seconds: number;
+  consumed_seconds: number;
+  total_shannons: string;
+  settled_shannons: string;
+  created_at: number;
+  started_at: number | null;
+  expires_at: number | null;
+  ended_at: number | null;
+  end_reason: string | null;
+  route_json: string | null;
+  auto_renew: number;
+  auto_renew_budget_shannons: string | null;
+  median_latency_ms: number | null;
+}
+
+export interface PaymentRow {
+  payment_hash: string;
+  lease_id: string;
+  kind: string;
+  invoice_address: string;
+  amount_shannons: string;
+  block_seconds: number;
+  status: string;
+  fee_shannons: string | null;
+  route_json: string | null;
+  created_at: number;
+  resolved_at: number | null;
+  note: string | null;
+  /** Hold-invoice secret. Never leaves the process. */
+  preimage: string | null;
+}
+
+export interface CaptureRow {
+  id: string;
+  device_id: string;
+  lease_id: string;
+  plate: number;
+  caption: string;
+  captured_at: number;
+  width: number;
+  height: number;
+  bytes: number;
+  telemetry_json: string;
+  payment_hash: string | null;
+  author: string;
+  file_name: string;
+}
+
+let handle: DatabaseSync | null = null;
+let depth = 0;
+
+export function openDatabase(dbPath: string): DatabaseSync {
+  if (handle) return handle;
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  const db = new DatabaseSync(dbPath);
+  // WAL keeps readers (the ledger, the device list) from blocking the lease
+  // state machine's writes.
+  db.exec('PRAGMA journal_mode = WAL;');
+  db.exec('PRAGMA foreign_keys = ON;');
+  db.exec('PRAGMA busy_timeout = 5000;');
+  db.exec(SCHEMA);
+  restrictPermissions(dbPath);
+  handle = db;
+  return db;
+}
+
+function restrictPermissions(dbPath: string): void {
+  for (const suffix of ['', '-wal', '-shm']) {
+    const file = `${dbPath}${suffix}`;
+    try {
+      if (fs.existsSync(file)) fs.chmodSync(file, 0o600);
+    } catch {
+      // Best effort: a filesystem that refuses chmod must not stop the server.
+    }
+  }
+}
+
+export function database(): DatabaseSync {
+  if (!handle) throw new Error('database not opened: call openDatabase() first');
+  return handle;
+}
+
+export function closeDatabase(): void {
+  handle?.close();
+  handle = null;
+}
+
+export function all<T>(sql: string, ...params: SqlParam[]): T[] {
+  return database().prepare(sql).all(...params) as unknown as T[];
+}
+
+export function one<T>(sql: string, ...params: SqlParam[]): T | undefined {
+  return database().prepare(sql).get(...params) as unknown as T | undefined;
+}
+
+export function run(sql: string, ...params: SqlParam[]): { changes: number } {
+  const result = database().prepare(sql).run(...params);
+  return { changes: Number(result.changes) };
+}
+
+/**
+ * Run `fn` inside a transaction. Nested calls join the outer transaction so a
+ * state transition and its payment rows commit together.
+ */
+export function transaction<T>(fn: () => T): T {
+  const db = database();
+  if (depth > 0) return fn();
+  db.exec('BEGIN IMMEDIATE');
+  depth += 1;
+  try {
+    const result = fn();
+    db.exec('COMMIT');
+    return result;
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  } finally {
+    depth -= 1;
+  }
+}
+
+/** Parse a JSON column that is known to be well-formed; a corrupt row must not crash a request. */
+export function parseJson<T>(raw: string | null, fallback: T): T {
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}

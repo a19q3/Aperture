@@ -1,0 +1,487 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { formatDuration, type Capture, type Lease, type RoutePreview } from '@aperture/shared';
+import { AutoRenew } from '../components/AutoRenew';
+import { useIris } from '../components/Iris';
+import { LivePreview } from '../components/LivePreview';
+import { PageNote } from '../components/PageNote';
+import { PlateViewer } from '../components/PlateViewer';
+import { Aperture, Button, Label, Latency, Money, Plate, RouteDiagram, Rule, StatusDot } from '../design';
+import { api } from '../lib/api';
+import { describeFailure, describeUnavailable, type Failure } from '../lib/copy';
+import { formatState } from '../lib/format';
+import { usePoll } from '../lib/hooks';
+
+/**
+ * Frames 2 and 3 — The Specimen and The Key.
+ *
+ * The left column is the machine as it is right now; the right column is the
+ * decision. Taking control is a press and a hold, not a click: the invoice is
+ * issued when the press begins, the payment leaves after the hold has lasted a
+ * moment, and letting go at any point before the funds lock cancels the
+ * invoice, so nothing is charged. You do not rent a machine by accident.
+ */
+
+/** How long the press must last before the payment is allowed to leave. */
+const HOLD_COMMIT_MS = 700;
+/** Roughly how long a three-hop Fiber payment takes to lock, for the travelling hairline. */
+const TRAVEL_MS = 4200;
+
+type HoldPhase = 'idle' | 'holding' | 'paying' | 'locked';
+
+/** 0 → 1 while the payment travels; it stops short of 1 until the funds lock. */
+function useTravel(active: boolean, durationMs: number): number {
+  const [progress, setProgress] = useState(0);
+  useEffect(() => {
+    if (!active) {
+      setProgress(0);
+      return;
+    }
+    const start = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / durationMs);
+      setProgress(Math.min(0.94, t));
+      if (t < 1) frame = window.requestAnimationFrame(step);
+    };
+    frame = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(frame);
+  }, [active, durationMs]);
+  return progress;
+}
+
+export function DevicePage() {
+  const { deviceId = '' } = useParams();
+  const iris = useIris();
+
+  const detail = usePoll(() => api.device(deviceId), 3000, deviceId);
+  const device = detail.data?.device ?? null;
+
+  const [seconds, setSeconds] = useState<number | null>(null);
+  const quote = usePoll(() => api.quote(deviceId, seconds ?? 60), null, `${deviceId}:${seconds ?? ''}`);
+
+  const [autoRenew, setAutoRenew] = useState(false);
+  const [budgetShannons, setBudgetShannons] = useState<string | null>(null);
+
+  const [hold, setHold] = useState<HoldPhase>('idle');
+  const [route, setRoute] = useState<RoutePreview | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const [released, setReleased] = useState<string | null>(null);
+  const [openPlate, setOpenPlate] = useState<Capture | null>(null);
+
+  const holdRef = useRef<HoldPhase>('idle');
+  const leaseRef = useRef<Lease | null>(null);
+  const payTimer = useRef<number | null>(null);
+  const mounted = useRef(true);
+  /** Bumped on every press and every release: a response from an older press is stale. */
+  const pressRef = useRef(0);
+
+  useEffect(
+    () => () => {
+      mounted.current = false;
+      if (payTimer.current !== null) window.clearTimeout(payTimer.current);
+    },
+    [],
+  );
+
+  const setPhase = useCallback((phase: HoldPhase) => {
+    holdRef.current = phase;
+    if (mounted.current) setHold(phase);
+  }, []);
+
+  /** A function, so TypeScript does not narrow the ref across an await. */
+  const currentPhase = useCallback((): HoldPhase => holdRef.current, []);
+
+  const durations = useMemo(() => {
+    if (!device) return [];
+    const { minBlockSeconds, maxBlockSeconds } = device.pricing;
+    const candidates = [minBlockSeconds, 60, 120, 300, 600].filter((s) => s >= minBlockSeconds && s <= maxBlockSeconds);
+    return [...new Set(candidates)].sort((a, b) => a - b);
+  }, [device]);
+
+  useEffect(() => {
+    if (durations.length === 0) return;
+    setSeconds((current) => {
+      if (current !== null && durations.includes(current)) return current;
+      return durations.includes(120) ? 120 : (durations[0] ?? 60);
+    });
+  }, [durations]);
+
+  const blockSeconds = seconds ?? durations[0] ?? 60;
+  const pricePerSecond = BigInt(device?.pricing.pricePerSecondShannons ?? '0');
+  const blockShannons = (pricePerSecond * BigInt(blockSeconds)).toString();
+  const defaultBudgetShannons = (pricePerSecond * BigInt(blockSeconds) * 10n).toString();
+
+  const shownRoute = route ?? quote.data?.route ?? null;
+  const travel = useTravel(hold === 'paying', TRAVEL_MS);
+
+  const abort = useCallback(async (leaseId: string) => {
+    try {
+      await api.abortLease(leaseId);
+    } catch {
+      // The lease may already be gone, or the funds may have locked first; the
+      // payment path below reports that case.
+    }
+  }, []);
+
+  const pay = useCallback(
+    async (leaseId: string) => {
+      try {
+        const paid = await api.payLease(leaseId);
+        if (currentPhase() === 'idle') {
+          // Let go a moment too late: the funds locked anyway, so the time is
+          // the renter's and the honest thing is to hand them the cockpit.
+          if (mounted.current) setReleased('The payment locked a moment before you let go. Opening the cockpit.');
+        }
+        setPhase('locked');
+        iris.transition(`/cockpit/${paid.id}`, 'darkroom');
+      } catch (error) {
+        if (currentPhase() === 'idle') return; // Expected: the invoice was cancelled.
+        if (mounted.current) setFailure(describeFailure(error));
+        setPhase('idle');
+      }
+    },
+    [currentPhase, iris, setPhase],
+  );
+
+  const begin = useCallback(async () => {
+    if (currentPhase() !== 'idle' || !deviceId) return;
+    setReleased(null);
+    setFailure(null);
+    setPhase('holding');
+    // A press that starts while an older invoice is still being issued must not
+    // inherit it: clear the reference and take a token of our own.
+    leaseRef.current = null;
+    const press = ++pressRef.current;
+
+    let created: Lease;
+    try {
+      const response = await api.createLease({
+        deviceId,
+        seconds: blockSeconds,
+        autoRenew,
+        ...(autoRenew && budgetShannons ? { autoRenewBudgetShannons: budgetShannons } : null),
+      });
+      created = response.lease;
+      if (pressRef.current !== press) {
+        // This press is over — the renter let go, or a newer press already
+        // holds the button — so this invoice belongs to nobody. Cancel it and
+        // leave the newer press alone.
+        void abort(created.id);
+        return;
+      }
+      leaseRef.current = created;
+      if (mounted.current) setRoute(response.route);
+    } catch (error) {
+      if (mounted.current) setFailure(describeFailure(error));
+      setPhase('idle');
+      return;
+    }
+
+    if (currentPhase() !== 'holding') {
+      // Released while the invoice was being issued: cancel it. Nothing was paid.
+      void abort(created.id);
+      return;
+    }
+
+    payTimer.current = window.setTimeout(() => {
+      payTimer.current = null;
+      if (currentPhase() !== 'holding' || pressRef.current !== press) return;
+      setPhase('paying');
+      void pay(created.id);
+    }, HOLD_COMMIT_MS);
+  }, [abort, autoRenew, blockSeconds, budgetShannons, currentPhase, deviceId, pay, setPhase]);
+
+  const end = useCallback(() => {
+    const phase = currentPhase();
+    if (phase !== 'holding' && phase !== 'paying') return;
+    // This press is over: an invoice still being issued for it belongs to nobody
+    // and is cancelled the moment the server answers.
+    pressRef.current += 1;
+    if (payTimer.current !== null) {
+      window.clearTimeout(payTimer.current);
+      payTimer.current = null;
+    }
+    setPhase('idle');
+    setReleased(
+      phase === 'holding'
+        ? 'Let go. The invoice is cancelled and nothing was charged.'
+        : 'Let go. The invoice is cancelled — nothing is charged, even though a payment was already in flight.',
+    );
+    const leaseId = leaseRef.current?.id;
+    if (leaseId) void abort(leaseId);
+  }, [abort, currentPhase, setPhase]);
+
+  if (detail.error && !detail.data) {
+    return (
+      <div className="shell page">
+        <PageNote label="Specimen" action={<Button to="/">Back to the index</Button>}>
+          This machine is not in the index. It may have been removed by its host.
+        </PageNote>
+      </div>
+    );
+  }
+
+  if (!device) {
+    return (
+      <div className="shell page">
+        <PageNote label="Specimen">Reading the instrument.</PageNote>
+      </div>
+    );
+  }
+
+  const { manifest, pricing, stats } = device;
+  const canLease = device.status === 'available';
+  const routeMissing = quote.data !== null && quote.data.route === null && shownRoute === null;
+  const fieldLog = [...(detail.data?.fieldLog ?? [])].sort((a, b) => b.capturedAt - a.capturedAt);
+
+  const apertureOpen = hold === 'idle' ? 0 : hold === 'holding' ? 0.12 : hold === 'paying' ? Math.max(0.12, travel) : 1;
+  const holdLabel =
+    hold === 'holding'
+      ? 'Keep holding'
+      : hold === 'paying'
+        ? 'Payment travelling'
+        : hold === 'locked'
+          ? 'Payment locked'
+          : 'Take control';
+  const holdHint =
+    hold === 'holding'
+      ? 'The invoice is issued. The payment leaves in a moment.'
+      : hold === 'paying'
+        ? 'Let go now and the invoice is cancelled: nothing is charged.'
+        : hold === 'locked'
+          ? 'The machine is being granted. Opening the cockpit.'
+          : 'Press and hold. Letting go before the payment leaves costs nothing.';
+
+  return (
+    <div className="page">
+      <div className="shell">
+        <div className="specimen">
+          <section className="specimen__stage" aria-label="Live preview">
+            <LivePreview device={device} fit="contain" className="preview--plate" testId="device-preview" />
+            <div className="specimen__caption">
+              <StatusDot status={device.status} testId="device-status" />
+              <span className="t-label">
+                {manifest.media.width} × {manifest.media.height} · {manifest.media.fps} fps
+              </span>
+              {manifest.simulation ? <span className="t-label t-signal">Simulation</span> : null}
+            </div>
+          </section>
+
+          <aside className="specimen__side">
+            <header className="specimen__head">
+              <Label as="p">
+                {manifest.kind} · {manifest.place.label}
+              </Label>
+              <h1 className="t-h1 specimen__title">{manifest.name}</h1>
+              {manifest.model !== manifest.name ? <p className="t-small specimen__model">{manifest.model}</p> : null}
+              <p className="t-body measure specimen__description">{manifest.description}</p>
+            </header>
+
+            <Rule />
+
+            <div className="price">
+              <Money shannons={pricing.pricePerSecondShannons} unit="CKB/s" size="lg" />
+              <p className="t-small">Your payment is held until the machine answers.</p>
+            </div>
+
+            {canLease ? (
+              <div className="key">
+                <div className="duration" role="radiogroup" aria-label="How long">
+                  {durations.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      role="radio"
+                      aria-checked={option === blockSeconds}
+                      className="duration__option"
+                      disabled={hold !== 'idle'}
+                      onClick={() => setSeconds(option)}
+                    >
+                      {formatDuration(option)}
+                    </button>
+                  ))}
+                </div>
+
+                <p className="key__total">
+                  <span className="t-mono">{formatDuration(blockSeconds)}</span>
+                  <span className="key__dot" aria-hidden="true">
+                    ·
+                  </span>
+                  <Money shannons={blockShannons} />
+                </p>
+
+                {shownRoute ? (
+                  <RouteDiagram
+                    hops={shownRoute.hops}
+                    progress={hold === 'paying' ? travel : hold === 'locked' ? 1 : null}
+                    feeShannons={shownRoute.feeShannons}
+                    totalShannons={shownRoute.totalShannons}
+                  />
+                ) : routeMissing ? (
+                  <p className="t-small t-signal" role="status">
+                    The payment network cannot reach this host yet, so nothing can be charged.
+                  </p>
+                ) : null}
+
+                <button
+                  type="button"
+                  className="hold"
+                  data-phase={hold}
+                  data-testid="take-control"
+                  disabled={!canLease || routeMissing || quote.error != null}
+                  aria-label="Take control. Press and hold."
+                  onPointerDown={(event) => {
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    void begin();
+                  }}
+                  onPointerUp={end}
+                  onPointerCancel={end}
+                  onKeyDown={(event) => {
+                    if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) {
+                      event.preventDefault();
+                      void begin();
+                    }
+                  }}
+                  onKeyUp={(event) => {
+                    if (event.key === ' ' || event.key === 'Enter') {
+                      event.preventDefault();
+                      end();
+                    }
+                  }}
+                  onBlur={end}
+                  onContextMenu={(event) => event.preventDefault()}
+                >
+                  <Aperture
+                    className="hold__aperture"
+                    open={apertureOpen}
+                    size={176}
+                    tone={hold === 'idle' ? 'ink' : 'signal'}
+                    label={`${holdLabel}. ${holdHint}`}
+                  >
+                    <img src={api.previewUrl(device.id, device.previewUpdatedAt ?? undefined)} alt="" />
+                  </Aperture>
+                  <span className="hold__label" aria-hidden="true">
+                    {holdLabel}
+                  </span>
+                  <span className="hold__hint t-small" aria-hidden="true">
+                    {holdHint}
+                  </span>
+                </button>
+
+                <AutoRenew
+                  checked={autoRenew}
+                  budgetShannons={budgetShannons}
+                  defaultBudgetShannons={defaultBudgetShannons}
+                  disabled={hold !== 'idle'}
+                  hint="Buys the next block by itself when the time runs low, up to a cap you set."
+                  onChange={(checked, budget) => {
+                    setAutoRenew(checked);
+                    setBudgetShannons(budget);
+                  }}
+                />
+
+                {released ? (
+                  <p className="key__note t-small" role="status" data-testid="released-note">
+                    {released}
+                  </p>
+                ) : null}
+                {failure ? (
+                  <p className="key__note t-small t-signal" role="alert" data-testid="take-control-failure">
+                    {failure.message}
+                  </p>
+                ) : null}
+                {quote.error ? (
+                  <p className="key__note t-small t-signal" role="alert">
+                    The price could not be quoted: {quote.error}
+                  </p>
+                ) : null}
+
+                <p className="key__fine t-small">{quote.data?.escrowNote ?? 'The payment is held until the machine delivers.'}</p>
+              </div>
+            ) : (
+              <PageNote label="Not available">{describeUnavailable(device.status)}</PageNote>
+            )}
+
+            <Rule />
+
+            <dl className="facts">
+              <div className="fact">
+                <dt>
+                  <Label as="span">Leases</Label>
+                </dt>
+                <dd className="t-mono">{stats.leases}</dd>
+              </div>
+              <div className="fact">
+                <dt>
+                  <Label as="span">Time leased</Label>
+                </dt>
+                <dd className="t-mono">{formatDuration(stats.seconds)}</dd>
+              </div>
+              <div className="fact">
+                <dt>
+                  <Label as="span">Plates</Label>
+                </dt>
+                <dd className="t-mono">{stats.captures}</dd>
+              </div>
+              <div className="fact">
+                <dt>
+                  <Label as="span">Median control</Label>
+                </dt>
+                <dd>
+                  <Latency ms={stats.medianLatencyMs} />
+                </dd>
+              </div>
+              <div className="fact">
+                <dt>
+                  <Label as="span">Host</Label>
+                </dt>
+                <dd>{device.hostName}</dd>
+              </div>
+            </dl>
+          </aside>
+        </div>
+
+        <section className="fieldlog" aria-labelledby="fieldlog-title">
+          <Rule weight="ink" />
+          <header className="fieldlog__head">
+            <h2 id="fieldlog-title" className="t-h3">
+              Field log
+            </h2>
+            <p className="t-small measure">
+              Every plate anyone has taken with this machine, numbered in the order it was taken. The log is public;
+              the frame is the machine&rsquo;s, the caption is the operator&rsquo;s.
+            </p>
+          </header>
+
+          {fieldLog.length === 0 ? (
+            <PageNote label="Field log">No plates yet. The first one is yours to take.</PageNote>
+          ) : (
+            <div className="plates">
+              {fieldLog.map((capture) => (
+                <Plate
+                  key={capture.id}
+                  capture={capture}
+                  imageUrl={api.captureImageUrl(capture.id)}
+                  state={formatState(manifest, capture.telemetry, 6)}
+                  deviceName={manifest.name}
+                  onOpen={() => setOpenPlate(capture)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {openPlate ? (
+        <PlateViewer
+          capture={openPlate}
+          imageUrl={api.captureImageUrl(openPlate.id)}
+          deviceName={manifest.name}
+          state={formatState(manifest, openPlate.telemetry, 10)}
+          onClose={() => setOpenPlate(null)}
+        />
+      ) : null}
+    </div>
+  );
+}

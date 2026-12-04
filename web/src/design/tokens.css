@@ -1,0 +1,105 @@
+/*
+ * Aperture design tokens.
+ *
+ * Every value here comes from docs/03-art-direction.md. The palette is the
+ * eleven named colours and nothing else; the type scale is the nine sizes in
+ * §3; the grid and motion numbers are §4 and §6. Nothing is invented except
+ * the two derived darkroom inks, which the art direction needs but does not
+ * name (secondary and tertiary type inside the cockpit).
+ */
+
+:root {
+  /* ── Palette ─────────────────────────────────────────────────────────── */
+  --paper: #f3f1ec;
+  --paper-2: #eae7e0;
+  --ink: #0c0c0e;
+  --ink-2: #5b5b62;
+  --ink-3: #8e8e96;
+  --rule: rgba(12, 12, 14, 0.14);
+  --signal: #e5431a;
+  --darkroom: #08080a;
+  --darkroom-2: #131316;
+  --darkroom-ink: #edebe6;
+  --darkroom-rule: rgba(237, 235, 230, 0.14);
+
+  /* Derived: the darkroom's secondary and tertiary type. */
+  --darkroom-ink-2: rgba(237, 235, 230, 0.7);
+  --darkroom-ink-3: rgba(237, 235, 230, 0.48);
+
+  /* ── Type ────────────────────────────────────────────────────────────── */
+  --font-sans: 'Instrument Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --font-serif: 'Instrument Serif', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+
+  --t-11: 11px;
+  --t-13: 13px;
+  --t-15: 15px;
+  --t-18: 18px;
+  --t-24: 24px;
+  --t-32: 32px;
+  --t-48: 48px;
+  --t-72: 72px;
+  --t-112: 112px;
+
+  --lh-display: 1.02;
+  --lh-head: 1.1;
+  --lh-snug: 1.3;
+  --lh-body: 1.55;
+
+  --track-display: -0.035em;
+  --track-head: -0.02em;
+  --track-label: 0.08em;
+
+  /* ── Space ───────────────────────────────────────────────────────────── */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+  --s-9: 96px;
+  --s-10: 128px;
+
+  /* ── Grid ────────────────────────────────────────────────────────────── */
+  --page-max: 1440px;
+  --cols: 12;
+  --gutter: 24px;
+  --page-margin: 32px;
+  --hair: 1px;
+
+  /* ── Motion ──────────────────────────────────────────────────────────── */
+  --dur-state: 180ms;
+  --dur-layout: 320ms;
+  --dur-aperture: 420ms;
+  --ease-in: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ── Rooms ───────────────────────────────────────────────────────────────
+   * Components never name a palette value directly. They read the room they
+   * are in, so the same component is correct on paper and in the darkroom. */
+  --bg: var(--paper);
+  --bg-2: var(--paper-2);
+  --fg: var(--ink);
+  --fg-2: var(--ink-2);
+  --fg-3: var(--ink-3);
+  --hairline: var(--rule);
+  --accent: var(--signal);
+}
+
+[data-room='darkroom'] {
+  --bg: var(--darkroom);
+  --bg-2: var(--darkroom-2);
+  --fg: var(--darkroom-ink);
+  --fg-2: var(--darkroom-ink-2);
+  --fg-3: var(--darkroom-ink-3);
+  --hairline: var(--darkroom-rule);
+}
+
+@media (max-width: 720px) {
+  :root {
+    --page-margin: 20px;
+    --gutter: 16px;
+  }
+}

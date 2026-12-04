@@ -1,0 +1,422 @@
+/**
+ * The REST API (docs/04-architecture.md §5).
+ *
+ * Errors are always `{ error, detail? }`. The status codes carry meaning:
+ * 409 the device is leased or offline, 402 the payment cannot be made, 503 the
+ * payment plane is not ready, 504 the machine did not answer a capture.
+ *
+ * Response shapes, for the web app:
+ *   GET  /api/devices            → { devices }
+ *   GET  /api/devices/:id        → { device, fieldLog, stats }
+ *   POST /api/devices/register   → { device, deviceKey }
+ *   PATCH /api/devices/:id       → { device }
+ *   GET  /api/quote              → LeaseQuote
+ *   POST /api/leases             → CreateLeaseResponse
+ *   GET  /api/leases/:id         → { lease }
+ *   POST /api/leases/:id/pay     → { lease }   (escrow locked; activation follows)
+ *   POST /api/leases/:id/abort   → { lease }
+ *   PATCH /api/leases/:id        → { lease }   (auto-renew and its budget)
+ *   POST /api/leases/:id/renew   → RenewLeaseResponse
+ *   POST /api/leases/:id/release → { lease }
+ *   POST /api/leases/:id/kill    → { lease }   (host only, device key)
+ *   POST /api/leases/:id/capture → { capture }
+ *   GET  /api/captures           → { captures }
+ *   GET  /api/ledger             → LedgerSummary
+ *   GET  /api/network            → NetworkStatus
+ *   GET  /api/health             → { ok, …, iceServers }
+ */
+import express, { type NextFunction, type Request, type Response, type Router } from 'express';
+import os from 'node:os';
+import { z } from 'zod';
+import type { CreateLeaseRequest, DeviceManifest, LeaseQuote } from '@aperture/shared';
+import { tlsEnabled, type Config } from '../config.js';
+import type { DeviceRegistry } from '../devices/registry.js';
+import { DeviceManifestSchema, ManifestPatchSchema, PricingPatchSchema } from '../devices/manifest.js';
+import { LeaseError, type LeaseManager } from '../leases/manager.js';
+import { PaymentError, type PaymentService } from '../payments/service.js';
+import { CaptureError, type RealtimeHub } from '../realtime/hub.js';
+import type { CaptureStore } from '../captures/store.js';
+import { ledgerSummary } from '../ledger.js';
+
+export interface RouteDeps {
+  config: Config;
+  registry: DeviceRegistry;
+  manager: LeaseManager;
+  payments: PaymentService;
+  captures: CaptureStore;
+  hub: RealtimeHub;
+  startedAt: number;
+}
+
+const RegisterBodySchema = z.object({
+  manifest: DeviceManifestSchema,
+  pricing: PricingPatchSchema.optional(),
+  hostName: z.string().max(80).optional(),
+  deviceKey: z.string().min(8).max(200).optional(),
+});
+
+const PatchDeviceBodySchema = z.object({
+  manifest: ManifestPatchSchema.optional(),
+  pricing: PricingPatchSchema.optional(),
+  hostName: z.string().max(80).optional(),
+});
+
+const CreateLeaseBodySchema = z.object({
+  deviceId: z.string().min(1),
+  seconds: z.number().positive(),
+  autoRenew: z.boolean().optional(),
+  autoRenewBudgetShannons: z.string().regex(/^\d+$/).optional(),
+});
+
+const RenewBodySchema = z.object({ seconds: z.number().positive().optional() });
+
+const PatchLeaseBodySchema = z.object({
+  autoRenew: z.boolean(),
+  autoRenewBudgetShannons: z.string().regex(/^\d+$/).nullable().optional(),
+});
+
+const CaptureBodySchema = z.object({ caption: z.string().max(280).optional() });
+
+const ESCROW_NOTE =
+  'The payment is held in a Fiber HTLC on the host node. It settles only when the machine delivers; ' +
+  'if the machine fails, the invoice is cancelled and nothing is charged.';
+
+/** Where the agent page can be opened from another device on the same network. */
+function lanAgentUrls(config: Config): string[] {
+  const scheme = tlsEnabled(config) ? 'https' : 'http';
+  const urls: string[] = [];
+  for (const entries of Object.values(os.networkInterfaces())) {
+    for (const entry of entries ?? []) {
+      if (entry.family === 'IPv4' && !entry.internal) urls.push(`${scheme}://${entry.address}:${config.port}/agent/`);
+    }
+  }
+  return urls;
+}
+
+export function createRouter(deps: RouteDeps): Router {
+  const router = express.Router();
+  const { config, registry, manager, payments, captures, hub } = deps;
+
+  // ── Health and network ───────────────────────────────────────────────────
+
+  router.get('/health', (_req, res) => {
+    res.json({
+      ok: true,
+      service: 'aperture-server',
+      network: config.network,
+      currency: config.currency,
+      uptimeSeconds: Math.round((Date.now() - deps.startedAt) / 1000),
+      // The wire protocol has no field for ICE servers, so they are published
+      // here for the web app and the agent to pick up.
+      iceServers: config.iceServers,
+      // A phone cannot open "localhost", so the host page's QR code needs an
+      // address this machine is actually reachable on.
+      lanUrls: lanAgentUrls(config),
+    });
+  });
+
+  router.get('/network', async (_req, res, next) => {
+    try {
+      res.json(await payments.networkStatus());
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // ── Devices ──────────────────────────────────────────────────────────────
+
+  router.get('/devices', (_req, res) => {
+    res.json({ devices: registry.list().map((device) => registry.toPublic(device)) });
+  });
+
+  router.get('/devices/:id', (req, res) => {
+    const device = registry.get(req.params.id);
+    if (!device) {
+      res.status(404).json({ error: 'unknown device', detail: `no device with id ${req.params.id}` });
+      return;
+    }
+    const stats = device.stats;
+    res.json({
+      device: registry.toPublic(device),
+      fieldLog: captures.list({ deviceId: device.id, limit: 50 }),
+      stats,
+    });
+  });
+
+  router.get('/devices/:id/preview.jpg', (req, res) => {
+    const frame = registry.preview(req.params.id);
+    if (!frame) {
+      res.status(404).json({ error: 'no preview yet', detail: 'the agent has not sent a frame' });
+      return;
+    }
+    res.setHeader('cache-control', 'no-store');
+    res.type('image/jpeg').send(frame.jpeg);
+  });
+
+  router.post('/devices/register', (req, res, next) => {
+    try {
+      const body = RegisterBodySchema.parse(req.body);
+      const result = registry.register({
+        manifest: body.manifest as DeviceManifest,
+        pricing: body.pricing,
+        hostName: body.hostName,
+        deviceKey: body.deviceKey,
+      });
+      res.status(result.created ? 201 : 200).json({
+        device: registry.toPublic(result.device),
+        deviceKey: result.deviceKey,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.patch('/devices/:id', (req, res, next) => {
+    try {
+      const id = req.params.id;
+      if (!registry.get(id)) {
+        res.status(404).json({ error: 'unknown device', detail: `no device with id ${id}` });
+        return;
+      }
+      if (!registry.verifyKey(id, deviceKeyFrom(req))) {
+        res.status(403).json({ error: 'device key required', detail: 'send it as x-device-key' });
+        return;
+      }
+      const body = PatchDeviceBodySchema.parse(req.body);
+      const device = registry.update(id, {
+        ...(body.manifest ? { manifest: body.manifest as Partial<DeviceManifest> } : {}),
+        ...(body.pricing ? { pricing: body.pricing } : {}),
+        ...(body.hostName ? { hostName: body.hostName } : {}),
+      });
+      hub.pushDeviceConfig(id, (body.manifest ?? {}) as Partial<DeviceManifest>, device.pricing);
+      res.json({ device: registry.toPublic(device) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // ── Quote ────────────────────────────────────────────────────────────────
+
+  router.get('/quote', async (req, res, next) => {
+    try {
+      const deviceId = typeof req.query.deviceId === 'string' ? req.query.deviceId : '';
+      const seconds = Number(req.query.seconds);
+      const device = registry.get(deviceId);
+      if (!device) {
+        res.status(404).json({ error: 'unknown device', detail: `no device with id ${deviceId}` });
+        return;
+      }
+      if (!Number.isFinite(seconds) || seconds <= 0) {
+        res.status(400).json({ error: 'seconds must be a positive number' });
+        return;
+      }
+      const whole = Math.floor(seconds);
+      if (whole > device.pricing.maxBlockSeconds) {
+        res.status(400).json({
+          error: `the largest block is ${device.pricing.maxBlockSeconds} s`,
+        });
+        return;
+      }
+      const readiness = await payments.readiness();
+      if (!readiness.ready) {
+        res.status(503).json({ error: 'the payment plane is not ready', detail: readiness.note });
+        return;
+      }
+      const price = BigInt(device.pricing.pricePerSecondShannons);
+      const amount = price * BigInt(whole);
+      const route = await payments.quoteRoute(amount);
+      const quote: LeaseQuote = {
+        deviceId: device.id,
+        seconds: whole,
+        pricePerSecondShannons: device.pricing.pricePerSecondShannons,
+        amountShannons: amount.toString(),
+        route,
+        escrowNote:
+          ESCROW_NOTE +
+          (whole < device.pricing.minBlockSeconds
+            ? ` The smallest block this machine sells is ${device.pricing.minBlockSeconds} s.`
+            : ''),
+      };
+      res.json(quote);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // ── Leases ───────────────────────────────────────────────────────────────
+
+  router.post('/leases', async (req, res, next) => {
+    try {
+      const body = CreateLeaseBodySchema.parse(req.body);
+      const created = await manager.createLease(body as CreateLeaseRequest, config.renterId);
+      res.status(201).json(created);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/leases/:id', (req, res) => {
+    const lease = manager.getLease(req.params.id);
+    if (!lease) {
+      res.status(404).json({ error: 'unknown lease', detail: `no lease with id ${req.params.id}` });
+      return;
+    }
+    res.json({ lease });
+  });
+
+  router.post('/leases/:id/pay', async (req, res, next) => {
+    try {
+      res.json({ lease: await manager.payLease(req.params.id) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/leases/:id/abort', async (req, res, next) => {
+    try {
+      res.json({ lease: await manager.abortLease(req.params.id) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.patch('/leases/:id', async (req, res, next) => {
+    try {
+      const body = PatchLeaseBodySchema.parse(req.body ?? {});
+      res.json({
+        lease: await manager.setAutoRenew(req.params.id, body.autoRenew, body.autoRenewBudgetShannons ?? null),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/leases/:id/renew', async (req, res, next) => {
+    try {
+      const body = RenewBodySchema.parse(req.body ?? {});
+      res.json(await manager.renewLease(req.params.id, body.seconds));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/leases/:id/release', async (req, res, next) => {
+    try {
+      res.json({ lease: await manager.releaseLease(req.params.id) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/leases/:id/kill', async (req, res, next) => {
+    try {
+      const lease = manager.getLease(req.params.id);
+      if (!lease) {
+        res.status(404).json({ error: 'unknown lease', detail: `no lease with id ${req.params.id}` });
+        return;
+      }
+      if (!registry.verifyKey(lease.deviceId, deviceKeyFrom(req))) {
+        res.status(403).json({
+          error: 'device key required',
+          detail: 'the kill switch belongs to the host: send x-device-key',
+        });
+        return;
+      }
+      res.json({ lease: await manager.killLease(req.params.id) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/leases/:id/capture', async (req, res, next) => {
+    try {
+      const body = CaptureBodySchema.parse(req.body ?? {});
+      const capture = await hub.requestCapture(req.params.id, body.caption ?? '');
+      res.status(201).json({ capture });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // ── Captures and ledger ──────────────────────────────────────────────────
+
+  router.get('/captures', (req, res) => {
+    const deviceId = typeof req.query.deviceId === 'string' ? req.query.deviceId : undefined;
+    const leaseId = typeof req.query.leaseId === 'string' ? req.query.leaseId : undefined;
+    const limit = typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined;
+    res.json({ captures: captures.list({ deviceId, leaseId, limit }) });
+  });
+
+  router.get('/captures/:id/image.jpg', (req, res) => {
+    const file = captures.imagePath(req.params.id);
+    if (!file) {
+      res.status(404).json({ error: 'unknown plate', detail: `no capture with id ${req.params.id}` });
+      return;
+    }
+    res.setHeader('cache-control', 'public, max-age=31536000, immutable');
+    // `send` hides every path with a dot-prefixed component unless told not to,
+    // so a data directory such as `~/.aperture` would answer 404 for a plate
+    // that is on disk. The path is already reduced to a basename inside the
+    // captures directory, so nothing outside it can be reached.
+    res.type('image/jpeg').sendFile(file, { dotfiles: 'allow' }, (err?: Error) => {
+      if (!err || res.headersSent) return;
+      res.status(404).json({ error: 'unknown plate', detail: `plate ${req.params.id} could not be read` });
+    });
+  });
+
+  router.get('/ledger', (_req, res) => {
+    res.json(ledgerSummary());
+  });
+
+  router.use((_req, res) => {
+    res.status(404).json({ error: 'not found' });
+  });
+
+  // ── Errors ───────────────────────────────────────────────────────────────
+
+  router.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    if (err instanceof z.ZodError) {
+      res.status(400).json({ error: 'invalid request', detail: formatIssues(err) });
+      return;
+    }
+    if (err instanceof LeaseError) {
+      res.status(err.status).json({ error: err.message, ...(err.detail ? { detail: err.detail } : {}) });
+      return;
+    }
+    if (err instanceof PaymentError) {
+      res.status(err.kind === 'impossible' ? 402 : 503).json({
+        error: err.message,
+        ...(err.detail ? { detail: err.detail } : {}),
+      });
+      return;
+    }
+    if (err instanceof CaptureError) {
+      res.status(err.status).json({ error: err.message, ...(err.detail ? { detail: err.detail } : {}) });
+      return;
+    }
+    if (err instanceof SyntaxError) {
+      res.status(400).json({ error: 'invalid JSON body' });
+      return;
+    }
+    console.error('[api] unhandled error', err);
+    res.status(500).json({ error: 'internal error', detail: err instanceof Error ? err.message : String(err) });
+  });
+
+  return router;
+}
+
+function deviceKeyFrom(req: Request): string | null {
+  const header = req.header('x-device-key');
+  if (header) return header;
+  const body = req.body as { deviceKey?: unknown } | undefined;
+  if (body && typeof body.deviceKey === 'string') return body.deviceKey;
+  const query = req.query.deviceKey;
+  return typeof query === 'string' ? query : null;
+}
+
+function formatIssues(err: z.ZodError): string {
+  return err.issues
+    .slice(0, 4)
+    .map((issue) => `${issue.path.join('.') || 'body'}: ${issue.message}`)
+    .join('; ');
+}

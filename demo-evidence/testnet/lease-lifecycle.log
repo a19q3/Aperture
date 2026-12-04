@@ -1,0 +1,23 @@
+npm notice run aperture@0.1.0 npx
+npm notice run 'tsx' server/scripts/lease-lifecycle.ts --base http://127.0.0.1:8793 --evidence demo-evidence/testnet/lease-lifecycle.json
+Aperture lease lifecycle — http://127.0.0.1:8793
+
+✓ payment plane ready — testnet (Fibt), 3 nodes, 2 channels — all channels ready
+✓ agent registers and heartbeats — device dev_c735265e65f139e6 is available, preview 200 (672 bytes)
+✓ quote shows price, route and fee — 30 s = 0.300000 CKB, route renter → relay → host, fee 0.000300 CKB
+✓ lease created with a hold invoice — lease lease_06b1b385b62d5c25 is invoiced, invoice fibt300000001p7gxlyrja…, block 30 s
+✓ control is refused before payment — state invoiced, no grant sent, no control ack
+✓ a leased device cannot be leased again — second request answered 409
+✓ payment-confirmed activation — escrow locked (escrowed → active), agent granted, 6532 ms from invoice to control
+✓ control round trip is measured end to end — zoom 1 → 2.5 in 6 ms (renter clock), machine reports 2.5
+✓ capture is stored and served — plate 1 320×240, 672 bytes, caption “verification plate”
+✓ renewal extends the lease without dropping control — expiry +30 s, 2 payments, state stayed active
+✓ release settles the escrow and refunds unused time — held 1.67 s → settled 0.300000 CKB of 0.600000 CKB purchased; refund 0.290000 CKB (pro-rata refund for 29 unused seconds)
+✓ the meter bills whole seconds and never rounds up — released after 0.00 s → 0 whole second(s) billed, settled 0.000000 CKB, nothing to refund
+✓ fail-safe: a dead machine refunds the renter — lease lease_72970ee0cbd189bb → refunded (the agent disconnected); payments cancelled
+✓ fail-safe: the host kill switch refunds the renter — lease lease_1be3030824b7178d → refunded (the host pressed the kill switch)
+✓ expiry revokes control and settles the delivered block — lease lease_fb954a25edc98e9f → expired → settled, 0.060000 CKB for 6 s (the purchased time ran out); agent told to stop: expired
+✓ ledger totals the settlement — host earned 0.070000 CKB, renter spent 0.070360 CKB, routing fees 0.000650 CKB over 5 leases and 8 s
+
+16/16 checks passed
+evidence → demo-evidence/testnet/lease-lifecycle.json

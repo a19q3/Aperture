@@ -1,0 +1,20 @@
+Aperture — testnet profile check, 2026-12-04T13:13:42Z
+A server started on APERTURE_NETWORK=testnet with an isolated data directory, probed, then stopped.
+
+port 8794 free
+health: {"ok":true,"service":"aperture-server","network":"testnet","currency":"Fibt","uptimeSeconds":9,"iceServers":[],"lanUrls":["http://192.168.1.2:8794/agent/","http://172.17.0.1:8794/agent/","http://100.94.167.104:8794/agent/"]}
+confirmed: my server
+--- /api/network ---
+{"profile":"testnet","currency":"Fibt","chain":"testnet","ckbRpcUrl":"https://testnet.ckb.dev/rpc","nodes":[{"id":"renter","name":"aperture-renter","role":"Renter wallet — pays for leases","pubkey":"0269e6d693e84b5f18b231078b4787960a5bae0c5f4fddb08d18384cba8db03719","ckbAddress":"ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqtk2w6kn9ljf2ndqcj5zg5js09wlkqzsaculxr8p","peers":0,"channels":0,"onChainShannons":"0"},{"id":"relay","name":"aperture-relay","role":"Routing node — forwards payments, earns fees","pubkey":"0323808361b057de8be18ff4e2a70fba8ef3f954067f1a0eac48020fdaeca05d25","ckbAddress":"ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsq0ad522a3gryl9gtc06x693v7e9hytf2tqdvtvph","peers":0,"channels":0,"onChainShannons":"0"},{"id":"host","name":"aperture-host","role":"Host node — receives lease payments for device owners","pubkey":"03f00d785e66560656538284d81d5627153703396a4feee39d419c20fd1c62f8a2","ckbAddress":"ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsq2xt023jeg60cl2h8w8nkly9fc5aap237ce4mhlu","peers":0,"channels":0,"onChainShannons":"0"}],"channels":[],"ready":false,"note":"expected two channels (renter⇄relay, relay⇄host); the renter → relay → host path is incomplete"}
+--- register a probe device ---
+device=dev_6e275029daf4da04
+--- quote ---
+{"error":"the payment plane is not ready","detail":"expected two channels (renter⇄relay, relay⇄host); the renter → relay → host path is incomplete"}
+status=503
+--- lease attempt ---
+{"error":"device is offline","detail":"the agent must be connected and heartbeating"}
+status=409
+--- ledger ---
+{"hostEarnedShannons":"0","renterSpentShannons":"0","routingFeesShannons":"0","leases":0,"seconds":0,"captures":0,"devices":[],"recent":[]}
+server stopped; port free
+probe data trashed

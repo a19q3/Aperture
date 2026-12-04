@@ -1,0 +1,45 @@
+# Aperture devnet node config.
+#
+# Runs against the local CKB dev chain started by `pnpm fiber:devnet`. The Fiber
+# scripts (funding lock, commitment lock) live in the dev chain's genesis, so no
+# `scripts:` section is needed here — FNN derives them from `dev.toml`.
+#
+# This profile exists so the whole payment flow can be demonstrated without the
+# public testnet faucet. The testnet profile (config/node.template.yml) is the
+# real one.
+
+fiber:
+  chain: dev.toml
+  auto_announce_node: true
+  announce_private_addr: true
+  watchtower_check_interval_seconds: 1
+  gossip_store_maintenance_interval_ms: 1000
+  gossip_network_maintenance_interval_ms: 1000
+  listening_addr: "/ip4/{{BIND_IP}}/tcp/{{P2P_PORT}}"
+  announced_addrs:
+    - "/ip4/{{ADVERTISE_IP}}/tcp/{{P2P_PORT}}"
+  announced_node_name: "{{NODE_NAME}}"
+  open_channel_auto_accept_min_ckb_funding_amount: {{AUTO_ACCEPT_MIN_SHANNONS}}
+  auto_accept_channel_ckb_funding_amount: {{AUTO_ACCEPT_SHANNONS}}
+
+rpc:
+  listening_addr: "{{BIND_IP}}:{{RPC_PORT}}"
+  enabled_modules:
+    - channel
+    - payment
+    - graph
+    - info
+    - invoice
+    - peer
+    - pubsub
+    - watchtower
+    - prof
+
+ckb:
+  rpc_url: "{{CKB_RPC_URL}}"
+  tx_tracing_polling_interval_ms: 300
+
+services:
+  - fiber
+  - rpc
+  - ckb

@@ -1,0 +1,74 @@
+started 2026-12-04T17:40:22Z
+npm notice run aperture@0.1.0 npx
+npm notice run 'tsx' fiber/scripts/bootstrap.ts
+Aperture payment plane — profile: testnet (https://testnet.ckb.dev/rpc)
+   renter 0269e6d693e84b5f18b231078b4787960a5bae0c5f4fddb08d18384cba8db03719
+   relay  0323808361b057de8be18ff4e2a70fba8ef3f954067f1a0eac48020fdaeca05d25
+   host   03f00d785e66560656538284d81d5627153703396a4feee39d419c20fd1c62f8a2
+
+1. Peers
+   • renter ↔ relay already connected
+   • relay ↔ host already connected
+
+2. Channels
+   • renter → relay opening with 1000 CKB (temp id 0xa7fd3155db…)
+   • renter → relay ready (local 900 CKB / remote 400 CKB)
+   • relay → host opening with 1000 CKB (temp id 0x1b3a44b633…)
+   • relay → host ready (local 900 CKB / remote 400 CKB)
+
+3. Topology
+   • renter ⇄ relay  ChannelReady  local        900 CKB  remote        400 CKB
+   • relay  ⇄ host   ChannelReady  local        900 CKB  remote        400 CKB
+   • relay  ⇄ renter ChannelReady  local        400 CKB  remote        900 CKB
+   • host   ⇄ relay  ChannelReady  local        400 CKB  remote        900 CKB
+
+4. Escrowed payment (hold invoice → lock → settle)
+   • host issued hold invoice 0xca78ef41603f… for 1 CKB
+
+bootstrap failed: FnnRpcError: fnn send_payment: Send payment error: Failed to build route, PathFind error: no path found
+    at FnnClient.call (/home/arthur/a19q3/Aperture/server/src/fiber/fnn.ts:263:29)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async smokePayment (/home/arthur/a19q3/Aperture/fiber/scripts/bootstrap.ts:211:19)
+    at async main (/home/arthur/a19q3/Aperture/fiber/scripts/bootstrap.ts:271:3) {
+  method: 'send_payment',
+  rpc: {
+    code: -32000,
+    message: 'Send payment error: Failed to build route, PathFind error: no path found'
+  }
+}
+bootstrap_exit=1
+--- retry 2026-12-04T17:43:39Z ---
+npm notice run aperture@0.1.0 npx
+npm notice run 'tsx' fiber/scripts/bootstrap.ts
+Aperture payment plane — profile: testnet (https://testnet.ckb.dev/rpc)
+   renter 0269e6d693e84b5f18b231078b4787960a5bae0c5f4fddb08d18384cba8db03719
+   relay  0323808361b057de8be18ff4e2a70fba8ef3f954067f1a0eac48020fdaeca05d25
+   host   03f00d785e66560656538284d81d5627153703396a4feee39d419c20fd1c62f8a2
+
+1. Peers
+   • renter ↔ relay already connected
+   • relay ↔ host already connected
+
+2. Channels
+   • renter → relay ready (local 900 CKB / remote 400 CKB)
+   • relay → host ready (local 900 CKB / remote 400 CKB)
+
+3. Topology
+   • renter ⇄ relay  ChannelReady  local        900 CKB  remote        400 CKB
+   • relay  ⇄ host   ChannelReady  local        900 CKB  remote        400 CKB
+   • relay  ⇄ renter ChannelReady  local        400 CKB  remote        900 CKB
+   • host   ⇄ relay  ChannelReady  local        400 CKB  remote        900 CKB
+
+4. Escrowed payment (hold invoice → lock → settle)
+   • host issued hold invoice 0xe89e5f4d2d08… for 1 CKB
+   • renter payment Created
+   • host invoice status: Received (funds locked in the HTLC)
+   • renter payment status: Inflight, route direct
+   • settled ✓ payment Success, fee 0.001 CKB, route direct
+
+5. Refund (hold invoice → lock → cancel)
+   • funds locked for 2 CKB
+   • invoice Cancelled, renter payment Failed — funds returned to the renter
+
+Payment plane verified: escrow, settlement and refund all work on real Fiber channels.
+bootstrap_retry_exit=0

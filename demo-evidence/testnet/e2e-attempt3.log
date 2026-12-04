@@ -1,0 +1,15 @@
+✓ a simulated telescope goes online from the agent page — adapter=telescope
+✓ a camera goes online from the agent page — adapter=phone
+✓ the index lists both machines — 2 listed
+✓ the telescope is labelled a simulation — Telescope (simulation)
+✓ the camera is not — Field Camera · Shanghai
+✓ the host set the camera price — 2000000 shannons/s
+✓ the index shows a live frame from every machine — 2 previews decoded
+✓ the specimen page opens on the machine’s own frame — http://127.0.0.1:8794/devices/dev_e3f51ca65009c028
+✓ letting go before the payment leaves cancels the invoice — Let go. The invoice is cancelled and nothing was charged.
+✓ and the renter has spent nothing — 0 → 0 shannons
+✓ the travelling payment is photographed while it is in flight — 313 ms in flight · 9 frame(s) · idle → holding → paying → locked
+✓ holding the key opens the cockpit — lease_e55633e208ce18eb
+✗ the run completed — page.waitForFunction: Timeout 45000ms exceeded.
+
+12/13 checks passed → demo-evidence/testnet/e2e.json

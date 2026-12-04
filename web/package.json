@@ -1,0 +1,36 @@
+{
+  "name": "@aperture/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Aperture web app — explore, take control, cockpit, field notes, host.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "preview": "vite preview",
+    "drive": "node scripts/drive.mjs"
+  },
+  "dependencies": {
+    "@aperture/shared": "workspace:*",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/instrument-sans": "^5.3.0",
+    "@fontsource/instrument-serif": "^5.3.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.3.1",
+    "playwright": "1.65.2",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.1",
+    "ws": "^8.23.1"
+  }
+}

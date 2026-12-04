@@ -1,0 +1,31 @@
+✓ a simulated telescope goes online from the agent page — adapter=telescope
+✓ a camera goes online from the agent page — adapter=phone
+✓ the index lists both machines — 2 listed
+✓ the telescope is labelled a simulation — Telescope (simulation)
+✓ the camera is not — Field Camera · Shanghai
+✓ the host set the camera price — 2000000 shannons/s
+✓ the index shows a live frame from every machine — 2 previews decoded
+✓ the specimen page opens on the machine’s own frame — http://127.0.0.1:8794/devices/dev_8cf2469064bb96bc
+✓ letting go before the payment leaves cancels the invoice — Let go. The invoice is cancelled and nothing was charged.
+✓ and the renter has spent nothing — 0 → 0 shannons
+✓ the travelling payment is photographed while it is in flight — 577 ms in flight · 17 frame(s) · idle → holding → paying → locked
+✓ holding the key opens the cockpit — lease_ed15936da929bef7
+✓ the live image arrives over WebRTC — 480×270
+✓ the first-light line is measured, not asserted — You are operating a simulated telescope. <1 ms.
+✓ moving Focus is answered by the machine — 50 → 52 · Answered in 25 ms
+✓ a plate is captured and stored — the strip shows the frame
+✓ renewal buys a second block without dropping the machine — 120 s purchased · active
+✓ letting go settles only the time used — settled · settled 1.2000CKB
+✓ and returns the unused seconds — returned 0.9600CKB
+✓ the ledger has the host paid and the plate counted — 24000000 shannons · 1 plate(s)
+✓ the camera lease is live before the host intervenes — lease_700c42b5bcae92cb
+✓ the host’s kill switch ends the lease at once — refunding
+✓ the renter is told what happened to the money — The host ended the lease. The unused time was returned.
+✓ nothing was settled for the killed lease — 0 shannons
+✓ the plate is in the public field notes — 1 plate(s)
+✓ the host page shows the earnings and a way in — http://192.168.1.2:8794/agent/
+✓ the phone index folds instead of overflowing — no overlap, no sideways scroll
+✓ no page errors on the renter side — clean
+✓ no page errors on the host side — clean
+
+29/29 checks passed → demo-evidence/testnet/e2e.json

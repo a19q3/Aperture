@@ -1,0 +1,334 @@
+import { useEffect, useMemo, useState } from 'react';
+import QRCode from 'qrcode';
+import { formatDuration, formatRelative, shortHash, type LedgerSummary, type NetworkStatus } from '@aperture/shared';
+import { PageNote } from '../components/PageNote';
+import { Button, Label, Money, Rule, Table, type TableColumn } from '../design';
+import { api } from '../lib/api';
+import { usePoll } from '../lib/hooks';
+
+/**
+ * Frames H1 to H3 — Plug in, Set the price, The night shift. The host's side of
+ * the marketplace, in the same daylight room as the index: one page that says
+ * how to list a machine, and then shows exactly what the machines have earned.
+ */
+
+const STEPS = [
+  {
+    no: '01',
+    title: 'Open the agent on the machine',
+    body: 'A phone, a laptop, anything with a camera and a browser. There is no app to install and no account to make.',
+  },
+  {
+    no: '02',
+    title: 'Let the browser use the camera',
+    body: 'The agent shows the picture it will stream, and only the controls the hardware really supports.',
+  },
+  {
+    no: '03',
+    title: 'Name it, place it, price it',
+    body: 'A price per second, in CKB. Untick anything you would rather strangers did not touch.',
+  },
+  {
+    no: '04',
+    title: 'It is in the index',
+    body: 'Within a second. Every lease is exclusive, every payment is held until the machine delivers, and you can end one at any moment.',
+  },
+];
+
+type LedgerDevice = LedgerSummary['devices'][number];
+type LedgerRecent = LedgerSummary['recent'][number];
+type NetworkNode = NetworkStatus['nodes'][number];
+type NetworkChannel = NetworkStatus['channels'][number];
+
+const DEVICE_COLUMNS: TableColumn<LedgerDevice>[] = [
+  { key: 'name', label: 'Instrument', width: 'minmax(0, 2fr)', render: (row) => row.name },
+  { key: 'leases', label: 'Leases', width: '96px', align: 'end', mono: true, render: (row) => row.leases },
+  { key: 'seconds', label: 'Time', width: '132px', align: 'end', mono: true, render: (row) => formatDuration(row.seconds) },
+  {
+    key: 'earned',
+    label: 'Earned',
+    width: '168px',
+    align: 'end',
+    render: (row) => <Money shannons={row.earnedShannons} />,
+  },
+  {
+    key: 'last',
+    label: 'Last lease',
+    width: '132px',
+    align: 'end',
+    className: 'table__cell--minor',
+    mono: true,
+    render: (row) => (row.lastLeaseAt ? formatRelative(row.lastLeaseAt) : '—'),
+  },
+];
+
+const RECENT_COLUMNS: TableColumn<LedgerRecent>[] = [
+  { key: 'device', label: 'Instrument', width: 'minmax(0, 2fr)', render: (row) => row.deviceName },
+  { key: 'state', label: 'Outcome', width: '132px', render: (row) => row.state },
+  { key: 'seconds', label: 'Time', width: '120px', align: 'end', mono: true, render: (row) => formatDuration(row.seconds) },
+  {
+    key: 'amount',
+    label: 'Amount',
+    width: '168px',
+    align: 'end',
+    render: (row) => <Money shannons={row.amountShannons} />,
+  },
+  { key: 'when', label: 'When', width: '120px', align: 'end', mono: true, render: (row) => formatRelative(row.at) },
+  {
+    key: 'hash',
+    label: 'Payment',
+    width: '190px',
+    align: 'end',
+    className: 'table__cell--minor',
+    mono: true,
+    render: (row) => shortHash(row.paymentHash, 10, 6),
+  },
+];
+
+export function Host() {
+  const ledger = usePoll(() => api.ledger(), 10000, 'ledger');
+  const network = usePoll(() => api.network(), 15000, 'network');
+  const health = usePoll(() => api.health(), 60000, 'health');
+
+  // A phone cannot open "localhost", so the QR prefers an address the server
+  // says it is reachable on, and falls back to the page's own origin.
+  const agentUrl = useMemo(() => {
+    const lan = health.data?.lanUrls?.find((url) => !url.includes('localhost') && !url.includes('127.0.0.1'));
+    if (lan) return lan;
+    return `${window.location.origin.replace(/\/+$/, '')}/agent/`;
+  }, [health.data]);
+
+  const [qr, setQr] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void QRCode.toDataURL(agentUrl, {
+      margin: 0,
+      width: 200,
+      color: { dark: '#0C0C0E', light: '#F3F1EC' },
+    })
+      .then((url) => {
+        if (!cancelled) setQr(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQr(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [agentUrl]);
+
+  const summary = ledger.data;
+  const nodes = network.data?.nodes ?? [];
+  const nodeName = (id: string) => nodes.find((node) => node.id === id)?.name ?? id;
+
+  const NODE_COLUMNS: TableColumn<NetworkNode>[] = [
+    { key: 'name', label: 'Node', width: 'minmax(0, 1.4fr)', render: (row) => row.name },
+    { key: 'role', label: 'Role', width: 'minmax(0, 2.2fr)', className: 'table__cell--minor', render: (row) => row.role },
+    { key: 'channels', label: 'Channels', width: '104px', align: 'end', mono: true, render: (row) => row.channels },
+    { key: 'peers', label: 'Peers', width: '88px', align: 'end', mono: true, render: (row) => row.peers },
+    {
+      key: 'balance',
+      label: 'On chain',
+      width: '168px',
+      align: 'end',
+      render: (row) => <Money shannons={row.onChainShannons} decimals={2} />,
+    },
+  ];
+
+  const CHANNEL_COLUMNS: TableColumn<NetworkChannel>[] = [
+    { key: 'id', label: 'Channel', width: 'minmax(0, 1.2fr)', mono: true, render: (row) => shortHash(row.channelId, 12, 6) },
+    {
+      key: 'between',
+      label: 'Between',
+      width: 'minmax(0, 2fr)',
+      render: (row) => `${nodeName(row.nodeA)} ↔ ${nodeName(row.nodeB)}`,
+    },
+    { key: 'state', label: 'State', width: '150px', render: (row) => row.state },
+    {
+      key: 'capacity',
+      label: 'Capacity',
+      width: '150px',
+      align: 'end',
+      render: (row) => <Money shannons={row.capacityShannons} decimals={2} />,
+    },
+    {
+      key: 'split',
+      label: 'Balance each side',
+      width: '250px',
+      align: 'end',
+      className: 'table__cell--minor',
+      render: (row) => (
+        <span className="t-mono">
+          <Money shannons={row.aShannons} decimals={2} unit={null} /> / <Money shannons={row.bShannons} decimals={2} unit={null} />
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <div className="page">
+      <div className="shell">
+        <header className="masthead">
+          <Label as="p">Host</Label>
+          <h1 className="t-display masthead__title">Put your machine to work.</h1>
+          <p className="t-lead measure">
+            A camera on a shelf is an instrument nobody is using. List it, set a price per second, and let strangers
+            operate it while you sleep.
+          </p>
+        </header>
+
+        <Rule weight="ink" />
+
+        <section className="host" aria-labelledby="host-steps">
+          <ol className="steps" id="host-steps">
+            {STEPS.map((step) => (
+              <li className="step" key={step.no}>
+                <span className="step__no t-mono">{step.no}</span>
+                <h2 className="t-h4 step__title">{step.title}</h2>
+                <p className="t-small">{step.body}</p>
+              </li>
+            ))}
+          </ol>
+
+          <aside className="host__open">
+            <Label as="p">Open the agent</Label>
+            {qr ? <img className="qr" src={qr} alt={`QR code for ${agentUrl}`} width={200} height={200} /> : null}
+            <p className="host__url t-mono" data-testid="agent-url">
+              {agentUrl}
+            </p>
+            <Button variant="primary" to="/agent/" data-testid="open-agent">
+              Open the agent here
+            </Button>
+            <p className="t-small">
+              A phone needs a secure origin to use its camera: serve this page over HTTPS on your network, or open it
+              on the machine itself.
+            </p>
+          </aside>
+        </section>
+
+        <section className="ledger" aria-labelledby="ledger-title">
+          <Rule weight="ink" />
+          <header className="section-head">
+            <h2 id="ledger-title" className="t-h3">
+              The night shift
+            </h2>
+            <p className="t-small measure">What the machines have earned, settled on the Fiber Network.</p>
+          </header>
+
+          {ledger.error && !summary ? (
+            <PageNote label="Ledger" action={<Button onClick={ledger.refresh}>Try again</Button>}>
+              The ledger could not be read.
+            </PageNote>
+          ) : !summary ? (
+            <PageNote label="Ledger">Reading the ledger.</PageNote>
+          ) : (
+            <>
+              <div className="ledger__figures">
+                <div className="ledger__figure">
+                  <Label as="p">Paid to hosts</Label>
+                  <span data-testid="host-earned">
+                    <Money shannons={summary.hostEarnedShannons} size="lg" />
+                  </span>
+                </div>
+                <dl className="facts">
+                  <div className="fact">
+                    <dt>
+                      <Label as="span">Leases</Label>
+                    </dt>
+                    <dd className="t-mono">{summary.leases}</dd>
+                  </div>
+                  <div className="fact">
+                    <dt>
+                      <Label as="span">Time leased</Label>
+                    </dt>
+                    <dd className="t-mono">{formatDuration(summary.seconds)}</dd>
+                  </div>
+                  <div className="fact">
+                    <dt>
+                      <Label as="span">Plates</Label>
+                    </dt>
+                    <dd className="t-mono">{summary.captures}</dd>
+                  </div>
+                  <div className="fact">
+                    <dt>
+                      <Label as="span">Relay fees</Label>
+                    </dt>
+                    <dd>
+                      <Money shannons={summary.routingFeesShannons} size="sm" />
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+
+              <Table
+                className="ledger__table"
+                columns={DEVICE_COLUMNS}
+                rows={summary.devices}
+                rowKey={(row) => row.deviceId}
+                rowHref={(row) => `/devices/${row.deviceId}`}
+                rowLabel={(row) => row.name}
+                caption="Earnings by instrument"
+                empty="No machine has earned anything yet."
+              />
+
+              <Label as="p" className="ledger__sub">
+                Recent settlements
+              </Label>
+              <Table
+                className="ledger__table"
+                columns={RECENT_COLUMNS}
+                rows={summary.recent}
+                rowKey={(row) => row.leaseId}
+                caption="Recent lease settlements"
+                empty="No lease has settled yet."
+              />
+            </>
+          )}
+        </section>
+
+        <section className="network" aria-labelledby="network-title">
+          <Rule weight="ink" />
+          <header className="section-head">
+            <h2 id="network-title" className="t-h3">
+              Payment network
+            </h2>
+            <p className="t-small measure">
+              Aperture runs its own Fiber nodes and channels. A lease payment is a hold invoice on the host node: it
+              settles only when the machine delivers.
+            </p>
+          </header>
+
+          {!network.data ? (
+            <PageNote label="Network">Reading the payment network.</PageNote>
+          ) : (
+            <>
+              {!network.data.ready ? (
+                <PageNote label="Not ready">{network.data.note}</PageNote>
+              ) : (
+                <p className="network__note t-small" data-testid="network-ready">
+                  {network.data.profile} · {network.data.currency} · {network.data.note}
+                </p>
+              )}
+
+              <Table
+                className="ledger__table"
+                columns={NODE_COLUMNS}
+                rows={nodes}
+                rowKey={(row) => row.id}
+                caption="Fiber nodes"
+              />
+              <Table
+                className="ledger__table"
+                columns={CHANNEL_COLUMNS}
+                rows={network.data.channels}
+                rowKey={(row) => row.channelId}
+                caption="Fiber channels"
+                empty="No channels are open."
+              />
+            </>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

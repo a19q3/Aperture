@@ -1,0 +1,231 @@
+{
+  "base": "http://127.0.0.1:8790",
+  "finishedAt": "2026-12-04T18:00:55.396Z",
+  "passed": true,
+  "results": [
+    {
+      "label": "a simulated telescope goes online from the agent page",
+      "ok": true,
+      "detail": "adapter=telescope"
+    },
+    {
+      "label": "a camera goes online from the agent page",
+      "ok": true,
+      "detail": "adapter=phone"
+    },
+    {
+      "label": "the index lists both machines",
+      "ok": true,
+      "detail": "2 listed"
+    },
+    {
+      "label": "the telescope is labelled a simulation",
+      "ok": true,
+      "detail": "Telescope (simulation)"
+    },
+    {
+      "label": "the camera is not",
+      "ok": true,
+      "detail": "Field Camera · Shanghai"
+    },
+    {
+      "label": "the host set the camera price",
+      "ok": true,
+      "detail": "2000000 shannons/s"
+    },
+    {
+      "label": "the index shows a live frame from every machine",
+      "ok": true,
+      "detail": "2 previews decoded"
+    },
+    {
+      "label": "the specimen page opens on the machine’s own frame",
+      "ok": true,
+      "detail": "http://127.0.0.1:8790/devices/dev_a27d192e5eec0500"
+    },
+    {
+      "label": "letting go before the payment leaves cancels the invoice",
+      "ok": true,
+      "detail": "Let go. The invoice is cancelled and nothing was charged."
+    },
+    {
+      "label": "and the renter has spent nothing",
+      "ok": true,
+      "detail": "0 → 0 shannons"
+    },
+    {
+      "label": "the travelling payment is photographed while it is in flight",
+      "ok": true,
+      "detail": "313 ms in flight · 9 frame(s) · idle → holding → paying → locked"
+    },
+    {
+      "label": "holding the key opens the cockpit",
+      "ok": true,
+      "detail": "lease_a0f7bc277d98605f"
+    },
+    {
+      "label": "the live image arrives over WebRTC",
+      "ok": true,
+      "detail": "480×270"
+    },
+    {
+      "label": "the first-light line is measured, not asserted",
+      "ok": true,
+      "detail": "You are operating a simulated telescope. 1 ms."
+    },
+    {
+      "label": "moving Focus is answered by the machine",
+      "ok": true,
+      "detail": "50 → 52 · Answered in 25 ms"
+    },
+    {
+      "label": "a plate is captured and stored",
+      "ok": true,
+      "detail": "the strip shows the frame"
+    },
+    {
+      "label": "renewal buys a second block without dropping the machine",
+      "ok": true,
+      "detail": "120 s purchased · active"
+    },
+    {
+      "label": "letting go settles only the time used",
+      "ok": true,
+      "detail": "settled · settled 1.2000CKB"
+    },
+    {
+      "label": "and returns the unused seconds",
+      "ok": true,
+      "detail": "returned 0.9800CKB"
+    },
+    {
+      "label": "the ledger has the host paid and the plate counted",
+      "ok": true,
+      "detail": "22000000 shannons · 1 plate(s)"
+    },
+    {
+      "label": "the camera lease is live before the host intervenes",
+      "ok": true,
+      "detail": "lease_15f3deff8c1b8c4c"
+    },
+    {
+      "label": "the host’s kill switch ends the lease at once",
+      "ok": true,
+      "detail": "refunding"
+    },
+    {
+      "label": "the renter is told what happened to the money",
+      "ok": true,
+      "detail": "The host ended the lease. The unused time was returned."
+    },
+    {
+      "label": "nothing was settled for the killed lease",
+      "ok": true,
+      "detail": "0 shannons"
+    },
+    {
+      "label": "the plate is in the public field notes",
+      "ok": true,
+      "detail": "1 plate(s)"
+    },
+    {
+      "label": "the host page shows the earnings and a way in",
+      "ok": true,
+      "detail": "http://192.168.1.2:8790/agent/"
+    },
+    {
+      "label": "the phone index folds instead of overflowing",
+      "ok": true,
+      "detail": "no overlap, no sideways scroll"
+    },
+    {
+      "label": "no page errors on the renter side",
+      "ok": true,
+      "detail": "clean"
+    },
+    {
+      "label": "no page errors on the host side",
+      "ok": true,
+      "detail": "clean"
+    }
+  ],
+  "facts": {
+    "devices": [
+      {
+        "id": "dev_347e2838a1d7a021",
+        "name": "Field Camera",
+        "kind": "camera",
+        "simulation": false,
+        "status": "available",
+        "pricePerSecondShannons": "2000000"
+      },
+      {
+        "id": "dev_a27d192e5eec0500",
+        "name": "Telescope (simulation)",
+        "kind": "telescope",
+        "simulation": true,
+        "status": "available",
+        "pricePerSecondShannons": "2000000"
+      }
+    ],
+    "payment": {
+      "frames": 25,
+      "travellingFrames": 9,
+      "travelMs": 313,
+      "photographed": true,
+      "irisPhotographed": true,
+      "phases": [
+        {
+          "phase": "idle",
+          "at": 1796407238375.8
+        },
+        {
+          "phase": "holding",
+          "at": 1796407238421.9
+        },
+        {
+          "phase": "paying",
+          "at": 1796407239137.6
+        },
+        {
+          "phase": "locked",
+          "at": 1796407239450.9
+        }
+      ]
+    },
+    "leaseId": "lease_a0f7bc277d98605f",
+    "video": {
+      "width": 480,
+      "height": 270
+    },
+    "firstLight": "You are operating a simulated telescope. 1 ms.",
+    "control": {
+      "id": "focus",
+      "before": "50",
+      "after": "52",
+      "ack": "Answered in 25 ms"
+    },
+    "receipt": {
+      "settled": "1.2000CKB",
+      "returned": "0.9800CKB",
+      "consumedSeconds": 11.405
+    },
+    "ledger": {
+      "hostEarnedShannons": "22000000",
+      "renterSpentShannons": "22120000",
+      "routingFeesShannons": "218000",
+      "leases": 1,
+      "seconds": 11,
+      "captures": 1
+    },
+    "killSwitch": {
+      "leaseId": "lease_15f3deff8c1b8c4c",
+      "state": "refunding",
+      "headline": "The host ended the lease. The unused time was returned."
+    }
+  },
+  "problems": {
+    "host": [],
+    "renter": []
+  }
+}

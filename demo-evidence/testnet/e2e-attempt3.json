@@ -1,0 +1,122 @@
+{
+  "base": "http://127.0.0.1:8794",
+  "finishedAt": "2026-12-04T17:52:34.217Z",
+  "passed": false,
+  "results": [
+    {
+      "label": "a simulated telescope goes online from the agent page",
+      "ok": true,
+      "detail": "adapter=telescope"
+    },
+    {
+      "label": "a camera goes online from the agent page",
+      "ok": true,
+      "detail": "adapter=phone"
+    },
+    {
+      "label": "the index lists both machines",
+      "ok": true,
+      "detail": "2 listed"
+    },
+    {
+      "label": "the telescope is labelled a simulation",
+      "ok": true,
+      "detail": "Telescope (simulation)"
+    },
+    {
+      "label": "the camera is not",
+      "ok": true,
+      "detail": "Field Camera · Shanghai"
+    },
+    {
+      "label": "the host set the camera price",
+      "ok": true,
+      "detail": "2000000 shannons/s"
+    },
+    {
+      "label": "the index shows a live frame from every machine",
+      "ok": true,
+      "detail": "2 previews decoded"
+    },
+    {
+      "label": "the specimen page opens on the machine’s own frame",
+      "ok": true,
+      "detail": "http://127.0.0.1:8794/devices/dev_e3f51ca65009c028"
+    },
+    {
+      "label": "letting go before the payment leaves cancels the invoice",
+      "ok": true,
+      "detail": "Let go. The invoice is cancelled and nothing was charged."
+    },
+    {
+      "label": "and the renter has spent nothing",
+      "ok": true,
+      "detail": "0 → 0 shannons"
+    },
+    {
+      "label": "the travelling payment is photographed while it is in flight",
+      "ok": true,
+      "detail": "313 ms in flight · 9 frame(s) · idle → holding → paying → locked"
+    },
+    {
+      "label": "holding the key opens the cockpit",
+      "ok": true,
+      "detail": "lease_e55633e208ce18eb"
+    },
+    {
+      "label": "the run completed",
+      "ok": false,
+      "detail": "page.waitForFunction: Timeout 45000ms exceeded."
+    }
+  ],
+  "facts": {
+    "devices": [
+      {
+        "id": "dev_894faf0291b382a5",
+        "name": "Field Camera",
+        "kind": "camera",
+        "simulation": false,
+        "status": "available",
+        "pricePerSecondShannons": "2000000"
+      },
+      {
+        "id": "dev_e3f51ca65009c028",
+        "name": "Telescope (simulation)",
+        "kind": "telescope",
+        "simulation": true,
+        "status": "available",
+        "pricePerSecondShannons": "2000000"
+      }
+    ],
+    "payment": {
+      "frames": 27,
+      "travellingFrames": 9,
+      "travelMs": 313,
+      "photographed": true,
+      "irisPhotographed": true,
+      "phases": [
+        {
+          "phase": "idle",
+          "at": 1796406697296.6
+        },
+        {
+          "phase": "holding",
+          "at": 1796406697343
+        },
+        {
+          "phase": "paying",
+          "at": 1796406698436.9001
+        },
+        {
+          "phase": "locked",
+          "at": 1796406698750.4001
+        }
+      ]
+    },
+    "leaseId": "lease_e55633e208ce18eb"
+  },
+  "problems": {
+    "host": [],
+    "renter": []
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "@aperture/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Aperture device agent — runs next to a machine (phone camera, or a simulated instrument) and publishes it to the marketplace.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "smoke": "node scripts/smoke.mjs",
+    "smoke:sim": "node scripts/smoke.mjs --adapter telescope"
+  },
+  "dependencies": {
+    "@aperture/shared": "workspace:*",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/instrument-sans": "^5.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "playwright": "1.65.2",
+    "typescript": "^5.7.2",
+    "vite": "^8.4.1"
+  }
+}

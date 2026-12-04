@@ -1,0 +1,471 @@
+/**
+ * The end-to-end demonstration, in two real browser contexts on one machine.
+ *
+ *   node web/scripts/drive.mjs --base http://127.0.0.1:8790
+ *
+ * A host opens the agent twice (a simulated telescope and a camera with a fake
+ * device behind it), lists them, and a renter browses the index, takes control
+ * with a press and a hold, operates the machine over a live WebRTC image,
+ * captures a plate, renews, lets go — and then loses a second lease to the
+ * host's kill switch. Every payment is a real Fiber hold invoice on the
+ * self-hosted nodes; nothing here is mocked.
+ *
+ * Screenshots and a JSON report are written to demo-evidence/.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const argv = process.argv.slice(2);
+const arg = (name, fallback) => {
+  const i = argv.indexOf(`--${name}`);
+  return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback;
+};
+const base = arg('base', `http://127.0.0.1:${process.env.PORT ?? 8787}`).replace(/\/$/, '');
+const outDir = arg('out', 'demo-evidence');
+fs.mkdirSync(outDir, { recursive: true });
+
+const results = [];
+const facts = {};
+const check = (label, ok, detail = '') => {
+  results.push({ label, ok: Boolean(ok), detail: String(detail) });
+  console.log(`${ok ? '✓' : '✗'} ${label}${detail ? ` — ${detail}` : ''}`);
+};
+
+const api = async (route) => {
+  const response = await fetch(`${base}${route}`);
+  if (!response.ok) throw new Error(`${route} → ${response.status}`);
+  return response.json();
+};
+
+const browser = await chromium.launch({
+  args: [
+    '--use-fake-ui-for-media-stream',
+    '--use-fake-device-for-media-stream',
+    '--autoplay-policy=no-user-gesture-required',
+    // Two browsers on one machine without an mDNS responder: Chromium hides
+    // local addresses behind `.local` names that nothing here can resolve.
+    // Real deployments get server-reflexive candidates from the ICE servers in
+    // the server's configuration instead.
+    '--disable-features=WebRtcHideLocalIpsWithMdns',
+  ],
+});
+
+const problems = { host: [], renter: [] };
+const watch = (page, bucket) => {
+  page.on('pageerror', (error) => problems[bucket].push(`pageerror: ${error.message}`));
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems[bucket].push(`console: ${message.text()}`);
+  });
+};
+
+const shot = async (page, name, options = {}) => {
+  // A room change is an aperture closing over the page. Never photograph one by
+  // accident, and never let a half-covered receipt stand as evidence.
+  await page.waitForSelector('.iris', { state: 'detached', timeout: 5_000 }).catch(() => {});
+  const file = path.join(outDir, `e2e-${name}.png`);
+  await page.screenshot({ path: file, fullPage: Boolean(options.fullPage) });
+  return file;
+};
+
+const waitForVideo = (page, timeout = 45_000) =>
+  page.waitForFunction(
+    () => {
+      const video = document.querySelector('[data-testid="live-video"]');
+      return Boolean(video && video.videoWidth > 0 && video.readyState >= 2);
+    },
+    null,
+    { timeout },
+  );
+
+/** Press and hold "Take control" until the payment locks and the cockpit opens. */
+async function holdToControl(page, { duringHold } = {}) {
+  const button = page.getByTestId('take-control');
+  await button.scrollIntoViewIfNeeded();
+  const box = await button.boundingBox();
+  if (!box) throw new Error('the Take control button has no box');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  try {
+    if (duringHold) await duringHold();
+    await page.waitForURL(/\/cockpit\/lease_/, { timeout: 90_000 });
+  } finally {
+    await page.mouse.up();
+  }
+  return page.url().split('/cockpit/')[1] ?? '';
+}
+
+let exitCode = 1;
+try {
+  /* ── The host side ─────────────────────────────────────────────────────── */
+
+  const hostTelescope = await browser.newPage({ viewport: { width: 960, height: 1180 } });
+  watch(hostTelescope, 'host');
+  await hostTelescope.goto(`${base}/agent/?adapter=telescope&autostart=1`, { waitUntil: 'domcontentloaded' });
+  await hostTelescope.waitForSelector('[data-testid="agent-status"][data-phase="online"]', { timeout: 40_000 });
+  check('a simulated telescope goes online from the agent page', true, 'adapter=telescope');
+
+  const hostPhone = await browser.newPage({ viewport: { width: 960, height: 1180 } });
+  watch(hostPhone, 'host');
+  await hostPhone.goto(`${base}/agent/?adapter=phone&autostart=1`, { waitUntil: 'domcontentloaded' });
+  await hostPhone.waitForSelector('[data-testid="agent-status"][data-phase="online"]', { timeout: 40_000 });
+  check('a camera goes online from the agent page', true, 'adapter=phone');
+
+  // Frame H2 — set the price. The listing is edited through the real form.
+  await hostPhone.getByLabel('Name').fill('Field Camera');
+  await hostPhone.getByLabel('Place').fill('Shanghai');
+  await hostPhone.getByLabel('Price per second (CKB)').fill('0.02');
+  await hostPhone.getByLabel('Notes for renters').fill('A real camera on a desk, pointed at the window.');
+  await hostPhone.getByRole('button', { name: 'Save listing' }).click();
+  await hostPhone.waitForTimeout(1200);
+
+  let devices = (await api('/api/devices')).devices;
+  const telescope = devices.find((device) => device.manifest.kind === 'telescope');
+  const camera = devices.find((device) => device.manifest.kind === 'camera');
+  check('the index lists both machines', Boolean(telescope && camera), `${devices.length} listed`);
+  check('the telescope is labelled a simulation', telescope?.manifest.simulation === true, telescope?.manifest.name);
+  check('the camera is not', camera?.manifest.simulation === false, `${camera?.manifest.name} · ${camera?.manifest.place.label}`);
+  check('the host set the camera price', camera?.pricing.pricePerSecondShannons === '2000000', `${camera?.pricing.pricePerSecondShannons} shannons/s`);
+  facts.devices = devices.map((device) => ({
+    id: device.id,
+    name: device.manifest.name,
+    kind: device.manifest.kind,
+    simulation: device.manifest.simulation,
+    status: device.status,
+    pricePerSecondShannons: device.pricing.pricePerSecondShannons,
+  }));
+
+  /* ── The renter: Frame 1, the index ────────────────────────────────────── */
+
+  const renter = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  watch(renter, 'renter');
+  await renter.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
+  await renter.waitForSelector(`[data-testid="row-${telescope.id}"]`, { timeout: 20_000 });
+  await renter.waitForFunction(
+    () => [...document.querySelectorAll('.preview__img')].every((img) => img.naturalWidth > 0),
+    null,
+    { timeout: 20_000 },
+  );
+  check('the index shows a live frame from every machine', true, `${devices.length} previews decoded`);
+  await shot(renter, '01-index');
+
+  /* ── Frame 2, the specimen ─────────────────────────────────────────────── */
+
+  await renter.locator(`[data-testid="row-${telescope.id}"] a`).click();
+  await renter.waitForURL(/\/devices\//);
+  await renter.waitForFunction(() => {
+    const img = document.querySelector('[data-testid="device-preview"]');
+    return Boolean(img && img.naturalWidth > 0);
+  });
+  check('the specimen page opens on the machine’s own frame', true, renter.url());
+  await shot(renter, '02-specimen');
+
+  /* ── Frame 3, the key: letting go early costs nothing ──────────────────── */
+
+  const spentBefore = (await api('/api/ledger')).renterSpentShannons;
+  {
+    const button = renter.getByTestId('take-control');
+    await button.scrollIntoViewIfNeeded();
+    const box = await button.boundingBox();
+    await renter.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await renter.mouse.down();
+    await renter.waitForTimeout(350);
+    await renter.mouse.up();
+    await renter.getByTestId('released-note').waitFor({ timeout: 10_000 });
+    const note = (await renter.getByTestId('released-note').textContent()) ?? '';
+    const spentAfter = (await api('/api/ledger')).renterSpentShannons;
+    check('letting go before the payment leaves cancels the invoice', /nothing was charged/i.test(note), note);
+    check('and the renter has spent nothing', spentBefore === spentAfter, `${spentBefore} → ${spentAfter} shannons`);
+    await shot(renter, '03-let-go');
+  }
+
+  /* ── Frame 3 → 4: hold, pay, first light ───────────────────────────────── */
+
+  await renter.getByRole('radio', { name: '1 min' }).click();
+  let leaseId = '';
+  // On a local payment network the funds lock in a fraction of a second, so the
+  // travelling frame is taken from a screencast of the page while the real
+  // payment is in flight: nothing is slowed down and nothing is faked. The page
+  // itself stamps every phase of the hold, so the frames can be split into
+  // "travelling" and "the iris closing over the room" — and nothing depends on
+  // the driver polling a page that is busy being photographed.
+  await renter.evaluate(() => {
+    const button = document.querySelector('[data-testid="take-control"]');
+    window.__holdPhases = [];
+    if (!button) return;
+    const stamp = () => {
+      const phase = button.getAttribute('data-phase');
+      const log = window.__holdPhases;
+      if (phase && log[log.length - 1]?.phase !== phase) {
+        log.push({ phase, at: performance.timeOrigin + performance.now() });
+      }
+    };
+    new MutationObserver(stamp).observe(button, { attributes: true, attributeFilter: ['data-phase'] });
+    stamp();
+  });
+  const cast = await renter.context().newCDPSession(renter);
+  const castFrames = [];
+  cast.on('Page.screencastFrame', (frame) => {
+    castFrames.push({ ts: frame.metadata.timestamp, data: frame.data });
+    void cast.send('Page.screencastFrameAck', { sessionId: frame.sessionId }).catch(() => {});
+  });
+  await renter.bringToFront();
+  await cast.send('Page.startScreencast', { format: 'png', everyNthFrame: 2 });
+  try {
+    leaseId = await holdToControl(renter);
+  } catch (error) {
+    check('holding takes control', false, error.message);
+    await shot(renter, '04-paying-failed');
+    throw error;
+  } finally {
+    await cast.send('Page.stopScreencast').catch(() => {});
+    await cast.detach().catch(() => {});
+  }
+  const cockpitAt = Date.now() / 1000;
+  {
+    const phases = await renter.evaluate(() => window.__holdPhases ?? []);
+    const started = phases.find((entry) => entry.phase === 'paying');
+    const locked = phases.find((entry) => entry.phase === 'locked');
+    const payingAt = started ? started.at / 1000 : cockpitAt;
+    const lockedAt = locked ? locked.at / 1000 : cockpitAt;
+    const nearest = (frames, target) =>
+      frames.reduce(
+        (closest, frame) => (Math.abs(frame.ts - target) < Math.abs(closest.ts - target) ? frame : closest),
+        frames[0],
+      );
+    const travelling = castFrames.filter((frame) => frame.ts >= payingAt && frame.ts <= lockedAt);
+    const iris = castFrames.filter((frame) => frame.ts > lockedAt && frame.ts <= cockpitAt);
+    const paying = nearest(travelling, payingAt + (lockedAt - payingAt) * 0.55);
+    const closing = nearest(iris, lockedAt + (cockpitAt - lockedAt) * 0.5);
+    if (paying) fs.writeFileSync(path.join(outDir, 'e2e-04-paying.png'), Buffer.from(paying.data, 'base64'));
+    if (closing) fs.writeFileSync(path.join(outDir, 'e2e-04b-iris.png'), Buffer.from(closing.data, 'base64'));
+    const travelMs = Math.round((lockedAt - payingAt) * 1000);
+    facts.payment = {
+      frames: castFrames.length,
+      travellingFrames: travelling.length,
+      travelMs,
+      photographed: Boolean(paying),
+      irisPhotographed: Boolean(closing),
+      phases,
+    };
+    check(
+      'the travelling payment is photographed while it is in flight',
+      Boolean(started) && Boolean(locked) && travelling.length > 0,
+      `${travelMs} ms in flight · ${travelling.length} frame(s) · ${phases.map((entry) => entry.phase).join(' → ')}`,
+    );
+  }
+  check('holding the key opens the cockpit', leaseId.startsWith('lease_'), leaseId);
+  facts.leaseId = leaseId;
+
+  await renter.waitForSelector('[data-testid="cockpit"]', { timeout: 10_000 }).catch(() => undefined);
+  await waitForVideo(renter);
+  const video = await renter.evaluate(() => {
+    const element = document.querySelector('[data-testid="live-video"]');
+    return { width: element.videoWidth, height: element.videoHeight };
+  });
+  check('the live image arrives over WebRTC', video.width > 0, `${video.width}×${video.height}`);
+  facts.video = video;
+
+  await renter.getByTestId('first-light').waitFor({ timeout: 6000 }).catch(() => undefined);
+  if (!(await renter.getByTestId('first-light').isVisible().catch(() => false))) {
+    // Watch the stage for a few seconds: what matters is whether the media
+    // state flips after the image has already arrived.
+    const observed = await renter.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const stage = document.querySelector('.stage');
+          const log = [];
+          const record = () =>
+            log.push(
+              `${stage?.getAttribute('data-video') ?? '?'} | ${document.querySelector('[data-testid="lease-state"]')?.textContent ?? '?'} | ${document.querySelector('[data-testid="cockpit-fault"]')?.textContent ?? ''}`,
+            );
+          record();
+          const timer = setInterval(record, 400);
+          setTimeout(() => {
+            clearInterval(timer);
+            resolve(log);
+          }, 6000);
+        }),
+    );
+    console.log(`  stage over time: ${JSON.stringify([...new Set(observed)])}`);
+    await shot(renter, '05-first-light-missing');
+  }
+  const firstLight = (await renter.getByTestId('first-light').textContent()) ?? '';
+  check('the first-light line is measured, not asserted', /You are operating a simulated telescope.*\d+ ms\./.test(firstLight), firstLight);
+  facts.firstLight = firstLight;
+  await shot(renter, '05-first-light');
+
+  /* ── Frame 5, the work: a control, acknowledged by the machine ──────────── */
+
+  const live = await api(`/api/leases/${leaseId}`);
+  const rangeSpec = live.lease ? (await api(`/api/devices/${telescope.id}`)).device.manifest.controls.find((c) => c.type === 'range') : null;
+  if (rangeSpec) {
+    const input = renter.locator(`.control input[aria-label="${rangeSpec.label}"]`).first();
+    await input.scrollIntoViewIfNeeded();
+    await input.focus();
+    const before = await input.inputValue();
+    for (let i = 0; i < 4; i += 1) await renter.keyboard.press('ArrowRight');
+    // The inner locator is queried relative to the control, so it must not
+    // repeat the `.control` ancestor.
+    const ack = renter
+      .locator('.control')
+      .filter({ has: renter.locator(`input[aria-label="${rangeSpec.label}"]`) })
+      .locator('.control__ack');
+    await ack.waitFor({ timeout: 15_000 });
+    const ackText = (await ack.textContent()) ?? '';
+    const after = await input.inputValue();
+    check(`moving ${rangeSpec.label} is answered by the machine`, /Answered in \d+ ms/.test(ackText), `${before} → ${after} · ${ackText}`);
+    facts.control = { id: rangeSpec.id, before, after, ack: ackText };
+  } else {
+    check('the machine exposes a range control', false, 'none found');
+  }
+
+  /* ── Frame 6, the record: a plate ──────────────────────────────────────── */
+
+  await renter.getByLabel('Caption').fill('first light, simulated');
+  await renter.getByTestId('capture').click();
+  await renter.waitForSelector('[data-testid="capture-strip"] img', { timeout: 25_000 });
+  await renter.waitForFunction(() => {
+    const img = document.querySelector('[data-testid="capture-strip"] img');
+    return Boolean(img && img.naturalWidth > 0);
+  });
+  check('a plate is captured and stored', true, 'the strip shows the frame');
+  await shot(renter, '06-capture');
+
+  /* ── Frame 5: renewal ──────────────────────────────────────────────────── */
+
+  await renter.getByTestId('renew').click();
+  await renter.waitForFunction(() => document.querySelector('.meter__facts')?.textContent?.includes('2 min'), null, {
+    timeout: 30_000,
+  });
+  const renewed = await api(`/api/leases/${leaseId}`);
+  check('renewal buys a second block without dropping the machine', renewed.lease.purchasedSeconds === 120 && renewed.lease.state === 'active', `${renewed.lease.purchasedSeconds} s purchased · ${renewed.lease.state}`);
+  await shot(renter, '07-renewed');
+
+  /* ── Frame 7, the handover ─────────────────────────────────────────────── */
+
+  await renter.getByTestId('release').click();
+  await renter.getByTestId('receipt').waitFor({ timeout: 30_000 });
+  // The receipt appears while the Fiber calls are still in flight; wait for the
+  // figure rather than reading a transient "settling…".
+  await renter.waitForFunction(
+    () => document.querySelector('[data-testid="receipt-settled"]')?.textContent?.includes('CKB'),
+    null,
+    { timeout: 30_000 },
+  );
+  const settled = (await renter.getByTestId('receipt-settled').textContent()) ?? '';
+  const returned = (await renter.getByTestId('receipt-returned').textContent()) ?? '';
+  const ended = await api(`/api/leases/${leaseId}`);
+  check('letting go settles only the time used', ended.lease.state === 'settled' && /[1-9]/.test(settled), `${ended.lease.state} · settled ${settled.trim()}`);
+  check('and returns the unused seconds', /[1-9]/.test(returned), `returned ${returned.trim()}`);
+  facts.receipt = { settled: settled.trim(), returned: returned.trim(), consumedSeconds: ended.lease.consumedSeconds };
+  await shot(renter, '08-receipt');
+
+  const ledger = await api('/api/ledger');
+  check('the ledger has the host paid and the plate counted', BigInt(ledger.hostEarnedShannons) > 0n && ledger.captures >= 1, `${ledger.hostEarnedShannons} shannons · ${ledger.captures} plate(s)`);
+  facts.ledger = {
+    hostEarnedShannons: ledger.hostEarnedShannons,
+    renterSpentShannons: ledger.renterSpentShannons,
+    routingFeesShannons: ledger.routingFeesShannons,
+    leases: ledger.leases,
+    seconds: ledger.seconds,
+    captures: ledger.captures,
+  };
+
+  /* ── Frame H4, the kill switch ─────────────────────────────────────────── */
+
+  await renter.getByTestId('receipt-done').click();
+  await renter.waitForURL(`${base}/`, { timeout: 15_000 });
+  await renter.waitForSelector(`[data-testid="row-${camera.id}"]`, { timeout: 20_000 });
+  await renter.locator(`[data-testid="row-${camera.id}"] a`).click();
+  await renter.waitForURL(/\/devices\//);
+  await renter.getByRole('radio', { name: '1 min' }).click();
+  const secondLease = await holdToControl(renter);
+  await waitForVideo(renter);
+  check('the camera lease is live before the host intervenes', secondLease.startsWith('lease_'), secondLease);
+
+  await hostPhone.getByTestId('agent-kill').click();
+  await renter.getByTestId('receipt').waitFor({ timeout: 30_000 });
+  const killed = await api(`/api/leases/${secondLease}`);
+  const headline = (await renter.locator('.receipt__headline').textContent()) ?? '';
+  check('the host’s kill switch ends the lease at once', ['refunded', 'refunding'].includes(killed.lease.state), killed.lease.state);
+  check('the renter is told what happened to the money', /host ended the lease/i.test(headline), headline);
+  check('nothing was settled for the killed lease', killed.lease.settledShannons === '0', `${killed.lease.settledShannons} shannons`);
+  facts.killSwitch = { leaseId: secondLease, state: killed.lease.state, headline };
+  await shot(renter, '09-kill-switch');
+  await shot(hostPhone, '10-host-console');
+
+  /* ── The rest of the daylight room ─────────────────────────────────────── */
+
+  await renter.goto(`${base}/captures`, { waitUntil: 'domcontentloaded' });
+  await renter.waitForSelector('.plate__img', { timeout: 15_000 });
+  await renter.waitForFunction(() => [...document.querySelectorAll('.plate__img')].every((img) => img.naturalWidth > 0));
+  check('the plate is in the public field notes', true, `${await renter.locator('.plate').count()} plate(s)`);
+  await shot(renter, '11-field-notes');
+
+  await renter.goto(`${base}/host`, { waitUntil: 'domcontentloaded' });
+  await renter.waitForSelector('[data-testid="host-earned"]', { timeout: 15_000 });
+  await renter.waitForSelector('.qr', { timeout: 15_000 });
+  check('the host page shows the earnings and a way in', true, (await renter.getByTestId('agent-url').textContent()) ?? '');
+  await shot(renter, '12-host', { fullPage: true });
+
+  /* ── A phone-sized look at the two rooms ───────────────────────────────── */
+
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  watch(phone, 'renter');
+  await phone.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
+  await phone.waitForSelector(`[data-testid="row-${telescope.id}"]`, { timeout: 20_000 });
+  await shot(phone, '13-mobile-index');
+
+  // The phone index is a table that folds, not a desktop table squeezed: no
+  // sideways scrolling, and no two cells on top of each other.
+  const phoneLayout = await phone.evaluate(() => {
+    const problems = [];
+    const root = document.documentElement;
+    if (root.scrollWidth > window.innerWidth + 1) {
+      problems.push(`the page scrolls sideways (${root.scrollWidth} > ${window.innerWidth})`);
+    }
+    for (const row of document.querySelectorAll('.index .table__row')) {
+      const cells = [...row.querySelectorAll('.table__cell')].filter((cell) => {
+        const style = getComputedStyle(cell);
+        return style.display !== 'none' && style.position !== 'absolute' && cell.getBoundingClientRect().width > 1;
+      });
+      for (let i = 0; i < cells.length; i += 1) {
+        for (let j = i + 1; j < cells.length; j += 1) {
+          const a = cells[i].getBoundingClientRect();
+          const b = cells[j].getBoundingClientRect();
+          const overlap =
+            a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+          if (overlap) problems.push(`cells ${i} and ${j} overlap in a row`);
+        }
+      }
+    }
+    return problems;
+  });
+  check(
+    'the phone index folds instead of overflowing',
+    phoneLayout.length === 0,
+    phoneLayout.slice(0, 3).join(' | ') || 'no overlap, no sideways scroll',
+  );
+  await phone.goto(`${base}/devices/${telescope.id}`, { waitUntil: 'domcontentloaded' });
+  await phone.waitForSelector('[data-testid="take-control"]', { timeout: 20_000 });
+  await shot(phone, '14-mobile-specimen');
+
+  check('no page errors on the renter side', problems.renter.length === 0, problems.renter.slice(0, 3).join(' | ') || 'clean');
+  check('no page errors on the host side', problems.host.length === 0, problems.host.slice(0, 3).join(' | ') || 'clean');
+
+  exitCode = results.every((entry) => entry.ok) ? 0 : 1;
+} catch (error) {
+  check('the run completed', false, error instanceof Error ? error.message : String(error));
+  if (problems.renter.length) console.log(`  renter: ${problems.renter.slice(0, 4).join(' | ')}`);
+  if (problems.host.length) console.log(`  host: ${problems.host.slice(0, 4).join(' | ')}`);
+} finally {
+  await browser.close();
+  fs.writeFileSync(
+    path.join(outDir, 'e2e.json'),
+    `${JSON.stringify({ base, finishedAt: new Date().toISOString(), passed: results.every((entry) => entry.ok), results, facts, problems }, null, 2)}\n`,
+  );
+  console.log(`\n${results.filter((entry) => entry.ok).length}/${results.length} checks passed → ${path.join(outDir, 'e2e.json')}`);
+}
+
+process.exit(exitCode);

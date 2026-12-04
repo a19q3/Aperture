@@ -1,0 +1,118 @@
+# Aperture — art direction
+
+Aperture should feel like a **scientific instrument made by a company that also
+makes cameras**: precise, quiet, confident. Not a SaaS dashboard, not a crypto
+app, not a gadget store.
+
+References and what we take from each:
+
+| Reference | What we take |
+|---|---|
+| [Apple](https://www.apple.com/) | Restraint. One idea per screen. Product as hero. |
+| [Airbnb](https://www.airbnb.com/) | Emotional discovery; both sides of the marketplace matter. |
+| [Leica](https://www.leica-camera.com/) | Optical precision, engraved numerals, understatement. |
+| [Linear](https://linear.app/) | Typographic discipline, hairline structure, interaction craft. |
+| [NASA Eyes](https://eyes.nasa.gov/) | Instruments as instruments; data you can steer. |
+| [Are.na](https://www.are.na/) | Editorial composition, index-like browsing, no chrome. |
+| [Bang & Olufsen](https://www.bang-olufsen.com/) | Industrial materials, warm neutrals, tactile controls. |
+
+## 1. Two rooms
+
+The product has exactly two lighting conditions, and moving between them *is*
+the emotional beat of the product.
+
+- **Daylight (paper).** Explore, device pages, field notes, Host. Warm archival
+  paper, ink-black type, hairline rules. Reading, browsing, deciding.
+- **Darkroom (black).** The cockpit. Near-black, so the live image is the only
+  light source. Operating, watching, capturing.
+
+When a lease activates, the page irises from paper to darkroom. When it ends,
+it irises back.
+
+## 2. Palette
+
+| Token | Value | Use |
+|---|---|---|
+| `--paper` | `#F3F1EC` | Daylight background |
+| `--paper-2` | `#EAE7E0` | Recessed panels, table headers |
+| `--ink` | `#0C0C0E` | Primary type, rules at full strength |
+| `--ink-2` | `#5B5B62` | Secondary type |
+| `--ink-3` | `#8E8E96` | Labels, captions, disabled |
+| `--rule` | `rgba(12,12,14,0.14)` | Hairlines |
+| `--signal` | `#E5431A` | Live, active lease, the aperture, warnings |
+| `--darkroom` | `#08080A` | Cockpit background |
+| `--darkroom-2` | `#131316` | Cockpit panels |
+| `--darkroom-ink` | `#EDEBE6` | Cockpit type |
+| `--darkroom-rule` | `rgba(237,235,230,0.14)` | Cockpit hairlines |
+
+One accent colour. Vermilion means *something is live and yours*. Nothing else
+is coloured. No gradients, no glassmorphism, no glow, no drop shadows.
+
+## 3. Type
+
+Swiss International Typography, softened by an editorial serif used sparingly.
+
+| Role | Family | Notes |
+|---|---|---|
+| Display, UI, body | **Instrument Sans** (400/500/600) | Tight, optical, slightly condensed. Set display sizes at `-0.02em` to `-0.035em`. |
+| Data, readouts, labels | **IBM Plex Mono** (400/500) | Tabular figures. Every number that changes while you watch is mono. |
+| Editorial accent | **Instrument Serif Italic** | Captions on plates, field-log notes, pull quotes. Never for UI. |
+
+Scale (px): 11 · 13 · 15 · 18 · 24 · 32 · 48 · 72 · 112. Labels are 11px
+uppercase with `0.08em` tracking in `--ink-3`. Headlines are flush left, ragged
+right, never centred, never more than 14 words.
+
+## 4. Grid and structure
+
+- 12 columns, 24px gutters, 1440px max, 32px page margin (20px on mobile).
+- Structure is shown with 1px hairlines and whitespace, never with boxes,
+  cards, shadows or rounded rectangles (radius 0, or 2px on inputs).
+- Index pages are **tables of instruments**, not grids of cards: a row per
+  device with number, name, place, kind, price, latency and status.
+- Numerals carry the hierarchy. A price is `0.02` in 32px mono with `CKB/s` in
+  11px label type beside it.
+- One idea per screen. If a screen needs a sidebar, it needs two screens.
+
+## 5. The aperture
+
+The mark and the lease timer are the same object: an eight-blade iris.
+
+- Closed: a ring. Idle, available, not yours.
+- Opening: blades rotate out with a spring (`cubic-bezier(.2,.8,.2,1)`, 420ms)
+  when payment locks. This is the "first light" moment.
+- Open: the live image is visible *through* the aperture as it opens.
+- Closing: as purchased time runs out, the blades close proportionally. Renewal
+  re-opens them. Expiry closes them fully.
+
+The aperture appears in exactly three places: the brand mark in the header, the
+"Take control" control, and the cockpit's lease meter. Never decorative.
+
+## 6. Motion
+
+- Durations: 180ms (state), 320ms (layout), 420ms (aperture).
+- Easing: `cubic-bezier(.2,.8,.2,1)` for entrances, `cubic-bezier(.4,0,.2,1)`
+  for exits. No bounce, no overshoot on text.
+- Nothing animates for decoration. Motion explains: payment travelling, control
+  acknowledged, time running out.
+- `prefers-reduced-motion`: the aperture becomes a cross-fade.
+
+## 7. Imagery
+
+- The only images are what the machines see. No stock photography, no
+  illustrations, no icons beyond a handful of 1.5px-stroke glyphs.
+- Plates (captures) are shown uncropped on paper with a 1px frame, a plate
+  number in mono, a serif caption, and the instrument state that produced them.
+- Simulated devices burn the word **SIMULATION** into their frames, in mono, in
+  the lower-left corner of the image itself.
+
+## 8. Voice
+
+Short, exact, unhurried. Sentences, not labels.
+
+- "You are operating a camera in Shanghai. 41 ms."
+- "Payment held. The machine starts when the funds lock."
+- "The machine did not answer. Nothing was charged."
+
+Never: "Oops", "Whoops", "Something went wrong", "Powered by blockchain",
+"Web3", "wallet", "mint", "token". The network is plumbing; the machine is the
+story.
