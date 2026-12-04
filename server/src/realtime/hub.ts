@@ -31,6 +31,7 @@ import type { DeviceRegistry } from '../devices/registry.js';
 import { findControl, validateControlValue } from '../devices/manifest.js';
 import type { CaptureStore } from '../captures/store.js';
 import type { CaptureContext, LeaseHubPort, LeaseManager } from '../leases/manager.js';
+import type { LeaseActor, RenterAuth } from '../auth/tokens.js';
 import { jpegSize } from '../lib/jpeg.js';
 import { parseAgentMessage, parseRenterMessage } from './messages.js';
 
@@ -79,6 +80,8 @@ interface AgentSession {
 interface RenterSession {
   ws: WebSocket;
   leaseId: string;
+  /** The renter behind the token this socket was opened with. */
+  actor: LeaseActor;
   closed: boolean;
   lastPongAt: number;
 }
@@ -106,6 +109,7 @@ export interface HubDeps {
   registry: DeviceRegistry;
   manager: LeaseManager;
   captures: CaptureStore;
+  auth: RenterAuth;
 }
 
 export class RealtimeHub implements LeaseHubPort {
@@ -281,14 +285,32 @@ export class RealtimeHub implements LeaseHubPort {
       refuse(socket, 4001, 'leaseId is required');
       return;
     }
+    // A browser cannot set headers on a WebSocket handshake, so the token
+    // travels in the query string; a native client may use the header instead.
+    const rawToken =
+      url.searchParams.get('token')?.trim() ?? bearerFrom(req.headers.authorization) ?? null;
+    let actor: LeaseActor;
+    try {
+      actor = this.deps.auth.verify(rawToken);
+    } catch {
+      refuse(socket, 4001, 'a renter token is required');
+      return;
+    }
+    // Ownership is decided before the handshake completes: a renter who does
+    // not own this lease never gets a socket at all, rather than one that is
+    // opened and then closed. The WebSocket client sees a failed handshake,
+    // exactly as it does for a missing token.
+    const lease = this.deps.manager.getLease(leaseId);
+    if (!lease) {
+      refuse(socket, 4004, 'unknown lease');
+      return;
+    }
+    if (lease.renterId !== actor.renterId) {
+      refuse(socket, 4003, 'not your lease');
+      return;
+    }
     this.wss.handleUpgrade(req, socket, head, (ws) => {
-      const lease = this.deps.manager.getLease(leaseId);
-      if (!lease) {
-        ws.send(JSON.stringify({ type: 'renter.error', message: 'unknown lease', fatal: true }));
-        ws.close(4004, 'unknown lease');
-        return;
-      }
-      const session: RenterSession = { ws, leaseId, closed: false, lastPongAt: Date.now() };
+      const session: RenterSession = { ws, leaseId, actor, closed: false, lastPongAt: Date.now() };
       const set = this.renters.get(leaseId) ?? new Set<RenterSession>();
       set.add(session);
       this.renters.set(leaseId, set);
@@ -532,7 +554,7 @@ export class RealtimeHub implements LeaseHubPort {
         });
         return;
       case 'renter.release':
-        void this.deps.manager.releaseLease(session.leaseId).catch((err: unknown) => {
+        void this.deps.manager.releaseLease(session.leaseId, session.actor).catch((err: unknown) => {
           this.sendRenter(session, { type: 'renter.error', message: errorText(err) });
         });
         return;
@@ -779,6 +801,12 @@ function decodeJson(data: RawData): unknown {
   } catch {
     return undefined;
   }
+}
+
+function bearerFrom(header: string | undefined): string | null {
+  if (!header) return null;
+  const match = /^Bearer\s+(.+)$/i.exec(header.trim());
+  return match ? match[1]!.trim() : null;
 }
 
 function refuse(socket: Duplex, code: number, reason: string): void {

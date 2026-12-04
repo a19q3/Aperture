@@ -172,7 +172,19 @@ export type LeaseState =
   | 'expired' // ran out of purchased time
   | 'failed';
 
-export type PaymentStatus = 'pending' | 'escrowed' | 'settled' | 'cancelled' | 'failed';
+export type PaymentStatus =
+  | 'pending' // invoice issued, no HTLC known to be locked
+  | 'escrowed' // funds locked in the hold invoice
+  | 'settled' // preimage revealed: the host has the money
+  | 'cancelled' // invoice cancelled or expired: nothing was charged
+  | 'failed' // definitively failed, nothing was charged
+  /**
+   * An operation was attempted and its outcome is not yet known — an RPC timed
+   * out, an answer never arrived, or the process died mid-call. This is never a
+   * final state: the reconciler resolves it against the Fiber nodes, and no UI
+   * may present it as success, as a refund, or as "nothing was charged".
+   */
+  | 'unresolved';
 
 export interface RouteHop {
   pubkey: string;
@@ -222,6 +234,15 @@ export interface Lease {
   /** Sum of settled payments, in shannons. */
   settledShannons: string;
   payments: LeasePayment[];
+  /**
+   * True while any payment or refund on this lease has an outcome that is not
+   * yet known, or while the host still owes the renter money it has not
+   * confirmed sending. A lease with `moneyPending` is never final: the API and
+   * the UI must say so rather than show a settled or refunded total.
+   */
+  moneyPending: boolean;
+  /** Shannons the host owes the renter and has not yet confirmed sending. */
+  owedShannons: string;
   /** ms epoch */
   createdAt: number;
   /** ms epoch, set when control was granted */
@@ -238,6 +259,18 @@ export interface Lease {
   autoRenewBudgetShannons: string | null;
   /** Median control round-trip observed during this lease, in ms. */
   medianLatencyMs: number | null;
+}
+
+/** What the server knows about the renter behind a token. */
+export interface RenterSession {
+  renterId: string;
+  displayName: string;
+  /** Cap on what this renter may commit from the shared wallet, in shannons. */
+  spendCapShannons: string | null;
+  /** Already locked or spent, net of confirmed refunds, in shannons. */
+  committedShannons: string;
+  /** Still available under the cap; null when the renter is uncapped. */
+  remainingShannons: string | null;
 }
 
 export interface LeaseQuote {
@@ -321,6 +354,8 @@ export interface LedgerSummary {
   renterSpentShannons: string;
   /** Routing fees earned by the Aperture relay, in shannons. */
   routingFeesShannons: string;
+  /** Money that is locked or unresolved and therefore not yet anyone's, in shannons. */
+  pendingShannons: string;
   leases: number;
   seconds: number;
   captures: number;

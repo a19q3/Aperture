@@ -338,6 +338,11 @@ export function Cockpit() {
   );
 }
 
+/** `unresolved` is not an outcome; the receipt must not read like one. */
+function describePaymentStatus(status: string): string {
+  return status === 'unresolved' ? 'awaiting confirmation' : status;
+}
+
 function sumShannons(payments: Lease['payments'], pick: (payment: Lease['payments'][number]) => boolean): bigint {
   let total = 0n;
   for (const payment of payments) {
@@ -356,11 +361,15 @@ function Receipt({ lease, onDone }: { lease: Lease; onDone: () => void }) {
   const settled = BigInt(lease.settledShannons || '0');
   const returned = sumShannons(refunds, (payment) => payment.status === 'settled');
   const neverCharged = sumShannons(blocks, (payment) => payment.status === 'cancelled' || payment.status === 'failed');
+  // Money whose fate is not known yet. It is neither charged nor returned, and
+  // the receipt says so rather than picking an answer.
+  const unconfirmed = sumShannons(lease.payments, (payment) => payment.status === 'unresolved');
+  const owed = BigInt(lease.owedShannons || '0');
   const paid = blocks.find((payment) => payment.status === 'settled') ?? null;
   const refundNote = refunds.find((payment) => payment.note)?.note ?? null;
   // The Fiber calls that settle and refund are in flight for a moment after
   // the lease ends; a zero would be a lie, so say what is happening instead.
-  const settling = lease.state === 'settling' || lease.state === 'refunding';
+  const settling = lease.moneyPending;
 
   return (
     <section className="receipt" data-testid="receipt">
@@ -378,6 +387,22 @@ function Receipt({ lease, onDone }: { lease: Lease; onDone: () => void }) {
             {settling ? <span className="t-mono">settling…</span> : <Money shannons={settled} />}
           </dd>
         </div>
+        {unconfirmed > 0n ? (
+          <div className="receipt__row">
+            <dt>Still being confirmed</dt>
+            <dd data-testid="receipt-unconfirmed">
+              <Money shannons={unconfirmed} />
+            </dd>
+          </div>
+        ) : null}
+        {owed > 0n ? (
+          <div className="receipt__row">
+            <dt>Refund owed, not yet confirmed</dt>
+            <dd data-testid="receipt-owed">
+              <Money shannons={owed} />
+            </dd>
+          </div>
+        ) : null}
         {returned > 0n ? (
           <div className="receipt__row">
             <dt>Returned for unused time</dt>
@@ -400,6 +425,12 @@ function Receipt({ lease, onDone }: { lease: Lease; onDone: () => void }) {
         </div>
       </dl>
 
+      {settling ? (
+        <p className="receipt__note t-small" data-testid="receipt-pending-note">
+          We are still waiting for the Fiber nodes to confirm this payment. Nothing above is final until they do.
+        </p>
+      ) : null}
+
       {refundNote ? <p className="receipt__note t-small">{refundNote}</p> : null}
 
       <details className="receipt__raw">
@@ -414,7 +445,7 @@ function Receipt({ lease, onDone }: { lease: Lease; onDone: () => void }) {
           {lease.payments.map((payment) => (
             <div className="receipt__row" key={payment.paymentHash}>
               <dt className="t-mono">
-                {payment.blockSeconds === 0 ? 'refund' : `${payment.blockSeconds} s`} · {payment.status}
+                {payment.blockSeconds === 0 ? 'refund' : `${payment.blockSeconds} s`} · {describePaymentStatus(payment.status)}
               </dt>
               <dd>
                 <Shannons shannons={payment.amountShannons} />

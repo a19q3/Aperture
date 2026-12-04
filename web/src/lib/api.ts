@@ -8,7 +8,9 @@ import type {
   LedgerSummary,
   NetworkStatus,
   RenewLeaseResponse,
+  RenterSession,
 } from '@aperture/shared';
+import { renterToken } from './auth';
 import { apiUrl } from './env';
 
 /**
@@ -43,14 +45,28 @@ interface ErrorBody {
   detail?: string;
 }
 
+/**
+ * A key that makes a retry of this very request safe: the server answers a
+ * repeated key with the lease it already created, paid or released.
+ */
+function idempotencyKey(): string {
+  const random =
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return `web-${random}`;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
+  const token = renterToken();
   try {
     response = await fetch(apiUrl(path), {
       ...init,
       headers: {
         accept: 'application/json',
         ...(init?.body ? { 'content-type': 'application/json' } : null),
+        ...(token ? { authorization: `Bearer ${token}` } : null),
         ...init?.headers,
       },
     });
@@ -158,17 +174,34 @@ export const api = {
     return request<LeaseQuote>(`/api/quote?${query.toString()}`);
   },
 
+  /** The renter behind the token, and what the shared wallet may still spend. */
+  me(): Promise<{ renter: RenterSession }> {
+    return request<{ renter: RenterSession }>('/api/me');
+  },
+
   createLease(body: CreateLeaseRequest): Promise<CreateLeaseResponse> {
-    return request<CreateLeaseResponse>('/api/leases', { method: 'POST', body: JSON.stringify(body) });
+    return request<CreateLeaseResponse>('/api/leases', {
+      method: 'POST',
+      body: JSON.stringify(body),
+      headers: { 'idempotency-key': idempotencyKey() },
+    });
   },
 
   /** Resolves when the renter's payment has locked in escrow. */
   async payLease(id: string): Promise<Lease> {
-    return asLease(await request<unknown>(`/api/leases/${encodeURIComponent(id)}/pay`, { method: 'POST' }));
+    return asLease(
+      await request<unknown>(`/api/leases/${encodeURIComponent(id)}/pay`, {
+        method: 'POST',
+        headers: { 'idempotency-key': idempotencyKey() },
+      }),
+    );
   },
 
   async abortLease(id: string): Promise<void> {
-    await request<unknown>(`/api/leases/${encodeURIComponent(id)}/abort`, { method: 'POST' });
+    await request<unknown>(`/api/leases/${encodeURIComponent(id)}/abort`, {
+      method: 'POST',
+      headers: { 'idempotency-key': idempotencyKey() },
+    });
   },
 
   async lease(id: string): Promise<Lease> {
@@ -176,11 +209,19 @@ export const api = {
   },
 
   renewLease(id: string): Promise<RenewLeaseResponse> {
-    return request<RenewLeaseResponse>(`/api/leases/${encodeURIComponent(id)}/renew`, { method: 'POST' });
+    return request<RenewLeaseResponse>(`/api/leases/${encodeURIComponent(id)}/renew`, {
+      method: 'POST',
+      headers: { 'idempotency-key': idempotencyKey() },
+    });
   },
 
   async releaseLease(id: string): Promise<Lease> {
-    return asLease(await request<unknown>(`/api/leases/${encodeURIComponent(id)}/release`, { method: 'POST' }));
+    return asLease(
+      await request<unknown>(`/api/leases/${encodeURIComponent(id)}/release`, {
+        method: 'POST',
+        headers: { 'idempotency-key': idempotencyKey() },
+      }),
+    );
   },
 
   async killLease(id: string): Promise<Lease> {

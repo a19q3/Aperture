@@ -25,6 +25,22 @@ const base = arg('base', `http://127.0.0.1:${process.env.PORT ?? 8787}`).replace
 const outDir = arg('out', 'demo-evidence');
 fs.mkdirSync(outDir, { recursive: true });
 
+// The server leases only to a renter token, and writes the demo renter's token
+// into its data directory at boot.
+const readSecret = (file) => {
+  try {
+    return fs.readFileSync(file, 'utf8').trim();
+  } catch {
+    return '';
+  }
+};
+const token = arg(
+  'token',
+  process.env.APERTURE_RENTER_TOKEN ?? readSecret(arg('token-file', process.env.APERTURE_TOKEN_FILE ?? 'server/data/renter-token.txt')),
+);
+if (!token) throw new Error('a renter token is required: pass --token or --token-file');
+const withToken = (route) => `${base}${route}${route.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
+
 const results = [];
 const facts = {};
 const check = (label, ok, detail = '') => {
@@ -33,7 +49,7 @@ const check = (label, ok, detail = '') => {
 };
 
 const api = async (route) => {
-  const response = await fetch(`${base}${route}`);
+  const response = await fetch(`${base}${route}`, { headers: { authorization: `Bearer ${token}` } });
   if (!response.ok) throw new Error(`${route} → ${response.status}`);
   return response.json();
 };
@@ -139,7 +155,9 @@ try {
 
   const renter = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   watch(renter, 'renter');
-  await renter.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
+  // The link carries the renter token the server printed at boot; the app keeps
+  // it and takes it out of the address bar.
+  await renter.goto(withToken('/'), { waitUntil: 'domcontentloaded' });
   await renter.waitForSelector(`[data-testid="row-${telescope.id}"]`, { timeout: 20_000 });
   await renter.waitForFunction(
     () => [...document.querySelectorAll('.preview__img')].every((img) => img.naturalWidth > 0),
@@ -413,7 +431,7 @@ try {
 
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   watch(phone, 'renter');
-  await phone.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
+  await phone.goto(withToken('/'), { waitUntil: 'domcontentloaded' });
   await phone.waitForSelector(`[data-testid="row-${telescope.id}"]`, { timeout: 20_000 });
   await shot(phone, '13-mobile-index');
 
@@ -450,6 +468,24 @@ try {
   await phone.goto(`${base}/devices/${telescope.id}`, { waitUntil: 'domcontentloaded' });
   await phone.waitForSelector('[data-testid="take-control"]', { timeout: 20_000 });
   await shot(phone, '14-mobile-specimen');
+
+  /* ── The key is locked without a renter token ──────────────────────────── */
+
+  {
+    const anon = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    watch(anon, 'renter');
+    await anon.goto(`${base}/devices/${telescope.id}`, { waitUntil: 'domcontentloaded' });
+    await anon.waitForSelector('[data-testid="renter-token"]', { timeout: 20_000 });
+    const locked = await anon.getByTestId('take-control').isDisabled();
+    check('without a renter token the key is locked', locked, 'the page asks for a token and the press does nothing');
+    await anon.goto(withToken('/'), { waitUntil: 'domcontentloaded' });
+    await anon.goto(`${base}/devices/${telescope.id}`, { waitUntil: 'domcontentloaded' });
+    await anon.waitForSelector('[data-testid="take-control"]', { timeout: 20_000 });
+    await anon.waitForFunction(() => !document.querySelector('[data-testid="renter-token"]'), null, { timeout: 10_000 });
+    const unlocked = !(await anon.getByTestId('take-control').isDisabled());
+    check('a token in the link unlocks it', unlocked, 'the token field is gone and the press is live');
+    await anon.close();
+  }
 
   check('no page errors on the renter side', problems.renter.length === 0, problems.renter.slice(0, 3).join(' | ') || 'clean');
   check('no page errors on the host side', problems.host.length === 0, problems.host.slice(0, 3).join(' | ') || 'clean');

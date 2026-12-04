@@ -1,10 +1,10 @@
 {
-  "at": "2026-12-04T18:00:25.312Z",
-  "base": "http://127.0.0.1:8793",
+  "at": "2026-12-04T19:32:05.066Z",
+  "base": "http://127.0.0.1:8790",
   "profile": "devnet",
   "currency": "Fibd",
-  "passed": 16,
-  "total": 16,
+  "passed": 20,
+  "total": 20,
   "results": [
     {
       "step": "payment plane ready",
@@ -23,9 +23,9 @@
     {
       "step": "agent registers and heartbeats",
       "ok": true,
-      "detail": "device dev_23488990c32e4145 is available, preview 200 (672 bytes)",
+      "detail": "device dev_7c11a20244c40ea1 is available, preview 200 (672 bytes)",
       "data": {
-        "deviceId": "dev_23488990c32e4145",
+        "deviceId": "dev_7c11a20244c40ea1",
         "status": "available",
         "previewBytes": 672
       }
@@ -36,7 +36,7 @@
       "detail": "30 s = 0.300000 CKB, route renter → relay → host, fee 0.000300 CKB",
       "data": {
         "quote": {
-          "deviceId": "dev_23488990c32e4145",
+          "deviceId": "dev_7c11a20244c40ea1",
           "seconds": 30,
           "pricePerSecondShannons": "1000000",
           "amountShannons": "30000000",
@@ -70,10 +70,10 @@
     {
       "step": "lease created with a hold invoice",
       "ok": true,
-      "detail": "lease lease_8c2769f50f5cbda1 is invoiced, invoice fibd300000001p7gxlyrja…, block 30 s",
+      "detail": "lease lease_bd4387dfb5b8e590 is invoiced, invoice fibd300000001p7gxlyrja…, block 30 s",
       "data": {
-        "leaseId": "lease_8c2769f50f5cbda1",
-        "invoice": "fibd300000001p7gxlyrjanwgfw0pmm6vkhxy8stjr60gphlmsvpdylr65pw3u7t0t85hhvpjx3pjjq3sf8765ngdla7fqlrjq8jug0j8rjsu5ae7sts99hrdu4hyqkxf0jaesnduzx2wkjup946ypdxaxt43932fv2qy5mjcunqt6lm93mx2aadsh5074r89sed3ay8xe3u32kjv9zfp7l0526efk5wzcat8kzcr2r9ltdepunpy8t0tm9dt2ham8dfkfkqxpcsytk4p05rl3xk063k3slg906tu2hcqfwkp0rlvtr0wsp9uxupn86k0vv8hrpqqqa28w67rmpn5g2mzpg7h0xuatm86pfly7nh6lrdtqlh0kwlhx29mn84fy76hmfjwx5tq9mcu5xjsn7su97fn4aszl5gpusj47uf7evycq6jnu9f",
+        "leaseId": "lease_bd4387dfb5b8e590",
+        "invoice": "fibd300000001p7gxlyrjanwgfw0pmm6vk57rfwrntucgpk6r7vqmd5ke9qz64trp7mxwpcppfd7wkj7acufssdw2uxkl8qezfcqywgvru64a0gc82gnsgeaqc0qefn37nrfv8rl6un08zetwc25gd2xtsp7al29378g0l4xduns4jk3k2w6g60wecn0xe2cmlzctm2qyde3ekcd58h86cl248vle9hh76c6m9nhsuavmvff6lm7sgtr3jzuvtr6mhyh4na0tnw896vdzsfdt93g7au0sdq504q2h3tkysum06mt6n0lmn7ya6gjq9nvqglf9n09gqszurnskqnj6arp466rcene7pvugkyjx6erx47nfeyf80ua5l8fk8d0yptwgtzlmnrvqlwcjn82dkppvy7nh4gtzfmluzr4vyrneg9jgqyz0pud",
         "amountShannons": "30000000"
       }
     },
@@ -90,14 +90,14 @@
     {
       "step": "payment-confirmed activation",
       "ok": true,
-      "detail": "escrow locked (escrowed → active), agent granted, 5351 ms from invoice to control",
+      "detail": "escrow locked (escrowed → active), agent granted, 5372 ms from invoice to control",
       "data": {
-        "startedAt": 1796407212910,
-        "expiresAt": 1796407242910,
+        "startedAt": 1796412710511,
+        "expiresAt": 1796412740511,
         "payments": [
           {
-            "paymentHash": "0xa3f82feb9428dc0d816340bca67da1390e39d27147dad7d21b7cfbe8e75f7fb9",
-            "invoiceAddress": "fibd300000001p7gxlyrjanwgfw0pmm6vkhxy8stjr60gphlmsvpdylr65pw3u7t0t85hhvpjx3pjjq3sf8765ngdla7fqlrjq8jug0j8rjsu5ae7sts99hrdu4hyqkxf0jaesnduzx2wkjup946ypdxaxt43932fv2qy5mjcunqt6lm93mx2aadsh5074r89sed3ay8xe3u32kjv9zfp7l0526efk5wzcat8kzcr2r9ltdepunpy8t0tm9dt2ham8dfkfkqxpcsytk4p05rl3xk063k3slg906tu2hcqfwkp0rlvtr0wsp9uxupn86k0vv8hrpqqqa28w67rmpn5g2mzpg7h0xuatm86pfly7nh6lrdtqlh0kwlhx29mn84fy76hmfjwx5tq9mcu5xjsn7su97fn4aszl5gpusj47uf7evycq6jnu9f",
+            "paymentHash": "0x5acbdecf7ce760bf9e62f1c8a50b373a1380b85522fad6e417d901f0d26c4847",
+            "invoiceAddress": "fibd300000001p7gxlyrjanwgfw0pmm6vk57rfwrntucgpk6r7vqmd5ke9qz64trp7mxwpcppfd7wkj7acufssdw2uxkl8qezfcqywgvru64a0gc82gnsgeaqc0qefn37nrfv8rl6un08zetwc25gd2xtsp7al29378g0l4xduns4jk3k2w6g60wecn0xe2cmlzctm2qyde3ekcd58h86cl248vle9hh76c6m9nhsuavmvff6lm7sgtr3jzuvtr6mhyh4na0tnw896vdzsfdt93g7au0sdq504q2h3tkysum06mt6n0lmn7ya6gjq9nvqglf9n09gqszurnskqnj6arp466rcene7pvugkyjx6erx47nfeyf80ua5l8fk8d0yptwgtzlmnrvqlwcjn82dkppvy7nh4gtzfmluzr4vyrneg9jgqyz0pud",
             "amountShannons": "30000000",
             "blockSeconds": 30,
             "status": "escrowed",
@@ -121,7 +121,7 @@
                 "channelOutpoint": "0xa8e602a0a3e130897a0d13b06c126b9b5678efdefcd3a4540d24ce1766008a8200000000"
               }
             ],
-            "createdAt": 1796407207563
+            "createdAt": 1796412705145
           }
         ]
       }
@@ -129,9 +129,9 @@
     {
       "step": "control round trip is measured end to end",
       "ok": true,
-      "detail": "zoom 1 → 2.5 in 3 ms (renter clock), machine reports 2.5",
+      "detail": "zoom 1 → 2.5 in 4 ms (renter clock), machine reports 2.5",
       "data": {
-        "rttMs": 3,
+        "rttMs": 4,
         "telemetry": {
           "zoom": 2.5,
           "torch": false
@@ -144,12 +144,12 @@
       "detail": "plate 1 320×240, 672 bytes, caption “verification plate”",
       "data": {
         "capture": {
-          "id": "cap_9674faba07f4bf8f",
-          "deviceId": "dev_23488990c32e4145",
-          "leaseId": "lease_8c2769f50f5cbda1",
+          "id": "cap_a945814cff3ad6b7",
+          "deviceId": "dev_7c11a20244c40ea1",
+          "leaseId": "lease_bd4387dfb5b8e590",
           "plate": 1,
           "caption": "verification plate",
-          "capturedAt": 1796407213221,
+          "capturedAt": 1796412710827,
           "width": 320,
           "height": 240,
           "bytes": 672,
@@ -157,7 +157,7 @@
             "zoom": 2.5,
             "torch": false
           },
-          "paymentHash": "0xa3f82feb9428dc0d816340bca67da1390e39d27147dad7d21b7cfbe8e75f7fb9",
+          "paymentHash": "0x5acbdecf7ce760bf9e62f1c8a50b373a1380b85522fad6e417d901f0d26c4847",
           "author": "Demo renter"
         },
         "imageBytes": 672
@@ -168,19 +168,19 @@
       "ok": true,
       "detail": "expiry +30 s, 2 payments, state stayed active",
       "data": {
-        "renewed": "lease_8c2769f50f5cbda1",
-        "expiresAt": 1796407272910
+        "renewed": "lease_bd4387dfb5b8e590",
+        "expiresAt": 1796412770511
       }
     },
     {
       "step": "release settles the escrow and refunds unused time",
       "ok": true,
-      "detail": "held 1.96 s → settled 0.300000 CKB of 0.600000 CKB purchased; refund 0.290000 CKB (pro-rata refund for 29 unused seconds)",
+      "detail": "held 1.79 s → settled 0.300000 CKB of 0.600000 CKB purchased; refund 0.290000 CKB (refund sent)",
       "data": {
         "payments": [
           {
-            "paymentHash": "0xa3f82feb9428dc0d816340bca67da1390e39d27147dad7d21b7cfbe8e75f7fb9",
-            "invoiceAddress": "fibd300000001p7gxlyrjanwgfw0pmm6vkhxy8stjr60gphlmsvpdylr65pw3u7t0t85hhvpjx3pjjq3sf8765ngdla7fqlrjq8jug0j8rjsu5ae7sts99hrdu4hyqkxf0jaesnduzx2wkjup946ypdxaxt43932fv2qy5mjcunqt6lm93mx2aadsh5074r89sed3ay8xe3u32kjv9zfp7l0526efk5wzcat8kzcr2r9ltdepunpy8t0tm9dt2ham8dfkfkqxpcsytk4p05rl3xk063k3slg906tu2hcqfwkp0rlvtr0wsp9uxupn86k0vv8hrpqqqa28w67rmpn5g2mzpg7h0xuatm86pfly7nh6lrdtqlh0kwlhx29mn84fy76hmfjwx5tq9mcu5xjsn7su97fn4aszl5gpusj47uf7evycq6jnu9f",
+            "paymentHash": "0x5acbdecf7ce760bf9e62f1c8a50b373a1380b85522fad6e417d901f0d26c4847",
+            "invoiceAddress": "fibd300000001p7gxlyrjanwgfw0pmm6vk57rfwrntucgpk6r7vqmd5ke9qz64trp7mxwpcppfd7wkj7acufssdw2uxkl8qezfcqywgvru64a0gc82gnsgeaqc0qefn37nrfv8rl6un08zetwc25gd2xtsp7al29378g0l4xduns4jk3k2w6g60wecn0xe2cmlzctm2qyde3ekcd58h86cl248vle9hh76c6m9nhsuavmvff6lm7sgtr3jzuvtr6mhyh4na0tnw896vdzsfdt93g7au0sdq504q2h3tkysum06mt6n0lmn7ya6gjq9nvqglf9n09gqszurnskqnj6arp466rcene7pvugkyjx6erx47nfeyf80ua5l8fk8d0yptwgtzlmnrvqlwcjn82dkppvy7nh4gtzfmluzr4vyrneg9jgqyz0pud",
             "amountShannons": "30000000",
             "blockSeconds": 30,
             "status": "settled",
@@ -204,12 +204,12 @@
                 "channelOutpoint": "0xa8e602a0a3e130897a0d13b06c126b9b5678efdefcd3a4540d24ce1766008a8200000000"
               }
             ],
-            "createdAt": 1796407207563,
-            "resolvedAt": 1796407215247
+            "createdAt": 1796412705145,
+            "resolvedAt": 1796412714988
           },
           {
-            "paymentHash": "0x90ae653c951ccb9884a539ab3ed0022870a41b6b44750ae770d48622815ae29e",
-            "invoiceAddress": "fibd300000001plgzl5pn9jwgfw0pmm6vku9jakdpuq3cm04dw0pgx37zkpmwac30jhez30t98u0s4ggerrhsf68la2fp2k8msmg7hzgzmtcxlnpkwp47xumtvs8tgpr2q86x72tyrudvrvnm3h4e5na63j3fuavlvjfq0r0g7v06kyum5cqkjyatt50dvmhj28f2689v9n05jy2m9mmfctqg87cjrvrzqlsyhq2adfuc0ymp6g0nl423p2f4cyeptu76xwn9ftg5cturnag48ae74rmwwzwj2cf66s76pty4mc580wxxfyxda9qzx6hwug3jelyeuphqve2j8duqvmcmsratmgvy9hrnkkwv492qdyh4s8k4tjpla7klpk025dlsupvn947qqp8t5ra8h376yvwahe0z8h0ljn24qel2860vrfsp5cr92kqpte4l95",
+            "paymentHash": "0x19db392cad34b22ae4e7df64233c9e78759bbb9c4f9d8fd1a0b746a0145b67ed",
+            "invoiceAddress": "fibd300000001plgzl5pn9jwgfw0pmm6vhrtaxapnzm6ufputsvqtnws8d77034snkqnjr90x7zx4n5t7fffc5065wfttca74q05mxs0u4209rh35hu9jdndwrw6tnp2npqsmglrsf56yecq447a9ejegddf2sll64j3nkgy6upd4pesa63k2a4mphw35yut6yhy0z38jxr268jyee2xcey7eqwpppxenctha5us532hwarnjt96gnmf7kl54aatvn5d65t0j4qdntugjq0d8qte2kmh6d9fghle2ssranh24n84lqsq4tu6v9mkumrh94ne6p0m9uvhqcmqvxz65qjdqgqw4jw428wpgjs565apmce92ppjlmydyfqhym735dju26tznxqe8u9m50g7jeuuyvsz9cca685agyfhtl8vmw8qgx0f7dgpjcvespfwxwms",
             "amountShannons": "30000000",
             "blockSeconds": 30,
             "status": "cancelled",
@@ -233,23 +233,22 @@
                 "channelOutpoint": "0xa8e602a0a3e130897a0d13b06c126b9b5678efdefcd3a4540d24ce1766008a8200000000"
               }
             ],
-            "createdAt": 1796407213239,
-            "note": "the block was never reached",
-            "resolvedAt": 1796407215617
+            "createdAt": 1796412710897,
+            "resolvedAt": 1796412712337
           },
           {
-            "paymentHash": "0xb4d7d1b594eb54ce46f331ecc2cd1c92459f0d0ed3d1237949b4d72ee95216dc",
+            "paymentHash": "0x7b72e72a68aea0b986b832180af5bfb6ee25caef0ed352460472d70d7aada299",
             "invoiceAddress": "",
             "amountShannons": "29000000",
             "blockSeconds": 0,
             "status": "settled",
-            "feeShannons": "29000",
-            "createdAt": 1796407216040,
-            "resolvedAt": 1796407216040,
-            "note": "pro-rata refund for 29 unused seconds"
+            "createdAt": 1796412714992,
+            "note": "refund sent",
+            "resolvedAt": 1796412715403,
+            "feeShannons": "29000"
           }
         ],
-        "consumedSeconds": 1.959,
+        "consumedSeconds": 1.795,
         "purchasedSeconds": 60
       }
     },
@@ -258,13 +257,13 @@
       "ok": true,
       "detail": "released after 0.01 s → 0 whole second(s) billed, settled 0.000000 CKB, nothing to refund",
       "data": {
-        "leaseId": "lease_7828b54219aa4885",
-        "consumedSeconds": 0.005,
+        "leaseId": "lease_657819e5604d7d6d",
+        "consumedSeconds": 0.01,
         "settledShannons": "0",
         "payments": [
           {
-            "paymentHash": "0xba175975760a68d6a3ef474fd20306221337a64b778b01ba56a0516b2fb17be3",
-            "invoiceAddress": "fibd300000001p7gxlyrjanwgfw0pmm6vklp8hmdupqtrm04dw0pjzm2vldwppcnaf9g4w0uvt5u756atdy48ul8y984l35jgjda7202jlnn8chjyglkph0qes9ej32hpefqulezttqvrx5l5xu8n5lqpdsw4av2v9xffh7hm99mfkzfy0hjm4n74ls89xcvvpj3cu87mrvewzan8nxsuawq90fz9k8sxc4vdmuszd9jujk7yc5qrj6csvpp2skg2sv9slhj5nggfxygpvpqmg6flvj7rhku0ttr0w09ugq9aea3n9xj7ycq677ywmqv9s9xk8p2qqyfvcc6avfp7vs5wvhv9xa496sk8d2x44r2jks5vxhn5ku5f3zklz059sj0ecpagpqnytt6fk4q4v3m9vjqrhhqsxxsajfg3xjtzpcsgq0pxjya",
+            "paymentHash": "0xecd317b492edc69c02317eb1ccc7242cc975a8c0ffdc0f3f776eb65b0f8161e1",
+            "invoiceAddress": "fibd300000001p7gxlyrjanwgfw0pmm6vktqdv6k8mkf3yyqqk097t82cqxvp997xruxhxzlx0yu33gkkee6794mh3u25xym6x4m4q8safjy8y9rrzgj23ls60w44qj29cuna4wlwd3drwnjuk58ry4a3pu83fwdaf0clgggejjgz9kvyhjhgyw34jdgsvcv93zq5yv2ut4jwnzztaqp27fz5s62dpsp3nj72rhsghfhchz9g09rtnjwz2day0hhmxfrxyuhflhc2gft0256mjvfwdu78c3pjc9hz4get22pntqmva53r0jahv8c7lawk8dssh4vqq2nvekzkwrjnvg9fy0ukypu7l6ghu5vl6pmdvpvcuqrk2lr893fp52yaqntl5rnfr78vhrm54zczqqekfqxac0nr2rg09susj948uzxgpf9pdu4",
             "amountShannons": "30000000",
             "blockSeconds": 30,
             "status": "cancelled",
@@ -288,9 +287,8 @@
                 "channelOutpoint": "0xa8e602a0a3e130897a0d13b06c126b9b5678efdefcd3a4540d24ce1766008a8200000000"
               }
             ],
-            "createdAt": 1796407216075,
-            "note": "the block was never reached",
-            "resolvedAt": 1796407216705
+            "createdAt": 1796412715563,
+            "resolvedAt": 1796412715912
           }
         ]
       }
@@ -298,14 +296,14 @@
     {
       "step": "fail-safe: a dead machine refunds the renter",
       "ok": true,
-      "detail": "lease lease_95daac59b4abeafe → refunded (the agent disconnected); payments cancelled",
+      "detail": "lease lease_8e55a2a69147126f → refunded (the agent disconnected); payments cancelled",
       "data": {
-        "leaseId": "lease_95daac59b4abeafe",
+        "leaseId": "lease_8e55a2a69147126f",
         "endReason": "the agent disconnected",
         "payments": [
           {
-            "paymentHash": "0xd6ac2dd9269ef92664fa4379f7f6826b733eb03f508f2c85d59ab31dfd3d2f73",
-            "invoiceAddress": "fibd300000001p7gxlyrjanwgfw0pmm6vks8mszzpaa0mphlmsvpex2zllawg4pj8na7t02dagwqtkt8csezdgh4m3562mgsu67kaemxf8s8g4y678f8wsuvvlzc743x04fc0vv7vnwn2svm84kljxt4la5rc4v7e96mhtz9ukcp33khphkped49v8na4x6q9n7hkp2u2dc0xxlx2rdx8s7myg6kf44a94s7t3l8qpad2zuhc09m9r6ht5n2prxfsh9xlq8vfg6r37dtstd8v8y5zjjxz87phwj3efjldutcvuhw780x925jckrgafzysfngn7cqs3krur40ftuvdrr5lyz2c23htwfld4am0c0a2fk22vk8uxmywsv46v7h6lph339fdak288a2lqm69jkvc7rcyk4kpnux5ss3mdell7gqjj6n2t",
+            "paymentHash": "0xaac8167e62618dd158ba3d6ba13ee3cf8707b2a532856cb331e542584323d316",
+            "invoiceAddress": "fibd300000001p7gxlyrjanwgfw0pmm6vk6dcsencc0zs6utnrvpwhmw2es834zmc7hthj763hy3gqn9c4dxwcyws309dg4kpkm2dcra8v5vguatcre3f9myarttl8f28zfjtr3rjtjurm73fqcgy6djsutjkw976pcnmfsud5rdxm570jalez8np8qa0lw9qcmsjmsws2pegvz8d4r9qd7trzfzudsr75ktusu7tptql6wqvnpkvt80e3taglesx8n6hultpk2led3xrtnh9kdfnsmkeadadzrp7wavcrc985g8d2v8xxvewnnkcm7782lsqqysmur4nn4j34ca6umr677wdfrwjahprr8xrued89axduzhreg54pm8yj8tfkg5f8a2xvwvzt2nqcng83dmupad2yhckvt2h5pk28d6hfqpavtm4g",
             "amountShannons": "30000000",
             "blockSeconds": 30,
             "status": "cancelled",
@@ -329,9 +327,8 @@
                 "channelOutpoint": "0xa8e602a0a3e130897a0d13b06c126b9b5678efdefcd3a4540d24ce1766008a8200000000"
               }
             ],
-            "createdAt": 1796407216721,
-            "note": "the agent disconnected",
-            "resolvedAt": 1796407217372
+            "createdAt": 1796412715942,
+            "resolvedAt": 1796412716297
           }
         ]
       }
@@ -339,21 +336,54 @@
     {
       "step": "fail-safe: the host kill switch refunds the renter",
       "ok": true,
-      "detail": "lease lease_a91e135c04f7663c → refunded (the host pressed the kill switch)",
+      "detail": "lease lease_0250e49a05c81c63 → refunded (the host pressed the kill switch)",
       "data": {
-        "leaseId": "lease_a91e135c04f7663c",
+        "leaseId": "lease_0250e49a05c81c63",
         "endReason": "the host pressed the kill switch"
       }
     },
     {
       "step": "expiry revokes control and settles the delivered block",
       "ok": true,
-      "detail": "lease lease_c8775924d58e4fee → expired → settled, 0.060000 CKB for 6 s (the purchased time ran out); agent told to stop: expired",
+      "detail": "lease lease_9ebbce1e09fd8a60 → expired → settled, 0.060000 CKB for 6 s (the purchased time ran out); agent told to stop: expired",
       "data": {
-        "leaseId": "lease_c8775924d58e4fee",
+        "leaseId": "lease_9ebbce1e09fd8a60",
         "state": "settled",
         "endReason": "the purchased time ran out",
         "settledShannons": "6000000"
+      }
+    },
+    {
+      "step": "the token names the renter and its spending limit",
+      "ok": true,
+      "detail": "renter demo-renter, limit 2000.000000 CKB, committed 0.070360 CKB",
+      "data": {
+        "renter": {
+          "renterId": "demo-renter",
+          "displayName": "Demo renter",
+          "spendCapShannons": "200000000000",
+          "committedShannons": "7036000",
+          "remainingShannons": "199992964000"
+        }
+      }
+    },
+    {
+      "step": "a lease needs a renter token, over HTTP and over the socket",
+      "ok": true,
+      "detail": "POST /api/leases without a token → 401; renter socket without a token accepted: false"
+    },
+    {
+      "step": "a second renter cannot read, release or attach to this lease",
+      "ok": true,
+      "detail": "GET → 403, release → 403, socket accepted: false"
+    },
+    {
+      "step": "the spending limit refuses a block the renter cannot afford",
+      "ok": true,
+      "detail": "30 s at 0.010000 CKB/s against a 0.010000 CKB limit → 402",
+      "data": {
+        "status": 402,
+        "message": "POST /api/leases → 402 {\"error\":\"the spend limit for this renter is exhausted\",\"detail\":\"this payment would commit 30030000 shannons against a limit of 1000000\"}"
       }
     },
     {
@@ -365,64 +395,65 @@
           "hostEarnedShannons": "7000000",
           "renterSpentShannons": "7036000",
           "routingFeesShannons": "65000",
+          "pendingShannons": "0",
           "leases": 5,
           "seconds": 8,
           "captures": 1,
           "devices": [
             {
-              "deviceId": "dev_23488990c32e4145",
+              "deviceId": "dev_7c11a20244c40ea1",
               "name": "Verification camera",
               "earnedShannons": "7000000",
               "leases": 5,
               "seconds": 8,
-              "lastLeaseAt": 1796407218394
+              "lastLeaseAt": 1796412716912
             }
           ],
           "recent": [
             {
-              "leaseId": "lease_c8775924d58e4fee",
+              "leaseId": "lease_9ebbce1e09fd8a60",
               "deviceName": "Verification camera",
               "state": "settled",
               "amountShannons": "6000000",
               "seconds": 6,
-              "at": 1796407225105,
-              "paymentHash": "0x7aa6cb471eff77985522347ef46643c49e57ace282920d5039d295c3d9c5fda9"
+              "at": 1796412725029,
+              "paymentHash": "0xd9ca4deeb4ea18fad362d8b663ffccf5a4948a225c359492808c13ae60f67f06"
             },
             {
-              "leaseId": "lease_a91e135c04f7663c",
+              "leaseId": "lease_0250e49a05c81c63",
               "deviceName": "Verification camera",
               "state": "refunded",
               "amountShannons": "30000000",
               "seconds": 0,
-              "at": 1796407218378,
+              "at": 1796412716899,
               "paymentHash": null
             },
             {
-              "leaseId": "lease_95daac59b4abeafe",
+              "leaseId": "lease_8e55a2a69147126f",
               "deviceName": "Verification camera",
               "state": "refunded",
               "amountShannons": "30000000",
               "seconds": 0,
-              "at": 1796407217389,
+              "at": 1796412716303,
               "paymentHash": null
             },
             {
-              "leaseId": "lease_7828b54219aa4885",
+              "leaseId": "lease_657819e5604d7d6d",
               "deviceName": "Verification camera",
               "state": "settled",
               "amountShannons": "30000000",
               "seconds": 0,
-              "at": 1796407216707,
+              "at": 1796412715922,
               "paymentHash": null
             },
             {
-              "leaseId": "lease_8c2769f50f5cbda1",
+              "leaseId": "lease_bd4387dfb5b8e590",
               "deviceName": "Verification camera",
               "state": "settled",
               "amountShannons": "30000000",
               "seconds": 2,
-              "at": 1796407216058,
-              "paymentHash": "0xa3f82feb9428dc0d816340bca67da1390e39d27147dad7d21b7cfbe8e75f7fb9"
+              "at": 1796412715420,
+              "paymentHash": "0x5acbdecf7ce760bf9e62f1c8a50b373a1380b85522fad6e417d901f0d26c4847"
             }
           ]
         }

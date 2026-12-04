@@ -97,11 +97,26 @@ Rules:
   - the WebRTC stream never comes up within 10 s of the grant.
 - **Pro-rata refund.** When a renter releases early, the server sends a
   keysend from the host node back to the renter node for the unused seconds.
-  If there is no outbound liquidity, the lease records the amount as credit.
+  A refund the host node has not confirmed is never shown as sent: the row stays
+  `unresolved`, the lease stays open, and the reconciler asks again. Only a node
+  that holds no payment for the attempt — after the payment timeout plus ten
+  seconds, so a call that may still be landing cannot be replaced — marks the
+  attempt failed and lets a fresh one start.
 - **Whole seconds, never rounded up.** The meter counts whole seconds of
   delivered control. A lease released inside its first second settles nothing
   and its escrow is cancelled; a block the renter never reached is cancelled
   rather than refunded, because it was never charged.
+- **No clean end while money is open.** A payment row is `unresolved` when the
+  answer did not come. While any row is `unresolved` the lease sets
+  `moneyPending`, reports `owedShannons`, and does not enter `settled`,
+  `refunded` or `failed` — the API and the receipt say the money is still being
+  confirmed instead of claiming a result. The machine is released immediately
+  even so, so a stuck payment never holds hardware hostage.
+- **The reconciler.** Every 5 s the server asks the nodes about every lease
+  whose money is still open, with exponential back-off per attempt (capped at a
+  minute). It also runs on boot: a lease that was mid-settlement when the
+  process died is converged rather than restarted, and a lease that was live is
+  unwound rather than resumed.
 
 ## 3. Payments
 
@@ -117,7 +132,29 @@ the **renter** node, routed through the **relay** node. See
 | Confirm escrow | host node | `get_invoice` → `Received` |
 | Settle | host node | `settle_invoice` with the preimage we generated |
 | Refund | host node | `cancel_invoice` → HTLC unwinds |
-| Pro-rata refund | host node | `send_payment` keysend to the renter pubkey |
+| Pro-rata refund | host node | `send_payment` keysend to the renter pubkey, carrying a marker |
+
+Two rules the payment layer exists to enforce:
+
+- **An answer that never came is not an answer.** Every operation that moves
+  money reports one of three things: it worked, it definitely did not, or *we
+  do not know yet*. The third is `unresolved` and is never treated as a result.
+  Each call is bounded by `APERTURE_PAYMENT_OP_TIMEOUT_MS` (30 s by default),
+  and a timeout never decides the outcome.
+- **The nodes are the source of truth.** After any failure or timeout the
+  outcome is re-read from `get_invoice` on the host and `get_payment` on the
+  renter, so a lost reply cannot turn a settled payment into a refund or a
+  cancelled one into a charge. FNN reports a settled hold invoice as `Paid`.
+
+**Refunds are idempotent by marker, not by hash.** A keysend cannot be pinned to
+a hash of our choosing: FNN answers `send_payment` with `"keysend payment
+should not have payment_hash"`, and a `payment_preimage` is accepted but
+ignored — the node still chooses its own preimage. Each attempt therefore
+carries a marker, `sha256("aperture-refund:" + leaseId + ":" + attempt)`, in the
+payment's custom records under key `0x4150` — a u16, which is all FNN accepts. When a reply is lost, the host
+node's `list_payments` is searched for that marker and the node's own hash is
+adopted; the marker is also the refund row's key, so a restart finds the same
+attempt again. See `docs/05-fiber-payments.md` §3.7.
 
 The preimage never leaves the server. It is generated with `newPreimagePair()`
 in `server/src/fiber/payments.ts` and stored with the lease payment.
@@ -203,9 +240,32 @@ server/src/
 | GET | `/api/captures` | field notes across devices |
 | GET | `/api/captures/:id/image.jpg` | the plate |
 | GET | `/api/ledger` | earnings and spend |
+| GET | `/api/me` | the caller's renter identity, spend cap and committed spend |
+| POST | `/api/admin/tokens` | mint a renter token (admin token) |
+| GET | `/api/admin/tokens` | list renter tokens, without their secrets |
+| DELETE | `/api/admin/tokens/:id` | revoke a token; its leases stop auto-renewing |
+
+**Authentication.** Every lease endpoint requires `Authorization: Bearer <renter
+token>`. The renter's identity comes from the token, never from the request
+body, and a lease that belongs to another renter answers 403. Tokens are stored
+as SHA-256 only. On first start the server mints a demo token, writes it to
+`<dataDir>/renter-token.txt` (mode 0600) and prints a link that carries it;
+`APERTURE_PRINT_TOKENS=0` keeps it out of the log. The admin token comes from
+`APERTURE_ADMIN_TOKEN` or is generated into `<dataDir>/admin-token.txt`, and is
+sent as `x-admin-token`.
+
+**Idempotency.** `POST /api/leases`, `/pay`, `/abort`, `/release` and
+`/renew` accept an `Idempotency-Key` header; a repeat of the same key returns
+the first result instead of paying, renewing or releasing twice.
+
+**Spending limits.** Each renter has a cap on what the shared demo wallet may
+spend for them (`APERTURE_SPEND_CAP_SHANNONS`, 2000 CKB by default). A block
+that would exceed it is refused with 402 before an invoice is issued, and
+`/api/me` shows the cap and what is committed against it.
 
 Errors are `{ error: string, detail?: string }` with meaningful status codes:
-409 when a device is leased, 402 when a payment cannot be made, 503 when the
+401 without a valid token, 403 for another renter's lease, 409 when a device is
+leased, 402 when a payment cannot be made or the cap is exhausted, 503 when the
 payment plane is not ready.
 
 ### WebSocket
@@ -213,17 +273,29 @@ payment plane is not ready.
 Two endpoints, both on the same server:
 
 - `ws://host/ws/agent?deviceKey=…` — messages `AgentToServer` / `ServerToAgent`
-- `ws://host/ws/renter?leaseId=…` — messages `RenterToServer` / `ServerToRenter`
+- `ws://host/ws/renter?leaseId=…&token=…` — messages `RenterToServer` /
+  `ServerToRenter`; the token may also be sent as an `Authorization` header
 
-The hub relays signalling only between the two ends of the same lease, and
-drops any control command that does not belong to an active lease.
+The renter socket is authenticated exactly like the REST API: a handshake
+without a valid token closes with 4001, and a token that does not own the lease
+closes with 4003. The hub relays signalling only between the two ends of the
+same lease, and drops any control command that does not belong to an active
+lease.
 
 ## 6. Storage
 
-`node:sqlite` (no native dependency) with four tables: `devices`, `leases`,
-`payments`, `captures`. Captures are JPEG files under `server/data/captures/`
-with a row of metadata each. The database is disposable: the demo can be reset
-with `pnpm reset`.
+`node:sqlite` (no native dependency) with six tables: `devices`, `leases`,
+`payments`, `captures`, `renter_tokens`, `idempotency_keys`. Captures are JPEG
+files under `server/data/captures/` with a row of metadata each.
+
+`payments` carries what the state machine needs to resume: `intent`
+(`settle` / `cancel` / `refund`), `granted`, `attempts`, `last_attempt_at` and
+the escrow `preimage`; `leases` carries `end_policy`. `renter_tokens` stores the
+SHA-256 of each token with its renter and spend cap — never the token itself. An
+existing database is upgraded in place by `migrate()` (`PRAGMA table_info` plus
+`ALTER TABLE ADD COLUMN`), so a checkout that already holds data keeps it.
+
+The database is disposable: the demo can be reset with `pnpm reset`.
 
 ## 7. Configuration
 
@@ -242,3 +314,8 @@ with `pnpm reset`.
 | `APERTURE_PAY_WINDOW_MS` | `180000` | how long an unpaid invoice reserves the machine |
 | `APERTURE_CAPTURE_TIMEOUT_MS` | `20000` | how long a capture may take |
 | `APERTURE_RENTER_ID`, `APERTURE_RENTER_NAME` | `demo-renter`, `Demo renter` | identity of the server-operated renter wallet |
+| `APERTURE_PAYMENT_OP_TIMEOUT_MS` | `30000` | outer bound on one payment operation; a timeout never decides the outcome |
+| `APERTURE_SPEND_CAP_SHANNONS` | `200000000000` | what the shared wallet may spend per renter (2000 CKB) |
+| `APERTURE_ADMIN_TOKEN` | *(generated)* | admin token for minting and revoking renter tokens |
+| `APERTURE_PRINT_TOKENS` | `1` | set to `0` to keep the demo token out of the log |
+| `APERTURE_RENTER_RPC_URL`, `APERTURE_HOST_RPC_URL`, `APERTURE_RELAY_RPC_URL` | *(local ports)* | point a role at a node that is not on this machine |

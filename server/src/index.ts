@@ -20,6 +20,7 @@ import { CaptureStore } from './captures/store.js';
 import { SelfHostedRenterWallet } from './payments/wallet.js';
 import { PaymentService } from './payments/service.js';
 import { LeaseManager } from './leases/manager.js';
+import { RenterAuth } from './auth/tokens.js';
 import { RealtimeHub } from './realtime/hub.js';
 import { createRouter } from './http/routes.js';
 
@@ -33,12 +34,13 @@ openDatabase(config.dbPath);
 const registry = new DeviceRegistry(config);
 const captures = new CaptureStore(config);
 const wallet = new SelfHostedRenterWallet(config.renterId, config.renterName);
-const payments = new PaymentService(wallet);
-const manager = new LeaseManager(config, registry, payments);
+const payments = new PaymentService(wallet, { opTimeoutMs: config.paymentOpTimeoutMs });
+const auth = new RenterAuth(config);
+const manager = new LeaseManager(config, registry, payments, auth);
 
 const app = express();
 const server = createServer(app, config);
-const hub = new RealtimeHub({ server, config, registry, manager, captures });
+const hub = new RealtimeHub({ server, config, registry, manager, captures, auth });
 manager.setHub(hub);
 
 app.disable('x-powered-by');
@@ -46,7 +48,7 @@ app.use(cors);
 app.use(express.json({ limit: '2mb' }));
 
 const startedAt = Date.now();
-app.use('/api', createRouter({ config, registry, manager, payments, captures, hub, startedAt }));
+app.use('/api', createRouter({ config, registry, manager, payments, captures, hub, auth, startedAt }));
 
 // Static builds are optional: the API works without them.
 if (fs.existsSync(config.webDist)) {
@@ -87,7 +89,10 @@ function cors(req: Request, res: Response, next: NextFunction): void {
   res.setHeader('access-control-allow-origin', req.header('origin') ?? '*');
   res.setHeader('vary', 'origin');
   res.setHeader('access-control-allow-methods', 'GET,POST,PATCH,OPTIONS');
-  res.setHeader('access-control-allow-headers', 'content-type,x-device-key');
+  res.setHeader(
+    'access-control-allow-headers',
+    'content-type,x-device-key,authorization,x-renter-token,x-admin-token,idempotency-key',
+  );
   if (req.method === 'OPTIONS') {
     res.status(204).end();
     return;
@@ -108,6 +113,10 @@ async function main(): Promise<void> {
   await manager.recoverOnBoot();
   manager.start();
 
+  // The demo renter needs a token to do anything at all, so one is minted on
+  // first boot and written 0600 into the data directory.
+  const demo = auth.ensureDemoToken();
+
   await new Promise<void>((resolve) => {
     server.listen(config.port, config.bindHost, () => resolve());
   });
@@ -119,8 +128,14 @@ async function main(): Promise<void> {
   console.log(`  network   ${config.network} (${config.currency})`);
   console.log(`  data      ${config.dataDir}`);
   console.log(`  renter    ${config.renterId} via the self-hosted renter node`);
+  console.log(`  token     ${demo.path}${demo.created ? ' (minted)' : ''}`);
+  console.log(`  admin     ${auth.adminTokenPath}`);
+  if (process.env.APERTURE_PRINT_TOKENS !== '0') {
+    // Local demo convenience: without a token the app cannot lease anything.
+    console.log(`  open      ${base}/?token=${demo.token}`);
+  }
   console.log(`  agent ws  ${base.replace(/^http/, 'ws')}/ws/agent?deviceKey=…`);
-  console.log(`  renter ws ${base.replace(/^http/, 'ws')}/ws/renter?leaseId=…`);
+  console.log(`  renter ws ${base.replace(/^http/, 'ws')}/ws/renter?leaseId=…&token=…`);
   if (fs.existsSync(config.webDist)) console.log(`  web       ${base}/`);
   if (fs.existsSync(config.agentDist)) console.log(`  agent     ${base}/agent/`);
 }

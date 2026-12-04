@@ -33,14 +33,21 @@ nodes, the image is WebRTC, the camera is `getUserMedia`.
 | Kill switch | The host ends a second lease; the renter is told what happened to the money | The host's fail-safe, and an honest receipt |
 | Field notes | The plate is public | The machine's memory |
 
-The last run: **29 of 29 checks passed** (`demo-evidence/e2e.json`,
+The last run: **31 of 31 checks passed** (`demo-evidence/e2e.json`,
 `demo-evidence/e2e.log`), with the travelling payment photographed while it was
 in flight. The screenshots are `demo-evidence/e2e-01…14-*.png`.
 
 A second, protocol-level verification plays both ends of the wire with Node
 WebSockets and exercises the parts a browser cannot reach on demand — refusal
-before payment, a second renter refused, a dead machine, expiry, and the
-boundary of the meter: `demo-evidence/lease-lifecycle.json`.
+before payment, a second renter refused, a dead machine, expiry, the boundary
+of the meter, and what a renter token may and may not do:
+`demo-evidence/lease-lifecycle.json`.
+
+A third, fault injection, breaks the payment plane on purpose: an RPC that
+times out, a reply that is lost, a block that settles late, a refund that never
+started, a refund whose reply was lost and is found again by its marker,
+duplicate requests, and a restart in the middle of settlement. 42 of 42 checks:
+`demo-evidence/fault-injection.json`.
 
 ## Run it
 
@@ -76,6 +83,13 @@ Then open two things:
 `PORT` defaults to 8787. The evidence in this repository was produced on 8790
 because 8787 was already in use on the build machine.
 
+On start the server mints a renter token, writes it to
+`server/data/renter-token.txt` (mode 0600) and prints a link that carries it —
+`open http://localhost:8790/?token=…`. The marketplace adopts the token from
+that query string and keeps it in `localStorage`. Without one the key is locked
+and every lease endpoint answers 401, over HTTP and over the WebSocket.
+`APERTURE_PRINT_TOKENS=0` keeps the token out of the log.
+
 To replay the demonstration against a running server:
 
 ```bash
@@ -104,13 +118,14 @@ What is verified on testnet:
 - `demo-evidence/testnet-bootstrap.log` — both channels opened on chain, then a
   hold invoice locked and settled (routing fee 0.001 CKB) and a second one
   cancelled with the funds returned to the renter.
-- `demo-evidence/testnet/lease-lifecycle.log` and `.json` — 16 of 16 protocol
-  checks, including the two fail-safes, expiry and the whole-second meter rule.
-- `demo-evidence/testnet/e2e.log`, `.json` and the frames — 29 of 29 browser
+- `demo-evidence/testnet/lease-lifecycle.log` and `.json` — 20 of 20 protocol
+  checks, including the two fail-safes, expiry, the whole-second meter rule, and
+  the renter-token, ownership and spend-cap assertions.
+- `demo-evidence/testnet/e2e.log`, `.json` and the frames — 31 of 31 browser
   checks: the travelling payment photographed in flight, WebRTC 480×270, a
   measured first light, a plate in the public field notes, renewal, settlement
-  with a pro-rata refund, the host's kill switch, and no page errors on either
-  side.
+  with a pro-rata refund, the host's kill switch, the key locked without a
+  renter token and live with one, and no page errors on either side.
 
 `demo-evidence/testnet-profile.log` is the earlier probe from before the nodes
 were funded: the server starts on the profile, reports the three real addresses
@@ -212,27 +227,41 @@ demo-evidence/  what the two verification scripts wrote
 
 Verified on this machine, with the scripts in the repository:
 
-- The browser demonstration, 29 of 29 checks, real Fiber payments on devnet.
-- The protocol-level lifecycle, 16 of 16 checks, including two fail-safes,
-  expiry and the whole-second meter rule.
+- The browser demonstration, 31 of 31 checks, real Fiber payments on devnet and
+  again on CKB testnet (`demo-evidence/e2e.json`, `demo-evidence/testnet/e2e.json`).
+- The protocol-level lifecycle, 20 of 20 checks on both profiles: the two
+  fail-safes, expiry, the whole-second meter rule, and what a renter token may
+  and may not do (`demo-evidence/lease-lifecycle.json`,
+  `demo-evidence/testnet/lease-lifecycle.json`).
+- Fault injection, 42 of 42 checks (`demo-evidence/fault-injection.json`).
 - The agent booting a simulated telescope and a camera in a real browser, with
   capability detection reported honestly.
 
 Not verified:
 
-- **Testnet payments.** Blocked on funding, as described above.
 - **A physical phone.** The camera path was exercised with Chromium's fake
   media device, which reports a different capability set from a real phone.
 - **The internet.** Everything ran on one machine, so there is no NAT
   traversal in the evidence. Set `APERTURE_ICE_SERVERS` to a STUN/TURN array
   for a deployment across networks.
-- **Many renters.** The demo's renter wallet is operated by the server, and one
-  lease at a time per device is enforced; there are no accounts.
+- **Many renters with their own wallets.** Renters are identified by a token and
+  capped, but the wallet behind them is still the server's own node: the demo
+  has one renter identity, not accounts. The custodial model and what it assumes
+  are written down in
+  [`docs/05-fiber-payments.md`](docs/05-fiber-payments.md#8-the-custodial-model-and-what-it-assumes).
+- **A refund that a stalled node cannot turn into two.** FNN offers no
+  idempotency key for a keysend, so a refund is identified by a marker in the
+  payment's custom records and a lost reply is recovered from the node's payment
+  list. The remaining gap — a node that accepts a refund and then stalls longer
+  than the payment timeout plus ten seconds — is documented in
+  [`docs/05-fiber-payments.md`](docs/05-fiber-payments.md#9-security-notes).
 
 ## Configuration
 
 `PORT`, `APERTURE_NETWORK` (`testnet` | `devnet`), `APERTURE_DATA_DIR`,
 `APERTURE_ICE_SERVERS`, `APERTURE_AUTO_RENEW_LEAD_SECONDS`,
-`APERTURE_BIND_HOST`, `APERTURE_TLS_CERT`, `APERTURE_TLS_KEY`, and the
-fail-safe windows — all listed in
+`APERTURE_BIND_HOST`, `APERTURE_TLS_CERT`, `APERTURE_TLS_KEY`,
+`APERTURE_SPEND_CAP_SHANNONS`, `APERTURE_ADMIN_TOKEN`,
+`APERTURE_PRINT_TOKENS`, `APERTURE_PAYMENT_OP_TIMEOUT_MS`, and the fail-safe
+windows — all listed in
 [`docs/04-architecture.md`](docs/04-architecture.md#7-configuration).

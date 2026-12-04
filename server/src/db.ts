@@ -43,6 +43,10 @@ CREATE TABLE IF NOT EXISTS leases (
   expires_at                    INTEGER,
   ended_at                      INTEGER,
   end_reason                    TEXT,
+  -- How this lease intends to resolve its money: 'settle', 'settle-refund',
+  -- 'refund-all' or 'abort'. Written when the lease starts ending, so a restart
+  -- converges the same way the original process would have.
+  end_policy                    TEXT,
   route_json                    TEXT,
   auto_renew                    INTEGER NOT NULL DEFAULT 0,
   auto_renew_budget_shannons    TEXT,
@@ -64,9 +68,42 @@ CREATE TABLE IF NOT EXISTS payments (
   created_at        INTEGER NOT NULL,
   resolved_at       INTEGER,
   note              TEXT,
-  preimage          TEXT
+  preimage          TEXT,
+  -- What the state machine was trying to do with this row when it last acted:
+  -- 'settle', 'cancel' or 'refund'. The reconciler re-reads it after a crash.
+  intent            TEXT,
+  -- 1 once the block's seconds were added to the lease's purchased time.
+  granted           INTEGER NOT NULL DEFAULT 0,
+  attempts          INTEGER NOT NULL DEFAULT 0,
+  last_attempt_at   INTEGER
 );
 CREATE INDEX IF NOT EXISTS payments_lease_idx ON payments (lease_id, created_at);
+
+-- Renter tokens. Only the SHA-256 of a token is stored: a database copy cannot
+-- be replayed against the API, and the plaintext is shown exactly once.
+CREATE TABLE IF NOT EXISTS renter_tokens (
+  id                 TEXT PRIMARY KEY,
+  token_hash         TEXT NOT NULL UNIQUE,
+  renter_id          TEXT NOT NULL,
+  display_name       TEXT NOT NULL,
+  label              TEXT,
+  spend_cap_shannons TEXT,
+  created_at         INTEGER NOT NULL,
+  last_used_at       INTEGER,
+  revoked_at         INTEGER
+);
+CREATE INDEX IF NOT EXISTS renter_tokens_renter_idx ON renter_tokens (renter_id);
+
+-- Idempotency keys for the mutating lease endpoints, so a retried request
+-- cannot pay, renew or release twice.
+CREATE TABLE IF NOT EXISTS idempotency_keys (
+  renter_id     TEXT NOT NULL,
+  scope         TEXT NOT NULL,
+  key           TEXT NOT NULL,
+  lease_id      TEXT,
+  created_at    INTEGER NOT NULL,
+  PRIMARY KEY (renter_id, scope, key)
+);
 
 CREATE TABLE IF NOT EXISTS captures (
   id              TEXT PRIMARY KEY,
@@ -115,6 +152,7 @@ export interface LeaseRow {
   expires_at: number | null;
   ended_at: number | null;
   end_reason: string | null;
+  end_policy: string | null;
   route_json: string | null;
   auto_renew: number;
   auto_renew_budget_shannons: string | null;
@@ -136,6 +174,30 @@ export interface PaymentRow {
   note: string | null;
   /** Hold-invoice secret. Never leaves the process. */
   preimage: string | null;
+  intent: string | null;
+  granted: number;
+  attempts: number;
+  last_attempt_at: number | null;
+}
+
+export interface RenterTokenRow {
+  id: string;
+  token_hash: string;
+  renter_id: string;
+  display_name: string;
+  label: string | null;
+  spend_cap_shannons: string | null;
+  created_at: number;
+  last_used_at: number | null;
+  revoked_at: number | null;
+}
+
+export interface IdempotencyRow {
+  renter_id: string;
+  scope: string;
+  key: string;
+  lease_id: string | null;
+  created_at: number;
 }
 
 export interface CaptureRow {
@@ -167,9 +229,29 @@ export function openDatabase(dbPath: string): DatabaseSync {
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec('PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA);
+  migrate(db);
   restrictPermissions(dbPath);
   handle = db;
   return db;
+}
+
+/**
+ * Additive migrations for databases created before these columns existed.
+ * `CREATE TABLE IF NOT EXISTS` cannot add a column to a table that is already
+ * there, and the data directory is not disposable while a demo is running.
+ */
+function migrate(db: DatabaseSync): void {
+  const columns = (table: string): Set<string> =>
+    new Set((db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).map((c) => c.name));
+  const add = (table: string, column: string, ddl: string): void => {
+    if (columns(table).has(column)) return;
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+  };
+  add('payments', 'intent', 'TEXT');
+  add('payments', 'granted', 'INTEGER NOT NULL DEFAULT 0');
+  add('payments', 'attempts', 'INTEGER NOT NULL DEFAULT 0');
+  add('payments', 'last_attempt_at', 'INTEGER');
+  add('leases', 'end_policy', 'TEXT');
 }
 
 function restrictPermissions(dbPath: string): void {

@@ -152,11 +152,29 @@ export async function cancelHoldInvoice(host: FnnClient, paymentHash: Hex): Prom
   await host.cancelInvoice(paymentHash);
 }
 
+/**
+ * Custom-record key that carries an Aperture refund marker.
+ *
+ * A keysend cannot be pinned to a hash of our choosing: FNN answers
+ * `send_payment` with `"keysend payment should not have payment_hash"`, and a
+ * `payment_preimage` is accepted but ignored — the node still picks its own
+ * preimage. So a refund is made idempotent by travelling with its own marker
+ * instead, and the host node's `list_payments` is searched for that marker
+ * whenever a reply is lost.
+ *
+ * The key is a **u16 in hex**: FNN refuses anything outside 0…65535 with
+ * `"custom_records key should in range 0 ~ 65535"`, and also refuses redundant
+ * leading zeros. `4150` is ASCII "AP".
+ */
+export const REFUND_RECORD_KEY = '0x4150';
+
 export interface KeysendOptions {
   targetPubkey: string;
   amountShannons: bigint;
   timeoutSecs?: number;
   maxFeeShannons?: bigint;
+  /** Custom records to attach. Aperture puts the refund marker here. */
+  customRecords?: Record<Hex, Hex>;
 }
 
 /**
@@ -168,9 +186,26 @@ export async function keysend(sender: FnnClient, opts: KeysendOptions): Promise<
     target_pubkey: opts.targetPubkey,
     amount: bigIntToHex(opts.amountShannons),
     keysend: true,
+    ...(opts.customRecords ? { custom_records: opts.customRecords } : {}),
     ...(opts.timeoutSecs ? { timeout: bigIntToHex(BigInt(opts.timeoutSecs)) } : {}),
     ...(opts.maxFeeShannons ? { max_fee_amount: bigIntToHex(opts.maxFeeShannons) } : {}),
   });
+}
+
+/** The refund marker a payment carries, or null when it carries none. */
+export function refundMarkerOf(payment: Pick<PaymentResult, 'custom_records'>): Hex | null {
+  const records = payment.custom_records;
+  if (!records) return null;
+  const wanted = normaliseHex(REFUND_RECORD_KEY);
+  for (const [key, value] of Object.entries(records)) {
+    if (normaliseHex(key) === wanted) return value as Hex;
+  }
+  return null;
+}
+
+/** Compare hex the way the node may re-serialise it: no 0x, no case, no leading zeros. */
+export function normaliseHex(value: string): string {
+  return value.replace(/^0x/i, '').toLowerCase().replace(/^0+(?=[0-9a-f])/, '');
 }
 
 /** Human-readable hop list for a payment, e.g. "renter → relay → host". */

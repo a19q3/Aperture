@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Capture, ControlValue, CreateLeaseRequest, Device, Lease, RoutePreview, SignalPayload, TelemetryValues } from '@aperture/shared';
 import { ApiError, api } from './api';
+import { renterToken } from './auth';
 import { describeFailure, isEnded, type Failure } from './copy';
 import { configuredIceServers } from './env';
 import { useInterval, useNow } from './hooks';
@@ -214,7 +215,7 @@ export function useLease(leaseId: string | null, options: UseLeaseOptions = {}):
       },
       onPong: setLinkRtt,
       onError: (message) => setFailure({ kind: 'unknown', message, detail: null }),
-    });
+    }, renterToken());
     socketRef.current = socket;
     socket.connect();
     return () => {

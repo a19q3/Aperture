@@ -193,13 +193,37 @@ renter's payment `Failed` and the channel balances unchanged.
 ```jsonc
 // host node
 {"method": "send_payment", "params": [{
-  "target_pubkey": RENTER, "amount": "0x…", "keysend": true, "timeout": "0x3c"
+  "target_pubkey": RENTER, "amount": "0x…", "keysend": true, "timeout": "0x3c",
+  "custom_records": {"0x4150": "0x…"}        // this attempt's marker
 }]}
+// → {"payment_hash": "0x…", "status": "Created"}   // the node picks the hash
 ```
 
 This travels `host → relay → renter` and needs outbound liquidity on the host
-side, which the two-sided channel funding provides. If the payment cannot be
-routed, the lease records the amount as credit instead of silently dropping it.
+side, which the two-sided channel funding provides.
+
+**Why a marker and not a hash.** A keysend cannot be pinned to a payment hash.
+FNN answers `send_payment` with `"keysend payment should not have
+payment_hash"`, and a `payment_preimage` is accepted but ignored — the node
+still chooses its own preimage, so the hash is never ours. Each attempt
+therefore carries a marker,
+`sha256("aperture-refund:" + leaseId + ":" + attempt)`, in its custom records
+under key `0x4150` (FNN accepts only keys in 0…65535, written as hex without
+leading zeros);
+`send_payment`, `get_payment` and `list_payments` all echo it. When the reply
+to `send_payment` is lost, the host node's `list_payments` is searched for that
+marker and the node's own hash is adopted, so the attempt is confirmed instead
+of being paid a second time.
+
+**What "not confirmed" means.** `send_payment` returns as soon as the payment is
+`Created`; the lease then polls `get_payment` on the host node. Until the node
+reports `Success`, the refund row stays `unresolved` and the lease stays open
+with `moneyPending` — the API and the receipt say the refund is still being
+confirmed rather than that it was paid. If the node reports `Failed`, or holds
+no payment with that marker once the payment timeout plus ten seconds have
+passed, the attempt is recorded as failed and a fresh attempt with a new marker
+starts after a back-off. A refund that cannot be routed is never silently
+dropped and never written off as credit.
 
 ## 4. Renewal
 
@@ -259,17 +283,53 @@ with the full-payload bech32m encoding implemented in
 `server/src/fiber/ckb-address.ts` (validated byte-for-byte against
 `@ckb-ccc/core`).
 
-## 8. Security notes
+## 8. The custodial model and what it assumes
+
+Aperture is a custodial demo, and says so rather than implying otherwise:
+
+- **The server operates the renter wallet.** `SelfHostedRenterWallet` holds the
+  renter node's RPC and pays invoices on the renter's behalf. A renter is
+  identified by a token, not by a wallet they control.
+- **The server holds every escrow preimage.** It generates the hold-invoice
+  secret, keeps it in memory and in the database, and reveals it to settle. A
+  compromised server could settle a block the machine did not deliver; what
+  protects the renter is the HTLC expiry and the host's fail-safes, not a secret
+  the renter keeps.
+- **One wallet, many renters, capped.** All renters share one node's liquidity,
+  so each renter has a spend cap (`APERTURE_SPEND_CAP_SHANNONS`) checked before
+  an invoice is issued and reported by `/api/me`.
+- **The host is trusted to deliver.** Payment is committed before control is
+  granted and captured only once the machine delivered — but "delivered" is
+  measured by the server's own meter.
+
+A non-custodial deployment would need per-renter wallets (or per-device
+receiving addresses), preimages that never leave the host, and a renter-side
+invoice for refunds so a refund cannot be sent twice. Those are deliberately
+out of scope here.
+
+## 9. Security notes
 
 - The Fiber RPC binds to `127.0.0.1` by default and is never exposed. Only the
   Aperture server talks to it.
+- Renter tokens are stored as SHA-256 only, are required on every lease endpoint
+  and on the renter WebSocket, and are checked for lease ownership. Revoking a
+  token also stops that renter's automatic renewals.
 - Preimages live in server memory and the lease database only. They are never
-  returned by the API and never logged.
+  returned by the API and never logged. A node's `list_payments` does return the
+  preimages of that node's own payments; Aperture reads only status, fee and
+  custom records from it.
 - A lease cannot be activated by anything except an invoice in state `Received`
   on the host node.
 - If the server dies mid-lease, the renter's HTLC eventually expires and the
   agent's dead-man's switch parks the machine — the failure mode is "machine
   safe, money returns", not "machine running, money gone".
+- **Known limit — a refund could still be sent twice.** FNN offers no
+  idempotency key for a keysend, so the marker plus the absence grace is the
+  whole defence. If a node accepted a `send_payment` and then stalled for longer
+  than the payment timeout plus ten seconds before creating the record, the
+  attempt would be replaced and the money sent twice. The lease would show two
+  refund rows rather than quietly claiming one; closing the gap needs the
+  renter-side invoice described in §8.
 - Testnet CKB has no value. The same code path runs on mainnet by changing
   `chain` and the CKB RPC URL; mainnet would additionally need a funded channel
   and a real per-user wallet instead of the demo's self-hosted renter node.

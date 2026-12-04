@@ -12,6 +12,18 @@
  *   cancel  → cancel_invoice; the HTLC unwinds and the renter is not charged
  *   refund  → keysend from the host node for unused seconds
  *
+ * Two rules this module exists to enforce:
+ *
+ *   1. **An answer that never came is not an answer.** Every operation that
+ *      moves money reports one of three things: it worked, it definitively
+ *      did not, or *we do not know yet*. The third is `unresolved` and is
+ *      never treated as a result — the lease state machine keeps the money
+ *      open and asks the nodes again.
+ *   2. **The nodes are the source of truth.** After any failure or timeout the
+ *      outcome is re-read from `get_invoice` on the host and `get_payment` on
+ *      the renter, so a lost reply cannot turn a settled payment into a refund
+ *      or a cancelled one into a charge.
+ *
  * Preimages live in this process and in the database. They are never logged,
  * never returned by the API, and never included in an error message.
  */
@@ -27,15 +39,24 @@ import {
   client,
   type NodeId,
 } from '../fiber/nodes.js';
-import { channelStateName, type Channel, type Hex } from '../fiber/fnn.js';
+import {
+  FnnRpcError,
+  channelStateName,
+  type Channel,
+  type Hex,
+  type InvoiceStatus,
+  type PaymentResult,
+} from '../fiber/fnn.js';
 import { bigIntToHex, hexToBigInt, scriptToAddress } from '../fiber/ckb-address.js';
 import {
+  REFUND_RECORD_KEY,
   cancelHoldInvoice,
   createHoldInvoice,
   keysend,
+  normaliseHex,
+  refundMarkerOf,
   settleHoldInvoice,
   waitForInvoiceStatus,
-  waitForPaymentStatus,
 } from '../fiber/payments.js';
 import type { RenterWallet } from './wallet.js';
 
@@ -62,17 +83,72 @@ export interface EscrowInvoice {
   createdAt: number;
 }
 
+/**
+ * The result of an operation that moves money.
+ *
+ * `ok` is the happy path. `unresolved` means the outcome is not known yet and
+ * the caller must keep the money open. `settled` means the money reached the
+ * host even though we asked for something else — a cancel that lost a race,
+ * for instance — which the caller has to refund rather than forget.
+ */
 export interface PaymentOutcome {
   ok: boolean;
+  unresolved?: boolean;
+  settled?: boolean;
   feeShannons?: string;
   note?: string;
 }
 
-export interface RefundOutcome {
-  sent: boolean;
-  paymentHash?: string;
-  feeShannons?: string;
+export type InvoiceState = InvoiceStatus;
+
+export interface PaymentState {
+  status: 'Created' | 'Inflight' | 'Success' | 'Failed';
+  feeShannons: string;
+  failedError: string | null;
+}
+
+export interface RefundStart {
+  /** The hash the host node gave the payment, when the answer revealed it. */
+  paymentHash: Hex | null;
+  /** True when a payment for this marker exists or may exist on the host node. */
+  started: boolean;
+  /** False only when the node definitely refused: no payment was created. */
+  unknown: boolean;
   note?: string;
+}
+
+/** A refund the host node holds, found again by the marker it carries. */
+export interface RefundFound {
+  paymentHash: Hex;
+  state: PaymentState;
+}
+
+/** What the lease state machine needs from the payment plane. */
+export interface PaymentPort {
+  readiness(): Promise<{ ready: boolean; note: string }>;
+  quoteRoute(amountShannons: bigint): Promise<RoutePreview>;
+  createEscrow(opts: { amountShannons: bigint; blockSeconds: number; description: string }): Promise<EscrowInvoice>;
+  payEscrow(invoice: EscrowInvoice): Promise<PaymentOutcome>;
+  settle(paymentHash: Hex, preimage: Hex): Promise<PaymentOutcome>;
+  cancel(paymentHash: Hex): Promise<PaymentOutcome>;
+  invoiceState(paymentHash: Hex): Promise<InvoiceState | null>;
+  paymentState(paymentHash: Hex): Promise<PaymentState | null>;
+  /**
+   * Start a pro-rata refund. The marker travels in the payment's custom
+   * records, because a keysend cannot be pinned to a hash of our choosing.
+   */
+  startRefund(opts: { amountShannons: bigint; marker: Hex }): Promise<RefundStart>;
+  /**
+   * The host's view of a refund. `undefined` means the node could not be read,
+   * `null` means it answered that no such payment exists.
+   */
+  refundState(paymentHash: Hex): Promise<PaymentState | null | undefined>;
+  /**
+   * Find the refund the host node holds for a marker. `null` means the node
+   * answered and holds no payment with that marker; `undefined` means it could
+   * not be read, so nothing may be concluded.
+   */
+  findRefund(marker: Hex): Promise<RefundFound | null | undefined>;
 }
 
 const STATUS_CACHE_MS = 2_000;
@@ -80,12 +156,19 @@ const INVOICE_EXPIRY_SECS = 300;
 /** The relay charges 1000 ppm per hop; 1% leaves room without being a blank cheque. */
 const FEE_CAP_DIVISOR = 100n;
 const FEE_CAP_FLOOR = 100_000n;
+const DEFAULT_OP_TIMEOUT_MS = 30_000;
 
-export class PaymentService {
+export class PaymentService implements PaymentPort {
   private pubkeys: Map<NodeId, string> | null = null;
   private statusCache: { at: number; status: NetworkStatus } | null = null;
+  private readonly opTimeoutMs: number;
 
-  constructor(private readonly wallet: RenterWallet) {}
+  constructor(
+    private readonly wallet: RenterWallet,
+    opts: { opTimeoutMs?: number } = {},
+  ) {
+    this.opTimeoutMs = opts.opTimeoutMs ?? DEFAULT_OP_TIMEOUT_MS;
+  }
 
   private host() {
     return client('host');
@@ -229,7 +312,7 @@ export class PaymentService {
     try {
       const waited = await waitForInvoiceStatus(this.host(), invoice.paymentHash, ['Received', 'Cancelled', 'Expired'], {
         intervalMs: 300,
-        timeoutMs: 30_000,
+        timeoutMs: Math.min(this.opTimeoutMs, 30_000),
       });
       status = waited.status;
     } catch (err) {
@@ -239,76 +322,189 @@ export class PaymentService {
       throw new PaymentError('impossible', `the escrow did not lock (invoice is ${status})`);
     }
 
-    const payment = await this.wallet.payment(invoice.paymentHash).catch(() => null);
+    const payment = await this.paymentState(invoice.paymentHash);
     if (payment?.status === 'Failed') {
       throw new PaymentError('impossible', `the renter payment failed: ${payment.failedError ?? 'unknown reason'}`);
     }
-    return { ok: true, feeShannons: payment?.feeShannons };
+    return { ok: true, ...(payment?.feeShannons ? { feeShannons: payment.feeShannons } : {}) };
   }
 
   /** Reveal the preimage: the machine delivered, so the host claims the funds. */
   async settle(paymentHash: Hex, preimage: Hex): Promise<PaymentOutcome> {
     try {
-      await settleHoldInvoice(this.host(), { paymentHash, preimage });
+      await withTimeout(
+        settleHoldInvoice(this.host(), { paymentHash, preimage }),
+        this.opTimeoutMs,
+        'settle_invoice',
+      );
     } catch (err) {
-      return { ok: false, note: `settle_invoice failed: ${errorText(err)}` };
+      // The call may have landed before the answer was lost, so the outcome is
+      // read from the nodes rather than assumed from the error.
+      return this.readSettlement(paymentHash, `settle_invoice did not answer: ${errorText(err)}`);
     }
-    const payment = await waitForPaymentStatus(this.renter(), paymentHash, ['Success', 'Failed'], {
-      intervalMs: 300,
-      timeoutMs: 20_000,
-    }).catch(() => null);
-    if (payment?.status === 'Success') {
-      return { ok: true, feeShannons: hexToBigInt(payment.fee ?? '0x0').toString() };
-    }
-    return { ok: false, note: `renter payment is ${payment?.status ?? 'unresolved'} after settling` };
+    return this.readSettlement(paymentHash);
   }
 
   /** Cancel the invoice: pending HTLCs unwind and the renter is not charged. */
   async cancel(paymentHash: Hex): Promise<PaymentOutcome> {
     try {
-      await cancelHoldInvoice(this.host(), paymentHash);
+      await withTimeout(cancelHoldInvoice(this.host(), paymentHash), this.opTimeoutMs, 'cancel_invoice');
     } catch (err) {
-      // An invoice that is already cancelled or paid cannot be cancelled again;
-      // that is not a failure of the refund, it is a race we lost.
-      return { ok: false, note: `cancel_invoice failed: ${errorText(err)}` };
+      return this.readCancellation(paymentHash, `cancel_invoice did not answer: ${errorText(err)}`);
     }
-    const payment = await waitForPaymentStatus(this.renter(), paymentHash, ['Failed', 'Success'], {
-      intervalMs: 300,
-      timeoutMs: 20_000,
-    }).catch(() => null);
-    if (!payment) return { ok: true, note: 'no renter payment to unwind' };
-    if (payment.status === 'Failed') return { ok: true };
-    return { ok: false, note: `renter payment is ${payment.status} after cancelling` };
+    return this.readCancellation(paymentHash);
   }
 
-  /** Pro-rata refund for unused seconds: a keysend from the host node back to the renter. */
-  async refundUnused(amountShannons: bigint): Promise<RefundOutcome> {
-    if (amountShannons <= 0n) return { sent: false, note: 'nothing to refund' };
-    const target = await this.wallet.nodePubkey();
-    let paymentHash: string;
+  // ── Reading the truth back from the nodes ────────────────────────────────
+
+  /** The host's view of a hold invoice, or null when it cannot be read. */
+  async invoiceState(paymentHash: Hex): Promise<InvoiceState | null> {
     try {
-      const started = await keysend(this.host(), {
-        targetPubkey: target,
-        amountShannons,
-        timeoutSecs: 30,
-        maxFeeShannons: feeCap(amountShannons),
-      });
-      paymentHash = started.payment_hash;
+      const invoice = await withTimeout(this.host().getInvoice(paymentHash), this.opTimeoutMs, 'get_invoice');
+      return (invoice.status ?? null) as InvoiceState | null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The renter's view of a payment it started, or null when there is none. */
+  async paymentState(paymentHash: Hex): Promise<PaymentState | null> {
+    try {
+      return toPaymentState(await withTimeout(this.renter().getPayment(paymentHash), this.opTimeoutMs, 'get_payment'));
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * The host's view of a refund it sent. `null` means the node answered and has
+   * no such payment; `undefined` means the node could not be read at all, so
+   * the caller must keep the money open.
+   */
+  async refundState(paymentHash: Hex): Promise<PaymentState | null | undefined> {
+    try {
+      return toPaymentState(await withTimeout(this.host().getPayment(paymentHash), this.opTimeoutMs, 'get_payment'));
     } catch (err) {
-      return { sent: false, note: `keysend could not start: ${errorText(err)}` };
+      return err instanceof FnnRpcError ? null : undefined;
     }
-    const final = await waitForPaymentStatus(this.host(), paymentHash, ['Success', 'Failed'], {
-      intervalMs: 400,
-      timeoutMs: 30_000,
-    }).catch(() => null);
-    if (final?.status === 'Success') {
-      return { sent: true, paymentHash, feeShannons: hexToBigInt(final.fee ?? '0x0').toString() };
+  }
+
+  private async readSettlement(paymentHash: Hex, unknownNote?: string): Promise<PaymentOutcome> {
+    const payment = await this.paymentState(paymentHash);
+    if (payment?.status === 'Success') return { ok: true, ...(payment.feeShannons ? { feeShannons: payment.feeShannons } : {}) };
+    if (payment?.status === 'Failed') {
+      return { ok: false, note: `the renter payment failed, so nothing was charged: ${payment.failedError ?? 'unknown reason'}` };
     }
-    return {
-      sent: false,
-      paymentHash,
-      note: final?.failed_error ?? 'the refund payment did not complete',
-    };
+    const invoice = await this.invoiceState(paymentHash);
+    // FNN reports a settled hold invoice as `Paid`.
+    if (invoice === 'Paid') return { ok: true, note: 'the host reports the invoice paid' };
+    if (invoice === 'Cancelled' || invoice === 'Expired') return { ok: false, note: `the invoice is ${invoice}` };
+    return { ok: false, unresolved: true, note: unknownNote ?? 'the settlement is not confirmed yet' };
+  }
+
+  private async readCancellation(paymentHash: Hex, unknownNote?: string): Promise<PaymentOutcome> {
+    const invoice = await this.invoiceState(paymentHash);
+    if (invoice === 'Paid') {
+      return { ok: false, settled: true, note: 'the invoice had already been paid, so the money is the host\'s' };
+    }
+    if (invoice === 'Cancelled' || invoice === 'Expired') return { ok: true };
+    const payment = await this.paymentState(paymentHash);
+    if (payment?.status === 'Failed') return { ok: true };
+    if (payment?.status === 'Success') {
+      return { ok: false, settled: true, note: 'the renter payment succeeded, so the money is the host\'s' };
+    }
+    if (invoice === null && payment === null && !unknownNote) {
+      // Nothing was ever locked and nothing is in flight: an unpaid invoice is
+      // simply closed.
+      return { ok: true, note: 'no payment was ever in flight' };
+    }
+    return { ok: false, unresolved: true, note: unknownNote ?? 'the cancellation is not confirmed yet' };
+  }
+
+  // ── Refunds ──────────────────────────────────────────────────────────────
+
+  /**
+   * Start a pro-rata refund: a keysend from the host node back to the renter.
+   *
+   * FNN refuses to pin a keysend to a payment hash, so the attempt is
+   * identified by the marker it carries instead. The node creates the payment
+   * record before it answers, which is what makes a lost reply recoverable:
+   * the marker is looked up in `list_payments` before anything is concluded
+   * from the error.
+   */
+  async startRefund(opts: { amountShannons: bigint; marker: Hex }): Promise<RefundStart> {
+    if (opts.amountShannons <= 0n) {
+      return { paymentHash: null, started: false, unknown: false, note: 'nothing to refund' };
+    }
+    const target = await this.wallet.nodePubkey();
+    try {
+      const sent = await withTimeout(
+        keysend(this.host(), {
+          targetPubkey: target,
+          amountShannons: opts.amountShannons,
+          customRecords: { [REFUND_RECORD_KEY]: opts.marker },
+          timeoutSecs: 30,
+          maxFeeShannons: feeCap(opts.amountShannons),
+        }),
+        this.opTimeoutMs,
+        'send_payment (refund)',
+      );
+      return { paymentHash: sent.payment_hash, started: true, unknown: false };
+    } catch (err) {
+      const found = await this.findRefund(opts.marker);
+      if (found) {
+        // The node did create it; only the answer was lost.
+        return {
+          paymentHash: found.paymentHash,
+          started: true,
+          unknown: found.state.status === 'Created' || found.state.status === 'Inflight',
+          ...(found.state.failedError ? { note: found.state.failedError } : {}),
+        };
+      }
+      if (found === undefined) {
+        // The node could not be read, so a payment may or may not exist.
+        return {
+          paymentHash: null,
+          started: false,
+          unknown: true,
+          note: `the refund start could not be confirmed: ${errorText(err)}`,
+        };
+      }
+      // The node holds no payment with this marker. A node that answered with
+      // an error created nothing; a call that timed out or lost its connection
+      // might still be on its way, and must not be replaced by a new attempt
+      // until the caller is sure.
+      const definite = err instanceof FnnRpcError || /HTTP \d{3}/.test(errorText(err));
+      return {
+        paymentHash: null,
+        started: false,
+        unknown: !definite,
+        note: `the refund could not be started: ${errorText(err)}`,
+      };
+    }
+  }
+
+  /**
+   * The refund the host node holds for a marker, if any.
+   *
+   * `list_payments` is the only way back to a keysend whose reply was lost:
+   * the node picks the hash itself, so the marker in the payment's custom
+   * records is what identifies it.
+   */
+  async findRefund(marker: Hex): Promise<RefundFound | null | undefined> {
+    try {
+      const listed = await withTimeout(this.host().listPayments(), this.opTimeoutMs, 'list_payments');
+      const wanted = normaliseHex(marker);
+      for (const payment of listed.payments ?? []) {
+        const carried = refundMarkerOf(payment);
+        if (carried && normaliseHex(carried) === wanted) {
+          return { paymentHash: payment.payment_hash, state: toPaymentState(payment) };
+        }
+      }
+      return null;
+    } catch {
+      return undefined;
+    }
   }
 
   // ── Network status ───────────────────────────────────────────────────────
@@ -399,6 +595,34 @@ export class PaymentService {
 
   get relayClient() {
     return this.relay();
+  }
+}
+
+function toPaymentState(result: PaymentResult): PaymentState {
+  return {
+    status: result.status,
+    feeShannons: hexToBigInt(result.fee ?? '0x0').toString(),
+    failedError: result.failed_error ?? null,
+  };
+}
+
+/**
+ * A payment call must never hold a lease open forever. The FNN client already
+ * aborts its own request; this is the outer bound for a promise that never
+ * settles at all.
+ */
+async function withTimeout<T>(work: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: NodeJS.Timeout | null = null;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+        timer.unref();
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

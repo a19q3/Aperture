@@ -137,7 +137,15 @@ export function nodeDir(id: NodeId): string {
   return path.join(profileDir(), id);
 }
 
+/**
+ * A node's JSON-RPC endpoint. `APERTURE_RENTER_RPC_URL`, `APERTURE_HOST_RPC_URL`
+ * and `APERTURE_RELAY_RPC_URL` override it, which is how a node that is not on
+ * this machine is pointed at — and how the fault-injection script aims the real
+ * payment service at a fake node.
+ */
 export function nodeRpcUrl(def: NodeDef): string {
+  const override = process.env[`APERTURE_${def.id.toUpperCase()}_RPC_URL`];
+  if (override && override.trim() !== '') return override.trim();
   return `http://127.0.0.1:${def.rpcPort}`;
 }
 

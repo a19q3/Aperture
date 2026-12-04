@@ -24,6 +24,16 @@
  *   GET  /api/ledger             → LedgerSummary
  *   GET  /api/network            → NetworkStatus
  *   GET  /api/health             → { ok, …, iceServers }
+ *   GET  /api/me                 → { renter }   (the token's renter and spend limit)
+ *   POST /api/admin/tokens       → { token, … } (admin token; plaintext shown once)
+ *   GET  /api/admin/tokens       → { tokens }
+ *   DELETE /api/admin/tokens/:id → { revoked }
+ *
+ * Everything that acts on a lease needs a renter token (`Authorization:
+ * Bearer …`). The lease's `renterId` comes from the token, never from the body,
+ * and a lease that belongs to another renter answers 403. `/kill` is the host's
+ * and keeps its device key. Mutating lease calls accept `Idempotency-Key`, so a
+ * retry cannot pay, renew or release twice.
  */
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import os from 'node:os';
@@ -33,6 +43,7 @@ import { tlsEnabled, type Config } from '../config.js';
 import type { DeviceRegistry } from '../devices/registry.js';
 import { DeviceManifestSchema, ManifestPatchSchema, PricingPatchSchema } from '../devices/manifest.js';
 import { LeaseError, type LeaseManager } from '../leases/manager.js';
+import { AuthError, type RenterAuth } from '../auth/tokens.js';
 import { PaymentError, type PaymentService } from '../payments/service.js';
 import { CaptureError, type RealtimeHub } from '../realtime/hub.js';
 import type { CaptureStore } from '../captures/store.js';
@@ -45,6 +56,7 @@ export interface RouteDeps {
   payments: PaymentService;
   captures: CaptureStore;
   hub: RealtimeHub;
+  auth: RenterAuth;
   startedAt: number;
 }
 
@@ -77,6 +89,14 @@ const PatchLeaseBodySchema = z.object({
 
 const CaptureBodySchema = z.object({ caption: z.string().max(280).optional() });
 
+const IssueTokenBodySchema = z.object({
+  renterId: z.string().min(1).max(120),
+  displayName: z.string().min(1).max(120).optional(),
+  label: z.string().max(200).optional(),
+  /** null lifts the cap; omitting it uses the server's default. */
+  spendCapShannons: z.string().regex(/^\d+$/).nullable().optional(),
+});
+
 const ESCROW_NOTE =
   'The payment is held in a Fiber HTLC on the host node. It settles only when the machine delivers; ' +
   'if the machine fails, the invoice is cancelled and nothing is charged.';
@@ -95,7 +115,7 @@ function lanAgentUrls(config: Config): string[] {
 
 export function createRouter(deps: RouteDeps): Router {
   const router = express.Router();
-  const { config, registry, manager, payments, captures, hub } = deps;
+  const { config, registry, manager, payments, captures, hub, auth } = deps;
 
   // ── Health and network ───────────────────────────────────────────────────
 
@@ -118,6 +138,60 @@ export function createRouter(deps: RouteDeps): Router {
   router.get('/network', async (_req, res, next) => {
     try {
       res.json(await payments.networkStatus());
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // ── Who am I, and what may I spend ───────────────────────────────────────
+
+  router.get('/me', (req, res, next) => {
+    try {
+      const identity = auth.verify(renterTokenFrom(req));
+      res.json({ renter: auth.session(identity) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // ── Admin: renter tokens ─────────────────────────────────────────────────
+
+  router.post('/admin/tokens', (req, res, next) => {
+    try {
+      auth.requireAdmin(adminTokenFrom(req));
+      const body = IssueTokenBodySchema.parse(req.body ?? {});
+      const issued = auth.issue({
+        renterId: body.renterId,
+        ...(body.displayName ? { displayName: body.displayName } : {}),
+        ...(body.label ? { label: body.label } : {}),
+        ...(body.spendCapShannons === undefined ? {} : { spendCapShannons: body.spendCapShannons }),
+      });
+      // The plaintext is shown exactly once: only its hash is stored.
+      res.status(201).json({
+        token: issued.token,
+        tokenId: issued.tokenId,
+        renterId: issued.renterId,
+        displayName: issued.displayName,
+        spendCapShannons: issued.spendCapShannons,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/admin/tokens', (req, res, next) => {
+    try {
+      auth.requireAdmin(adminTokenFrom(req));
+      res.json({ tokens: auth.list() });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.delete('/admin/tokens/:id', (req, res, next) => {
+    try {
+      auth.requireAdmin(adminTokenFrom(req));
+      res.json({ revoked: auth.revoke(req.params.id) });
     } catch (err) {
       next(err);
     }
@@ -247,26 +321,40 @@ export function createRouter(deps: RouteDeps): Router {
 
   router.post('/leases', async (req, res, next) => {
     try {
+      const identity = auth.verify(renterTokenFrom(req));
       const body = CreateLeaseBodySchema.parse(req.body);
-      const created = await manager.createLease(body as CreateLeaseRequest, config.renterId);
+      const created = await manager.createLease(body as CreateLeaseRequest, identity, {
+        idempotencyKey: idempotencyKeyFrom(req),
+      });
       res.status(201).json(created);
     } catch (err) {
       next(err);
     }
   });
 
-  router.get('/leases/:id', (req, res) => {
-    const lease = manager.getLease(req.params.id);
-    if (!lease) {
-      res.status(404).json({ error: 'unknown lease', detail: `no lease with id ${req.params.id}` });
-      return;
+  router.get('/leases/:id', (req, res, next) => {
+    try {
+      const identity = auth.verify(renterTokenFrom(req));
+      const lease = manager.getLease(req.params.id);
+      if (!lease) {
+        res.status(404).json({ error: 'unknown lease', detail: `no lease with id ${req.params.id}` });
+        return;
+      }
+      if (lease.renterId !== identity.renterId) {
+        throw new AuthError(403, 'that lease belongs to another renter');
+      }
+      res.json({ lease });
+    } catch (err) {
+      next(err);
     }
-    res.json({ lease });
   });
 
   router.post('/leases/:id/pay', async (req, res, next) => {
     try {
-      res.json({ lease: await manager.payLease(req.params.id) });
+      const identity = auth.verify(renterTokenFrom(req));
+      res.json({
+        lease: await manager.payLease(req.params.id, identity, { idempotencyKey: idempotencyKeyFrom(req) }),
+      });
     } catch (err) {
       next(err);
     }
@@ -274,7 +362,10 @@ export function createRouter(deps: RouteDeps): Router {
 
   router.post('/leases/:id/abort', async (req, res, next) => {
     try {
-      res.json({ lease: await manager.abortLease(req.params.id) });
+      const identity = auth.verify(renterTokenFrom(req));
+      res.json({
+        lease: await manager.abortLease(req.params.id, identity, { idempotencyKey: idempotencyKeyFrom(req) }),
+      });
     } catch (err) {
       next(err);
     }
@@ -282,9 +373,15 @@ export function createRouter(deps: RouteDeps): Router {
 
   router.patch('/leases/:id', async (req, res, next) => {
     try {
+      const identity = auth.verify(renterTokenFrom(req));
       const body = PatchLeaseBodySchema.parse(req.body ?? {});
       res.json({
-        lease: await manager.setAutoRenew(req.params.id, body.autoRenew, body.autoRenewBudgetShannons ?? null),
+        lease: await manager.setAutoRenew(
+          req.params.id,
+          identity,
+          body.autoRenew,
+          body.autoRenewBudgetShannons ?? null,
+        ),
       });
     } catch (err) {
       next(err);
@@ -293,8 +390,13 @@ export function createRouter(deps: RouteDeps): Router {
 
   router.post('/leases/:id/renew', async (req, res, next) => {
     try {
+      const identity = auth.verify(renterTokenFrom(req));
       const body = RenewBodySchema.parse(req.body ?? {});
-      res.json(await manager.renewLease(req.params.id, body.seconds));
+      res.json(
+        await manager.renewLease(req.params.id, identity, body.seconds, {
+          idempotencyKey: idempotencyKeyFrom(req),
+        }),
+      );
     } catch (err) {
       next(err);
     }
@@ -302,7 +404,10 @@ export function createRouter(deps: RouteDeps): Router {
 
   router.post('/leases/:id/release', async (req, res, next) => {
     try {
-      res.json({ lease: await manager.releaseLease(req.params.id) });
+      const identity = auth.verify(renterTokenFrom(req));
+      res.json({
+        lease: await manager.releaseLease(req.params.id, identity, { idempotencyKey: idempotencyKeyFrom(req) }),
+      });
     } catch (err) {
       next(err);
     }
@@ -330,6 +435,15 @@ export function createRouter(deps: RouteDeps): Router {
 
   router.post('/leases/:id/capture', async (req, res, next) => {
     try {
+      const identity = auth.verify(renterTokenFrom(req));
+      const lease = manager.getLease(req.params.id);
+      if (!lease) {
+        res.status(404).json({ error: 'unknown lease', detail: `no lease with id ${req.params.id}` });
+        return;
+      }
+      if (lease.renterId !== identity.renterId) {
+        throw new AuthError(403, 'that lease belongs to another renter');
+      }
       const body = CaptureBodySchema.parse(req.body ?? {});
       const capture = await hub.requestCapture(req.params.id, body.caption ?? '');
       res.status(201).json({ capture });
@@ -379,6 +493,10 @@ export function createRouter(deps: RouteDeps): Router {
       res.status(400).json({ error: 'invalid request', detail: formatIssues(err) });
       return;
     }
+    if (err instanceof AuthError) {
+      res.status(err.status).json({ error: err.message, ...(err.detail ? { detail: err.detail } : {}) });
+      return;
+    }
     if (err instanceof LeaseError) {
       res.status(err.status).json({ error: err.message, ...(err.detail ? { detail: err.detail } : {}) });
       return;
@@ -403,6 +521,26 @@ export function createRouter(deps: RouteDeps): Router {
   });
 
   return router;
+}
+
+function renterTokenFrom(req: Request): string | null {
+  const header = req.header('authorization');
+  if (header) {
+    const match = /^Bearer\s+(.+)$/i.exec(header.trim());
+    if (match) return match[1]!.trim();
+  }
+  const alternative = req.header('x-renter-token');
+  return alternative ? alternative.trim() : null;
+}
+
+function adminTokenFrom(req: Request): string | null {
+  return req.header('x-admin-token')?.trim() ?? null;
+}
+
+/** A client-chosen key that makes a retried mutation safe. */
+function idempotencyKeyFrom(req: Request): string | null {
+  const key = req.header('idempotency-key')?.trim();
+  return key ? key.slice(0, 200) : null;
 }
 
 function deviceKeyFrom(req: Request): string | null {

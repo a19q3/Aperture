@@ -62,6 +62,8 @@ export class RenterSocket {
   constructor(
     private readonly leaseId: string,
     private readonly handlers: RenterHandlers,
+    /** The renter token. The server refuses a socket without one. */
+    private readonly token: string | null = null,
   ) {}
 
   connect(): void {
@@ -124,7 +126,12 @@ export class RenterSocket {
   private open(): void {
     this.setStatus(this.attempts === 0 ? 'connecting' : 'reconnecting');
     // Derived from the page's own origin, so the scheme is wss: over HTTPS.
-    const socket = new WebSocket(socketUrl('/ws/renter', { leaseId: this.leaseId }));
+    const socket = new WebSocket(
+      socketUrl('/ws/renter', {
+        leaseId: this.leaseId,
+        ...(this.token ? { token: this.token } : {}),
+      }),
+    );
     this.socket = socket;
 
     socket.addEventListener('open', () => {

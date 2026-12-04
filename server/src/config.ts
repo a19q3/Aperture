@@ -44,6 +44,8 @@ export interface Config {
   payWindowMs: number;
   /** How long a capture request may take before the server gives up. */
   captureTimeoutMs: number;
+  /** Outer bound on one payment operation. A timeout never decides the outcome. */
+  paymentOpTimeoutMs: number;
   /** Static builds served when present. */
   webDist: string;
   agentDist: string;
@@ -116,6 +118,7 @@ export function loadConfig(): Config {
     streamUpTimeoutMs: envInt('APERTURE_STREAM_UP_TIMEOUT_MS', 10_000),
     payWindowMs: envInt('APERTURE_PAY_WINDOW_MS', 180_000),
     captureTimeoutMs: envInt('APERTURE_CAPTURE_TIMEOUT_MS', 20_000),
+    paymentOpTimeoutMs: envInt('APERTURE_PAYMENT_OP_TIMEOUT_MS', 30_000),
     webDist: path.join(root, 'web', 'dist'),
     agentDist: path.join(root, 'agent', 'dist'),
   };

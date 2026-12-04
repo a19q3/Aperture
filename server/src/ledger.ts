@@ -63,7 +63,13 @@ export function ledgerSummary(): LedgerSummary {
   let hostEarned = 0n;
   let renterSpent = 0n;
   let routingFees = 0n;
+  let pending = 0n;
   for (const payment of payments) {
+    // Locked, in flight or unresolved: nobody's money yet, so it is reported
+    // separately rather than counted as earned or spent.
+    if (payment.status === 'escrowed' || payment.status === 'unresolved') {
+      pending += BigInt(payment.amount_shannons || '0');
+    }
     if (payment.status !== 'settled') continue;
     const amount = BigInt(payment.amount_shannons || '0');
     const fee = BigInt(payment.fee_shannons || '0');
@@ -135,6 +141,7 @@ export function ledgerSummary(): LedgerSummary {
     hostEarnedShannons: (hostEarned < 0n ? 0n : hostEarned).toString(),
     renterSpentShannons: (renterSpent < 0n ? 0n : renterSpent).toString(),
     routingFeesShannons: routingFees.toString(),
+    pendingShannons: pending.toString(),
     leases: delivered.length,
     seconds: Math.round(delivered.reduce((sum, lease) => sum + lease.consumed_seconds, 0)),
     captures: captures?.n ?? 0,

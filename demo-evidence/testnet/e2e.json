@@ -1,6 +1,6 @@
 {
   "base": "http://127.0.0.1:8794",
-  "finishedAt": "2026-12-04T18:02:48.019Z",
+  "finishedAt": "2026-12-04T19:32:56.317Z",
   "passed": true,
   "results": [
     {
@@ -16,7 +16,7 @@
     {
       "label": "the index lists both machines",
       "ok": true,
-      "detail": "2 listed"
+      "detail": "3 listed"
     },
     {
       "label": "the telescope is labelled a simulation",
@@ -36,12 +36,12 @@
     {
       "label": "the index shows a live frame from every machine",
       "ok": true,
-      "detail": "2 previews decoded"
+      "detail": "3 previews decoded"
     },
     {
       "label": "the specimen page opens on the machine’s own frame",
       "ok": true,
-      "detail": "http://127.0.0.1:8794/devices/dev_ee696615b858774f"
+      "detail": "http://127.0.0.1:8794/devices/dev_e011aec271f0783d"
     },
     {
       "label": "letting go before the payment leaves cancels the invoice",
@@ -51,17 +51,17 @@
     {
       "label": "and the renter has spent nothing",
       "ok": true,
-      "detail": "0 → 0 shannons"
+      "detail": "7036000 → 7036000 shannons"
     },
     {
       "label": "the travelling payment is photographed while it is in flight",
       "ok": true,
-      "detail": "314 ms in flight · 8 frame(s) · idle → holding → paying → locked"
+      "detail": "316 ms in flight · 10 frame(s) · idle → holding → paying → locked"
     },
     {
       "label": "holding the key opens the cockpit",
       "ok": true,
-      "detail": "lease_b49c107843cb30c2"
+      "detail": "lease_bb427eb0572cccdd"
     },
     {
       "label": "the live image arrives over WebRTC",
@@ -71,12 +71,12 @@
     {
       "label": "the first-light line is measured, not asserted",
       "ok": true,
-      "detail": "You are operating a simulated telescope. 1 ms."
+      "detail": "You are operating a simulated telescope. <1 ms."
     },
     {
       "label": "moving Focus is answered by the machine",
       "ok": true,
-      "detail": "50 → 52 · Answered in 23 ms"
+      "detail": "50 → 52 · Answered in 21 ms"
     },
     {
       "label": "a plate is captured and stored",
@@ -96,22 +96,22 @@
     {
       "label": "and returns the unused seconds",
       "ok": true,
-      "detail": "returned 0.9400CKB"
+      "detail": "returned 0.9600CKB"
     },
     {
       "label": "the ledger has the host paid and the plate counted",
       "ok": true,
-      "detail": "26000000 shannons · 1 plate(s)"
+      "detail": "31000000 shannons · 2 plate(s)"
     },
     {
       "label": "the camera lease is live before the host intervenes",
       "ok": true,
-      "detail": "lease_927477d5c9e78130"
+      "detail": "lease_23e377ae4659bd78"
     },
     {
       "label": "the host’s kill switch ends the lease at once",
       "ok": true,
-      "detail": "refunding"
+      "detail": "refunded"
     },
     {
       "label": "the renter is told what happened to the money",
@@ -126,7 +126,7 @@
     {
       "label": "the plate is in the public field notes",
       "ok": true,
-      "detail": "1 plate(s)"
+      "detail": "2 plate(s)"
     },
     {
       "label": "the host page shows the earnings and a way in",
@@ -137,6 +137,16 @@
       "label": "the phone index folds instead of overflowing",
       "ok": true,
       "detail": "no overlap, no sideways scroll"
+    },
+    {
+      "label": "without a renter token the key is locked",
+      "ok": true,
+      "detail": "the page asks for a token and the press does nothing"
+    },
+    {
+      "label": "a token in the link unlocks it",
+      "ok": true,
+      "detail": "the token field is gone and the press is live"
     },
     {
       "label": "no page errors on the renter side",
@@ -152,7 +162,7 @@
   "facts": {
     "devices": [
       {
-        "id": "dev_80e82688782a9090",
+        "id": "dev_7bb485964ccc03ad",
         "name": "Field Camera",
         "kind": "camera",
         "simulation": false,
@@ -160,67 +170,75 @@
         "pricePerSecondShannons": "2000000"
       },
       {
-        "id": "dev_ee696615b858774f",
+        "id": "dev_e011aec271f0783d",
         "name": "Telescope (simulation)",
         "kind": "telescope",
         "simulation": true,
         "status": "available",
         "pricePerSecondShannons": "2000000"
+      },
+      {
+        "id": "dev_23893482b72068b5",
+        "name": "Verification camera",
+        "kind": "camera",
+        "simulation": true,
+        "status": "offline",
+        "pricePerSecondShannons": "1000000"
       }
     ],
     "payment": {
-      "frames": 26,
-      "travellingFrames": 8,
-      "travelMs": 314,
+      "frames": 27,
+      "travellingFrames": 10,
+      "travelMs": 316,
       "photographed": true,
       "irisPhotographed": true,
       "phases": [
         {
           "phase": "idle",
-          "at": 1796407346705.2
+          "at": 1796412749193.2
         },
         {
           "phase": "holding",
-          "at": 1796407346750.3
+          "at": 1796412749234.2
         },
         {
           "phase": "paying",
-          "at": 1796407348595.9
+          "at": 1796412750851.2
         },
         {
           "phase": "locked",
-          "at": 1796407348909.8
+          "at": 1796412751166.9
         }
       ]
     },
-    "leaseId": "lease_b49c107843cb30c2",
+    "leaseId": "lease_bb427eb0572cccdd",
     "video": {
       "width": 480,
       "height": 270
     },
-    "firstLight": "You are operating a simulated telescope. 1 ms.",
+    "firstLight": "You are operating a simulated telescope. <1 ms.",
     "control": {
       "id": "focus",
       "before": "50",
       "after": "52",
-      "ack": "Answered in 23 ms"
+      "ack": "Answered in 21 ms"
     },
     "receipt": {
       "settled": "1.2000CKB",
-      "returned": "0.9400CKB",
-      "consumedSeconds": 13.275
+      "returned": "0.9600CKB",
+      "consumedSeconds": 12.209
     },
     "ledger": {
-      "hostEarnedShannons": "26000000",
-      "renterSpentShannons": "26120000",
-      "routingFeesShannons": "214000",
-      "leases": 1,
-      "seconds": 13,
-      "captures": 1
+      "hostEarnedShannons": "31000000",
+      "renterSpentShannons": "31156000",
+      "routingFeesShannons": "281000",
+      "leases": 6,
+      "seconds": 20,
+      "captures": 2
     },
     "killSwitch": {
-      "leaseId": "lease_927477d5c9e78130",
-      "state": "refunding",
+      "leaseId": "lease_23e377ae4659bd78",
+      "state": "refunded",
       "headline": "The host ended the lease. The unused time was returned."
     }
   },

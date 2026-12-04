@@ -14,6 +14,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import WebSocket from 'ws';
 import type {
@@ -30,6 +31,7 @@ import type {
   LedgerSummary,
   NetworkStatus,
   RenewLeaseResponse,
+  RenterSession,
   RenterToServer,
   ServerToAgent,
   ServerToRenter,
@@ -45,6 +47,32 @@ const arg = (name: string, fallback: string): string => {
 const BASE = arg('base', process.env.APERTURE_BASE ?? 'http://127.0.0.1:8790').replace(/\/$/, '');
 const EVIDENCE = arg('evidence', 'demo-evidence/lease-lifecycle.json');
 const WS_BASE = BASE.replace(/^http/, 'ws');
+
+// Every lease action needs a renter token, so this run needs one too. The
+// server writes the demo renter's token into its data directory at boot.
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const readSecret = (file: string): string => {
+  try {
+    return fs.readFileSync(file, 'utf8').trim();
+  } catch {
+    return '';
+  }
+};
+const TOKEN = arg(
+  'token',
+  process.env.APERTURE_RENTER_TOKEN ??
+    readSecret(arg('token-file', process.env.APERTURE_TOKEN_FILE ?? path.join(repoRoot, 'server', 'data', 'renter-token.txt'))),
+);
+const ADMIN_TOKEN = arg(
+  'admin-token',
+  process.env.APERTURE_ADMIN_TOKEN ??
+    readSecret(
+      arg('admin-token-file', process.env.APERTURE_ADMIN_TOKEN_FILE ?? path.join(repoRoot, 'server', 'data', 'admin-token.txt')),
+    ),
+);
+if (!TOKEN) {
+  throw new Error('a renter token is required: pass --token, or --token-file pointing at the server data directory');
+}
 
 // ── Reporting ───────────────────────────────────────────────────────────────
 interface StepResult {
@@ -62,7 +90,7 @@ function record(step: string, ok: boolean, detail: string, data?: unknown): void
 const ckb = (shannons: string | bigint): string => (Number(BigInt(shannons)) / 1e8).toFixed(6);
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
-async function api<T>(route: string, init: RequestInit = {}): Promise<T> {
+async function callApi<T>(token: string | null, route: string, init: RequestInit = {}): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45_000);
   let res: Response;
@@ -70,7 +98,11 @@ async function api<T>(route: string, init: RequestInit = {}): Promise<T> {
     res = await fetch(`${BASE}${route}`, {
       ...init,
       signal: controller.signal,
-      headers: { 'content-type': 'application/json', ...(init.headers ?? {}) },
+      headers: {
+        'content-type': 'application/json',
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(init.headers ?? {}),
+      },
     });
   } catch (err) {
     const reason = (err as Error).name === 'AbortError' ? 'timed out after 45s' : (err as Error).message;
@@ -87,6 +119,31 @@ async function api<T>(route: string, init: RequestInit = {}): Promise<T> {
     throw err;
   }
   return (text ? JSON.parse(text) : {}) as T;
+}
+
+/** The run's own renter. */
+const api = <T>(route: string, init: RequestInit = {}): Promise<T> => callApi<T>(TOKEN, route, init);
+/** No token, or somebody else's: used to prove what the server refuses. */
+const apiAnonymous = <T>(route: string, init: RequestInit = {}): Promise<T> => callApi<T>(null, route, init);
+
+/** True when the socket is accepted; a refused handshake never opens. */
+function socketOpens(url: string, timeoutMs = 4_000): Promise<boolean> {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(url);
+    const settle = (value: boolean): void => {
+      clearTimeout(timer);
+      try {
+        ws.close();
+      } catch {
+        // already gone
+      }
+      resolve(value);
+    };
+    const timer = setTimeout(() => settle(false), timeoutMs);
+    ws.once('open', () => settle(true));
+    ws.once('close', () => settle(false));
+    ws.once('error', () => settle(false));
+  });
 }
 
 async function until<T>(
@@ -283,7 +340,9 @@ class FakeRenter {
   constructor(private readonly leaseId: string) {}
 
   async connect(): Promise<void> {
-    this.ws = new WebSocket(`${WS_BASE}/ws/renter?leaseId=${encodeURIComponent(this.leaseId)}`);
+    this.ws = new WebSocket(
+      `${WS_BASE}/ws/renter?leaseId=${encodeURIComponent(this.leaseId)}&token=${encodeURIComponent(TOKEN)}`,
+    );
     this.ws.on('message', (raw) => this.onMessage(JSON.parse(raw.toString()) as ServerToRenter));
     await new Promise<void>((resolve, reject) => {
       this.ws.once('open', () => resolve());
@@ -558,7 +617,9 @@ async function main(): Promise<void> {
   // this check would assert a charge the product deliberately does not make.
   await until(() => leaseState(leaseId), (l) => l.consumedSeconds >= 1.5, 10_000, 'a whole second on the meter');
   await api<{ lease: Lease }>(`/api/leases/${leaseId}/release`, { method: 'POST' });
-  const settled = await waitForState(leaseId, ['settled'], 30_000);
+  // A refund is a real keysend on the network, and an unresolved attempt is
+  // only replaced after the absence grace, so the terminal waits are generous.
+  const settled = await waitForState(leaseId, ['settled'], 90_000);
   const refund = settled.payments.find((p) => /refund/i.test(p.note ?? ''));
   record(
     'release settles the escrow and refunds unused time',
@@ -574,7 +635,7 @@ async function main(): Promise<void> {
   // untested: whatever the clock does, the host is paid for whole seconds only.
   const quick = await createAndPay(deviceId, 30);
   await api<{ lease: Lease }>(`/api/leases/${quick.lease.id}/release`, { method: 'POST' });
-  const quickSettled = await waitForState(quick.lease.id, ['settled'], 30_000);
+  const quickSettled = await waitForState(quick.lease.id, ['settled'], 90_000);
   const wholeSeconds = Math.floor(quickSettled.consumedSeconds);
   const quickRefund = quickSettled.payments.find((p) => /refund/i.test(p.note ?? ''));
   const unusedSeconds = Math.max(0, 30 - wholeSeconds);
@@ -601,7 +662,7 @@ async function main(): Promise<void> {
   // 10. Fail-safe: the machine dies
   const second = await createAndPay(deviceId, 30);
   agent.kill();
-  const refunded = await waitForState(second.lease.id, ['refunded'], 20_000);
+  const refunded = await waitForState(second.lease.id, ['refunded'], 90_000);
   record(
     'fail-safe: a dead machine refunds the renter',
     refunded.state === 'refunded' && refunded.payments.every((p) => p.status === 'cancelled'),
@@ -620,7 +681,7 @@ async function main(): Promise<void> {
     method: 'POST',
     headers: { 'x-device-key': deviceKey },
   });
-  const killedFinal = await waitForState(third.lease.id, ['refunded'], 20_000);
+  const killedFinal = await waitForState(third.lease.id, ['refunded'], 90_000);
   record(
     'fail-safe: the host kill switch refunds the renter',
     killedFinal.state === 'refunded' && killed.lease.state !== 'active',
@@ -630,8 +691,8 @@ async function main(): Promise<void> {
 
   // 12. Expiry
   const fourth = await createAndPay(deviceId, 6);
-  const expired = await waitForState(fourth.lease.id, ['expired', 'settled'], 30_000);
-  const expiredFinal = await waitForState(fourth.lease.id, ['settled'], 30_000);
+  const expired = await waitForState(fourth.lease.id, ['expired', 'settled'], 90_000);
+  const expiredFinal = await waitForState(fourth.lease.id, ['settled'], 90_000);
   record(
     'expiry revokes control and settles the delivered block',
     expiredFinal.state === 'settled' &&
@@ -649,6 +710,81 @@ async function main(): Promise<void> {
       settledShannons: expiredFinal.settledShannons,
     },
   );
+
+  // 12b. Authentication, ownership and the shared wallet's limit
+  const me = await api<{ renter: RenterSession }>('/api/me');
+  record(
+    'the token names the renter and its spending limit',
+    me.renter.renterId.length > 0 && me.renter.spendCapShannons !== undefined && BigInt(me.renter.committedShannons) > 0n,
+    `renter ${me.renter.renterId}, limit ${ckb(me.renter.spendCapShannons ?? '0')} CKB, committed ${ckb(
+      me.renter.committedShannons,
+    )} CKB`,
+    { renter: me.renter },
+  );
+
+  let anonymousStatus = 0;
+  try {
+    await apiAnonymous('/api/leases', { method: 'POST', body: JSON.stringify({ deviceId, seconds: 30 }) });
+  } catch (err) {
+    anonymousStatus = (err as { status?: number }).status ?? 0;
+  }
+  const socketWithoutToken = await socketOpens(`${WS_BASE}/ws/renter?leaseId=${encodeURIComponent(expiredFinal.id)}`);
+  record(
+    'a lease needs a renter token, over HTTP and over the socket',
+    anonymousStatus === 401 && socketWithoutToken === false,
+    `POST /api/leases without a token → ${anonymousStatus}; renter socket without a token accepted: ${socketWithoutToken}`,
+  );
+
+  if (!ADMIN_TOKEN) {
+    record('a second renter cannot touch this lease', false, 'no admin token: pass --admin-token or --admin-token-file');
+  } else {
+    const minted = await apiAnonymous<{ token: string; renterId: string; spendCapShannons: string | null }>(
+      '/api/admin/tokens',
+      {
+        method: 'POST',
+        headers: { 'x-admin-token': ADMIN_TOKEN },
+        body: JSON.stringify({ renterId: 'lifecycle-other', displayName: 'Other renter', spendCapShannons: '1000000' }),
+      },
+    );
+    const other = (route: string, init: RequestInit = {}): Promise<unknown> =>
+      callApi(minted.token, route, init);
+
+    let readStatus = 0;
+    try {
+      await other(`/api/leases/${expiredFinal.id}`);
+    } catch (err) {
+      readStatus = (err as { status?: number }).status ?? 0;
+    }
+    let releaseStatus = 0;
+    try {
+      await other(`/api/leases/${expiredFinal.id}/release`, { method: 'POST' });
+    } catch (err) {
+      releaseStatus = (err as { status?: number }).status ?? 0;
+    }
+    const socketAsOther = await socketOpens(
+      `${WS_BASE}/ws/renter?leaseId=${encodeURIComponent(expiredFinal.id)}&token=${encodeURIComponent(minted.token)}`,
+    );
+    record(
+      'a second renter cannot read, release or attach to this lease',
+      readStatus === 403 && releaseStatus === 403 && socketAsOther === false,
+      `GET → ${readStatus}, release → ${releaseStatus}, socket accepted: ${socketAsOther}`,
+    );
+
+    let capStatus = 0;
+    let capMessage = '';
+    try {
+      await other('/api/leases', { method: 'POST', body: JSON.stringify({ deviceId, seconds: 30 }) });
+    } catch (err) {
+      capStatus = (err as { status?: number }).status ?? 0;
+      capMessage = (err as Error).message;
+    }
+    record(
+      'the spending limit refuses a block the renter cannot afford',
+      capStatus === 402,
+      `30 s at ${ckb(PRICE_PER_SECOND)} CKB/s against a ${ckb(minted.spendCapShannons ?? '0')} CKB limit → ${capStatus}`,
+      { status: capStatus, message: capMessage },
+    );
+  }
 
   // 13. Ledger
   const ledger = await api<LedgerSummary>('/api/ledger');

@@ -11,6 +11,10 @@ import './design/global.css';
 import './design/components.css';
 import './design/pages.css';
 import { App } from './App';
+import { adoptTokenFromUrl } from './lib/auth';
+
+// `?token=…` is how the server hands the demo renter theirs at boot.
+adoptTokenFromUrl();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Aperture has no #root element');

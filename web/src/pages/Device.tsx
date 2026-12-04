@@ -6,8 +6,9 @@ import { useIris } from '../components/Iris';
 import { LivePreview } from '../components/LivePreview';
 import { PageNote } from '../components/PageNote';
 import { PlateViewer } from '../components/PlateViewer';
-import { Aperture, Button, Label, Latency, Money, Plate, RouteDiagram, Rule, StatusDot } from '../design';
+import { Aperture, Button, Field, Label, Latency, Money, Plate, RouteDiagram, Rule, StatusDot } from '../design';
 import { api } from '../lib/api';
+import { setRenterToken, useRenterToken } from '../lib/auth';
 import { describeFailure, describeUnavailable, type Failure } from '../lib/copy';
 import { formatState } from '../lib/format';
 import { usePoll } from '../lib/hooks';
@@ -62,6 +63,11 @@ export function DevicePage() {
 
   const [autoRenew, setAutoRenew] = useState(false);
   const [budgetShannons, setBudgetShannons] = useState<string | null>(null);
+
+  // Leasing needs a renter token: the server takes the renter from the token
+  // and caps what the shared wallet may spend for them.
+  const token = useRenterToken();
+  const [tokenDraft, setTokenDraft] = useState('');
 
   const [hold, setHold] = useState<HoldPhase>('idle');
   const [route, setRoute] = useState<RoutePreview | null>(null);
@@ -324,12 +330,42 @@ export function DevicePage() {
                   </p>
                 ) : null}
 
+                {!token ? (
+                  <div className="key__token">
+                    <Field
+                      label="Renter token"
+                      hint="This server leases only to a token it issued. The demo renter's token is printed when the server starts."
+                    >
+                      <input
+                        className="field__input field__mono"
+                        type="password"
+                        value={tokenDraft}
+                        autoComplete="off"
+                        spellCheck={false}
+                        data-testid="renter-token"
+                        onChange={(event) => setTokenDraft(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' && tokenDraft.trim()) setRenterToken(tokenDraft);
+                        }}
+                      />
+                    </Field>
+                    <Button
+                      size="sm"
+                      data-testid="use-token"
+                      disabled={!tokenDraft.trim()}
+                      onClick={() => setRenterToken(tokenDraft)}
+                    >
+                      Use this token
+                    </Button>
+                  </div>
+                ) : null}
+
                 <button
                   type="button"
                   className="hold"
                   data-phase={hold}
                   data-testid="take-control"
-                  disabled={!canLease || routeMissing || quote.error != null}
+                  disabled={!canLease || routeMissing || quote.error != null || !token}
                   aria-label="Take control. Press and hold."
                   onPointerDown={(event) => {
                     event.currentTarget.setPointerCapture(event.pointerId);

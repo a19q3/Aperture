@@ -8,6 +8,7 @@ import { ApiError } from './api';
  */
 
 export type FailureKind =
+  | 'unauthorized'
   | 'device-taken'
   | 'device-offline'
   | 'payment-failed'
@@ -31,6 +32,18 @@ export function describeFailure(error: unknown): Failure {
   if (error instanceof ApiError) {
     const detail = [error.message, error.detail].filter(Boolean).join(' — ') || null;
     switch (error.status) {
+      case 401:
+        return {
+          kind: 'unauthorized',
+          message: 'This server leases only to a renter token it issued. Nothing was charged.',
+          detail,
+        };
+      case 403:
+        return {
+          kind: 'rejected',
+          message: 'That lease is not yours, or this token may no longer act on it. Nothing was charged.',
+          detail,
+        };
       case 0:
         return { kind: 'server-unreachable', message: 'The server did not answer. Your money did not move.', detail };
       case 402:
@@ -68,6 +81,12 @@ export function describeUnavailable(status: string): string {
  * state, which is always enough to say whether the renter paid.
  */
 export function describeEnd(lease: Lease): string {
+  // Money that is still open decides nothing: no sentence here may say the
+  // renter was charged, or was not, or that a refund was sent.
+  if (lease.moneyPending) {
+    return 'The lease has ended. The payment is still being confirmed, so nothing here is final yet.';
+  }
+
   const reason = (lease.endReason ?? '').toLowerCase();
 
   if (reason.includes('kill') || reason.includes('host')) {

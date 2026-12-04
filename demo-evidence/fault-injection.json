@@ -1,0 +1,217 @@
+{
+  "generatedAt": "2026-12-04T19:28:44.590Z",
+  "passed": 42,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "A1 a settlement that never answered is not a result",
+      "ok": true,
+      "detail": "state settling, payment unresolved, moneyPending true"
+    },
+    {
+      "name": "A1 no refund is owed for a block that never settled",
+      "ok": true,
+      "detail": "owed 0, refund rows 0"
+    },
+    {
+      "name": "A1 the reconciler finishes the job",
+      "ok": true,
+      "detail": "state settled, settled 4000000, refund 3000000 (settled)"
+    },
+    {
+      "name": "A2 a cancellation that never answered is not a refund",
+      "ok": true,
+      "detail": "state refunding, payment unresolved"
+    },
+    {
+      "name": "A2 the machine is free even while the money is open",
+      "ok": true,
+      "detail": "currentLeaseId null"
+    },
+    {
+      "name": "A2 the reconciler confirms the refund",
+      "ok": true,
+      "detail": "state refunded, payment cancelled"
+    },
+    {
+      "name": "A3 one block settled, one is open: the lease is not final",
+      "ok": true,
+      "detail": "state settling, settled 2000000"
+    },
+    {
+      "name": "A3 no refund is issued while a block is still unresolved",
+      "ok": true,
+      "detail": "owed 0, refund rows 0"
+    },
+    {
+      "name": "A3 the late block settles and its unused seconds are refunded",
+      "ok": true,
+      "detail": "state settled, refunds 1 totalling 3000000, settled 6000000"
+    },
+    {
+      "name": "A4 an unconfirmed refund is not a refund",
+      "ok": true,
+      "detail": "refund unresolved, owed 3000000, state settling"
+    },
+    {
+      "name": "A4 a refund the node has not started yet is not replaced while the call could still land",
+      "ok": true,
+      "detail": "refund rows 1, startRefund calls 1"
+    },
+    {
+      "name": "A4 a refund the node never started is failed, not pending forever",
+      "ok": true,
+      "detail": "refund rows failed,failed, state settling"
+    },
+    {
+      "name": "A4 a refund the node refused is recorded as failed, not sent",
+      "ok": true,
+      "detail": "note \"fake: no outbound liquidity\""
+    },
+    {
+      "name": "A4 the retry uses a fresh attempt and finally confirms",
+      "ok": true,
+      "detail": "refund rows failed,failed,settled, state settled"
+    },
+    {
+      "name": "A4 every attempt carries its own marker",
+      "ok": true,
+      "detail": "markers 0x92c5ab72 0xca2d6566 0x17908cf1"
+    },
+    {
+      "name": "A4b a refund whose reply was lost stays open",
+      "ok": true,
+      "detail": "refund unresolved, state settling"
+    },
+    {
+      "name": "A4b the marker finds the payment the node did create",
+      "ok": true,
+      "detail": "refund rows settled, state settled"
+    },
+    {
+      "name": "A4b a lost reply never turns into a second refund",
+      "ok": true,
+      "detail": "startRefund calls 1, node payments 1"
+    },
+    {
+      "name": "A5 money that reached the host anyway is owed back",
+      "ok": true,
+      "detail": "payment settled, owed 4000000, state refunding"
+    },
+    {
+      "name": "A5 the refund is sent and only then is the lease refunded",
+      "ok": true,
+      "detail": "state refunded, refunded 4000000 over 1 attempt(s)"
+    },
+    {
+      "name": "A5 a lost refund reply is not paid twice",
+      "ok": true,
+      "detail": "startRefund calls 1, refund rows 1"
+    },
+    {
+      "name": "A6 a retried create with the same key is the same lease",
+      "ok": true,
+      "detail": "lease_bb7134b42c63af1f vs lease_bb7134b42c63af1f, invoices 1"
+    },
+    {
+      "name": "A6 two identical pay requests pay once",
+      "ok": true,
+      "detail": "payEscrow calls 1, payment rows 1"
+    },
+    {
+      "name": "A6 a retried release neither errors nor refunds twice",
+      "ok": true,
+      "detail": "refund rows 1, startRefund calls 1"
+    },
+    {
+      "name": "A7 the spend cap refuses a block the renter cannot afford",
+      "ok": true,
+      "detail": "status 402 (the spend limit for this renter is exhausted), invoices issued 0"
+    },
+    {
+      "name": "A7 another renter cannot act on a lease",
+      "ok": true,
+      "detail": "status 403"
+    },
+    {
+      "name": "A7 the cap is visible to the renter",
+      "ok": true,
+      "detail": "cap 100000000000, committed 2001000"
+    },
+    {
+      "name": "A8 a lease that was already ending is not restarted",
+      "ok": true,
+      "detail": "state refunding, payment unresolved"
+    },
+    {
+      "name": "A8 a lease that was live is unwound, not resumed",
+      "ok": true,
+      "detail": "state refunded, payment cancelled"
+    },
+    {
+      "name": "A8 the escrow secret survived the restart",
+      "ok": true,
+      "detail": "preimage present"
+    },
+    {
+      "name": "A8 the reconciler finishes the lease the old process left open",
+      "ok": true,
+      "detail": "state refunded, moneyPending false"
+    },
+    {
+      "name": "B1 a settle that times out is unresolved, not a failure",
+      "ok": true,
+      "detail": "unresolved true, note \"settle_invoice did not answer: settle_invoice timed out after 700ms\", 711ms"
+    },
+    {
+      "name": "B2 a lost settle reply is read back from the nodes",
+      "ok": true,
+      "detail": "ok true, note \"\""
+    },
+    {
+      "name": "B3 a cancel that lost the race reports the money as the host's",
+      "ok": true,
+      "detail": "ok false, settled true, note \"the invoice had already been paid, so the money is the host's\""
+    },
+    {
+      "name": "B4 a cancel that times out is unresolved",
+      "ok": true,
+      "detail": "unresolved true, note \"cancel_invoice did not answer: cancel_invoice timed out after 700ms\""
+    },
+    {
+      "name": "B5 a refund whose start timed out may or may not exist",
+      "ok": true,
+      "detail": "started false, unknown true, hash null"
+    },
+    {
+      "name": "B6 a refund the node refused definitely did not start",
+      "ok": true,
+      "detail": "started false, unknown false, note \"the refund could not be started: fnn send_payment: no route to target\""
+    },
+    {
+      "name": "B7 a refund whose reply was lost is found again by its marker",
+      "ok": true,
+      "detail": "started true, keysends 1, hash the node's own"
+    },
+    {
+      "name": "B8 the marker identifies the payment, and an unknown marker is \"none\"",
+      "ok": true,
+      "detail": "found the node's hash, absent null"
+    },
+    {
+      "name": "B9 the refund travels as a custom record, never a pinned hash",
+      "ok": true,
+      "detail": "records {\"0x4150\":\"0x8d93b75eca36066fb2ecf149aaebf04856493d17f657d664c1e8505aec83e696\"}"
+    },
+    {
+      "name": "B10 \"no such payment\" and \"could not read\" are different answers",
+      "ok": true,
+      "detail": "missing null, unreadable undefined"
+    },
+    {
+      "name": "B11 a node that cannot be read is not \"no such refund\"",
+      "ok": true,
+      "detail": "findRefund undefined"
+    }
+  ]
+}
