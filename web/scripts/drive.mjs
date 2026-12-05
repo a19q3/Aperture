@@ -743,6 +743,38 @@ try {
     await interrupted.close();
   }
 
+  /* ── The first paint is already the dark room ─────────────────────── */
+
+  {
+    const slow = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    watch(slow, 'renter');
+    await slow.route(
+      (url) => url.pathname === '/api/devices',
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.continue();
+      },
+    );
+    await slow.goto(withToken('/'), { waitUntil: 'commit' });
+    await slow.waitForSelector('.hero', { timeout: 10_000 });
+    const first = await slow.evaluate(() => {
+      const hero = document.querySelector('.hero');
+      return {
+        masthead: Boolean(document.querySelector('.masthead')),
+        covered: document.querySelector('.discovery__window')?.getAttribute('data-covered') ?? null,
+        eyebrow: document.querySelector('.hero__eyebrow')?.textContent?.trim() ?? '',
+        world: document.querySelector('.hero__world')?.textContent?.trim() ?? '',
+        claims: /\d+ listed/.test(hero?.textContent ?? ''),
+      };
+    });
+    check(
+      'the first paint is the dark hero, shut, claiming nothing',
+      !first.masthead && first.covered === 'true' && !first.claims,
+      `${first.eyebrow} · ${first.world}`,
+    );
+    await slow.close();
+  }
+
   check('no page errors on the renter side', problems.renter.length === 0, problems.renter.slice(0, 3).join(' | ') || 'clean');
   check('no page errors on the host side', problems.host.length === 0, problems.host.slice(0, 3).join(' | ') || 'clean');
 

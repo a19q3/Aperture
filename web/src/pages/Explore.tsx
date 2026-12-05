@@ -8,7 +8,7 @@ import { Aperture, Button, Label, Latency, Money, Rule, StatusDot, Table, type T
 import { api } from '../lib/api';
 import { saysSimulation } from '../lib/format';
 import { usePoll, useReducedMotion } from '../lib/hooks';
-import { entrance, parallax, reveals } from '../lib/motion';
+import { arrive, entrance, parallax, reveals } from '../lib/motion';
 
 /**
  * Frame 1 — The Index, rebuilt from first principles.
@@ -197,7 +197,11 @@ const SWAP_MS = 440;
  * The window starts shut, so the first thing a visitor sees is the aperture
  * opening onto a machine rather than a picture that was already there.
  */
-function useWindow(subjectId: string | null, reduced: boolean): { shownId: string | null; covered: boolean } {
+function useWindow(
+  subjectId: string | null,
+  reduced: boolean,
+  readyId: string | null,
+): { shownId: string | null; covered: boolean } {
   const [shownId, setShownId] = useState<string | null>(subjectId);
   const [covered, setCovered] = useState(!reduced);
   const target = useRef(subjectId);
@@ -212,9 +216,13 @@ function useWindow(subjectId: string | null, reduced: boolean): { shownId: strin
       return;
     }
     if (!shownId || subjectId !== shownId) return;
-    const timer = window.setTimeout(() => setCovered(false), 60);
+    // The blades open onto a picture, not onto nothing: they wait for the frame
+    // of the machine that is showing, and never wait for ever — a machine that
+    // has not sent a frame yet still gets its window.
+    const ready = readyId !== null && readyId === shownId;
+    const timer = window.setTimeout(() => setCovered(false), ready ? 60 : 1500);
     return () => window.clearTimeout(timer);
-  }, [subjectId, shownId, covered, reduced]);
+  }, [subjectId, shownId, covered, reduced, readyId]);
 
   // A new subject: close over the frame that is showing, change it underneath,
   // and let the effect above open on the new one.
@@ -256,6 +264,8 @@ export function Explore() {
   const [kind, setKind] = useState<'all' | DeviceKind>('all');
   /** Which machine the window is on. Null means the first of the visible list. */
   const [subjectId, setSubjectId] = useState<string | null>(null);
+  /** The machine whose frame has actually arrived, so the blades open onto it. */
+  const [openedFor, setOpenedFor] = useState<string | null>(null);
   const reduced = useReducedMotion();
   const pageRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLElement>(null);
@@ -283,7 +293,7 @@ export function Explore() {
 
   const visible = useMemo(() => rows.map((row) => row.device), [rows]);
   const subject = visible.find((device) => device.id === subjectId) ?? visible[0] ?? null;
-  const { shownId, covered } = useWindow(subject?.id ?? null, reduced);
+  const { shownId, covered } = useWindow(subject?.id ?? null, reduced, openedFor);
   const shown = visible.find((device) => device.id === shownId) ?? subject;
   const position = shown ? Math.max(0, visible.findIndex((device) => device.id === shown.id)) : 0;
 
@@ -312,6 +322,10 @@ export function Explore() {
   const listed = devices.length > 0;
   /** The server has answered, and its answer was that nothing is listed yet. */
   const empty = data !== null && devices.length === 0;
+  /** The server has not answered yet: the hero is already there, shut, and says nothing it cannot know. */
+  const waiting = data === null && !error;
+  /** The choreography runs once per shape of hero, not once per answer. */
+  const heroVariant = empty ? 'empty' : 'ready';
   /** The empty hero has no frame to swap: its blades only open, once. */
   const emptyCovered = useOpensOnce(reduced);
 
@@ -337,15 +351,22 @@ export function Explore() {
         .from('.hero__title', { opacity: 0, y: 46, duration: 1.3 }, '-=0.55')
         .from('.hero__lede', { opacity: 0, y: 26, duration: 1 }, '-=0.95')
         .from('.hero__world', { opacity: 0, y: 20, duration: 0.9 }, '-=0.85')
-        .from('.hero__actions', { opacity: 0, y: 20, duration: 0.9 }, '-=0.8')
-        .from('.hero__card', { opacity: 0, y: 34, duration: 1.1 }, '-=1');
+        .from('.hero__actions', { opacity: 0, y: 20, duration: 0.9 }, '-=0.8');
     });
     const stopParallax = parallax(scope, '.hero__frame');
     return () => {
       stopEntrance();
       stopParallax();
     };
-  }, [listed, empty]);
+  }, [heroVariant]);
+
+  // The card belongs to the frame: it rises as the blades open on the machine,
+  // and again when the window steps to the next one.
+  useEffect(() => {
+    const scope = heroRef.current;
+    if (!scope || !shown) return;
+    return arrive(scope, '.hero__card');
+  }, [shown?.id]);
 
   useEffect(() => {
     const scope = pageRef.current;
@@ -399,13 +420,27 @@ export function Explore() {
             </div>
           </div>
         </section>
-      ) : listed && shown ? (
-        <section className="hero" data-room="darkroom" aria-label="A machine, live" ref={heroRef}>
+      ) : waiting || (listed && shown) ? (
+        <section
+          className="hero"
+          data-room="darkroom"
+          aria-label={waiting ? 'Aperture' : 'A machine, live'}
+          ref={heroRef}
+        >
           <div className="hero__frame">
             <div className="discovery__window hero__window" data-covered={covered ? 'true' : undefined}>
               {/* The hero crops for composition. The card beside it names the machine, so the
                   frame's own stamp is not the only label here. */}
-              <LivePreview key={shown.id} device={shown} testId={'discovery-' + shown.id} fit="cover" stamp="crop" />
+              {shown ? (
+                <LivePreview
+                  key={shown.id}
+                  device={shown}
+                  testId={'discovery-' + shown.id}
+                  fit="cover"
+                  stamp="crop"
+                  onReady={() => setOpenedFor(shown.id)}
+                />
+              ) : null}
               <Aperture className="discovery__aperture" open={covered ? 0 : 1} size="260vmax" />
             </div>
             <span className="hero__scrim" aria-hidden="true" />
@@ -415,13 +450,13 @@ export function Explore() {
             <div className="hero__lead">
               <p className="hero__eyebrow">
                 <Label as="span">
-                  Aperture · {devices.length} listed · {online} available
+                  {waiting ? 'Aperture' : `Aperture · ${devices.length} listed · ${online} available`}
                 </Label>
               </p>
               <h1 className="t-display hero__title">{HERO_TITLE}</h1>
               <p className="t-lead hero__lede">{HERO_LEDE}</p>
-              <p className="hero__world" data-testid="world-state">
-                {worldState(devices)}
+              <p className="hero__world" data-testid={waiting ? undefined : 'world-state'}>
+                {waiting ? 'Asking the network what is listed.' : worldState(devices)}
               </p>
               <div className="hero__actions">
                 <a className="btn btn--primary btn--md" href="#frontiers">
@@ -566,11 +601,11 @@ export function Explore() {
               })}
             </ul>
           </section>
-        ) : (
+        ) : waiting ? null : (
           <>
             <header className="masthead masthead--index">
               <Label as="p">
-                Index of instruments · {devices.length} listed · {online} available
+                {data ? `Index of instruments · ${devices.length} listed · ${online} available` : 'Index of instruments'}
               </Label>
               <h1 className="t-display masthead__title">The world is closer than you think.</h1>
               <p className="t-lead measure">

@@ -113,3 +113,22 @@ export function parallax(scope: HTMLElement, selector: string): () => void {
   }, scope);
   return () => context.revert();
 }
+
+/**
+ * One element that arrives with the state that brought it in: the machine's
+ * card rises as the blades open on its frame, and again when the window steps
+ * to the next machine. Nothing is hidden that is not about to be shown.
+ */
+export function arrive(scope: HTMLElement, selector: string): () => void {
+  if (reducedMotion()) return () => {};
+  const element = scope.querySelector<HTMLElement>(selector);
+  if (!element) return () => {};
+  const tracked: gsap.core.Animation[] = [];
+  const context = gsap.context(() => {
+    tracked.push(track(gsap.from(element, { opacity: 0, y: 34, duration: 1.1, ease: 'expo.out' })));
+  }, scope);
+  return () => {
+    context.revert();
+    release(tracked);
+  };
+}

@@ -310,6 +310,9 @@ body:has(.hero) .site-header {
 /* What the world is doing, in the typeface of an instrument. */
 .hero__world {
   margin: 0;
+  /* Two lines, whether the sentence needs one or two: the words of the hero do
+     not move when the answer arrives. */
+  min-height: 2lh;
   font-family: var(--font-mono);
   font-size: var(--t-13);
   letter-spacing: 0.02em;
@@ -823,8 +826,21 @@ body:has(.hero) .site-header {
 /* ── Narrower screens ──────────────────────────────────────────────────── */
 
 @media (max-width: 1100px) {
+  /* The card stacks under the words here, so the hero grows by a whole card the
+     moment the answer arrives. The frame is therefore pinned to the first
+     screen instead of to the hero's height, and the hero is never shorter than
+     a screen: the picture does not move under the visitor, and the footer stays
+     below the fold whether or not the machines have answered. */
   .hero {
-    min-height: 0;
+    min-height: 100svh;
+    /* From the top, not from the bottom: the words stay where they are while
+       the card arrives under them. */
+    align-items: flex-start;
+  }
+
+  .hero__frame {
+    inset: 0 0 auto 0;
+    height: 100svh;
   }
 
   .hero__inner {
