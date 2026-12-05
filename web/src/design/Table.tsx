@@ -25,6 +25,8 @@ export interface TableProps<T> {
   rowLabel?: (row: T) => string;
   /** Stable hook for automated drivers, applied to the row element. */
   rowTestId?: (row: T) => string;
+  /** Called when the pointer enters a row, or its link takes focus. */
+  onRowEnter?: (row: T) => void;
   /** Accessible name for the table itself. */
   caption?: string;
   empty?: ReactNode;
@@ -45,6 +47,7 @@ export function Table<T>({
   rowHref,
   rowLabel,
   rowTestId,
+  onRowEnter,
   caption,
   empty,
   className,
@@ -78,6 +81,8 @@ export function Table<T>({
             role="row"
             key={rowKey(row)}
             data-testid={rowTestId?.(row)}
+            onPointerEnter={onRowEnter ? () => onRowEnter(row) : undefined}
+            onFocus={onRowEnter ? () => onRowEnter(row) : undefined}
           >
             {columns.map((column, index) => (
               <div className={cellClass(column)} role="cell" key={column.key}>

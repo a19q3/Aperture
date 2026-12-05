@@ -186,7 +186,7 @@ export function DevicePage() {
   }, []);
 
   const pay = useCallback(
-    async (leaseId: string) => {
+    async (leaseId: string, press: number) => {
       try {
         const paid = await api.payLease(leaseId);
         if (currentPhase() === 'idle') {
@@ -204,7 +204,12 @@ export function DevicePage() {
           if (mounted.current) iris.transition(`/cockpit/${paid.id}`, 'darkroom');
         }, 420);
       } catch (error) {
-        if (currentPhase() === 'idle') return; // Expected: the invoice was cancelled.
+        // A press that has been superseded must not speak for the newer one.
+        // This invoice was cancelled when the renter let go, and the newer
+        // press has an invoice and an answer of its own: resetting the phase
+        // here would silently drop the newer press's payment and leave its
+        // invoice unpaid, with the machine reserved and nobody charged.
+        if (pressRef.current !== press || currentPhase() === 'idle') return;
         if (mounted.current) setFailure(describeFailure(error));
         setPhase('idle');
       }
@@ -241,6 +246,11 @@ export function DevicePage() {
       leaseRef.current = created;
       if (mounted.current) setRoute(response.route);
     } catch (error) {
+      // The renter let go, or pressed again, while this invoice was being
+      // issued. The answer belongs to a press that is over: it must not cancel
+      // the newer one, whose invoice is already on its way. Without this the
+      // newer press's payment is dropped and its machine stays reserved.
+      if (pressRef.current !== press) return;
       if (mounted.current) setFailure(describeFailure(error));
       setPhase('idle');
       return;
@@ -256,7 +266,7 @@ export function DevicePage() {
       payTimer.current = null;
       if (currentPhase() !== 'holding' || pressRef.current !== press) return;
       setPhase('paying');
-      void pay(created.id);
+      void pay(created.id, press);
     }, HOLD_COMMIT_MS);
   }, [abort, autoRenew, blockSeconds, budgetShannons, currentPhase, deviceId, pay, setPhase]);
 

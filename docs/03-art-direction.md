@@ -72,6 +72,10 @@ right, never centred, never more than 14 words.
 - Numerals carry the hierarchy. A price is `0.02` in 32px mono with `CKB/s` in
   11px label type beside it.
 - One idea per screen. If a screen needs a sidebar, it needs two screens.
+- The index is the one page that opens on a window, so its headline is the 72px
+  step of the scale rather than the 112px poster headline the other pages keep:
+  at 1440×900 the statement, the sentence about the world and the whole lens with
+  its readouts are on the first screen. A window below the fold is not a window.
 
 ## 5. The aperture
 
@@ -84,10 +88,23 @@ The mark and the lease timer are the same object: an eight-blade iris.
 - Closing: as purchased time runs out, the blades close proportionally. Renewal
   re-opens them. Expiry closes them fully.
 
-The aperture appears in exactly four places: the brand mark in the header, the
-"Take control" control, the cockpit's lease meter, and the host console's
-machine state — closed while nobody is operating the machine, open while there
-is time, closing over the last ten seconds. Never decorative.
+The aperture appears in exactly six places, and in every one of them it is a
+window onto a machine rather than an ornament:
+
+1. The brand mark in the header.
+2. The "Take control" control, where holding it makes the aperture the timer.
+3. The cockpit's lease meter — the lease itself, closing as the time runs out.
+4. The cockpit's stage, at first light: shut over the image, then opening onto
+   it. It is drawn larger than the stage so that its circle covers the corners
+   as well; a stage only half covered would show the image early.
+5. The index's window, where one machine's frame is seen through the housing
+   ring. Stepping to the next machine closes the blades over the frame that is
+   showing and opens them on the next one.
+6. The host console's machine state — closed while nobody is operating the
+   machine, open while there is time, closing over the last ten seconds.
+
+Never decorative: an aperture is drawn only where a machine is being looked
+through, or waited for.
 
 ## 6. Motion
 
@@ -98,13 +115,17 @@ is time, closing over the last ten seconds. Never decorative.
   acknowledged, time running out.
 - A payment does not glide: the mark runs to the next node, rests there while
   that node forwards it, then runs again. A refund walks the same path back.
-- First light is an exposure: the live image arrives out of black, once, when
-  the machine grants control.
+- First light is the aperture opening: the blades are shut over the stage and
+  open onto the live image, once, when the machine grants control. The frame
+  changes behind shut blades, never in front of open ones.
+- The index's window changes subject the same way — close, swap, open — so a
+  frame is never seen changing.
 - One motion repeats: money whose outcome is not yet known breathes (420ms in,
   420ms out) until the nodes confirm it, so an unconfirmed figure can never be
   mistaken for a settled one.
 - `prefers-reduced-motion`: the aperture becomes a cross-fade, the payment
-  changes the nodes instead of travelling, and nothing breathes or exposes.
+  changes the nodes instead of travelling, the index's window cuts instead of
+  closing, first light does not play at all, and nothing breathes.
 
 ## 7. Imagery
 

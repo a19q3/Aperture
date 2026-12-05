@@ -43,6 +43,25 @@
   max-width: 13ch;
 }
 
+/* The index is the one page that opens on a window, so its masthead gives the
+   window room: the statement sets on one line at the size the scale already
+   uses below 1100px, and the rhythm above the lens is tightened until the whole
+   circle — not half of it — is above the fold at 1440×900. Every other page
+   keeps the poster headline. */
+.masthead--index {
+  padding-block: var(--s-4) var(--s-6);
+}
+
+.masthead--index .masthead__title {
+  max-width: none;
+}
+
+@media (min-width: 1101px) {
+  .masthead--index .masthead__title {
+    font-size: var(--t-72);
+  }
+}
+
 .section-head {
   display: flex;
   flex-direction: column;
@@ -925,6 +944,7 @@
   display: grid;
   place-items: center;
   min-height: 320px;
+  overflow: hidden;
   background: var(--bg-2);
   border: var(--hair) solid var(--hairline);
 }
@@ -939,6 +959,19 @@
 
 .stage__wait {
   position: absolute;
+}
+
+/*
+ * First light. The machine's aperture is shut over the whole stage and opens
+ * onto the live image: the same object as the meter and the mark, arriving.
+ * It is drawn far larger than the stage so that its circle covers the corners
+ * as well — a stage that is only half covered would show the image early.
+ */
+.stage .stage__reveal {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
 }
 
 /* The lease is over: the machine's aperture, closed, where the image was. */
@@ -956,33 +989,76 @@
 
 /* ── The discovery stage: one machine, live, above the index ─────────────── */
 
+/* The state of the world, said in a sentence. It is the editorial voice rather
+   than a figure, so it is set in the serif at the size of a pull quote. */
+.discovery__world {
+  max-width: 60ch;
+  margin: 0;
+  padding-top: var(--s-4);
+  font-family: var(--font-serif);
+  font-size: var(--t-32);
+  font-style: italic;
+  line-height: var(--lh-snug);
+}
+
 .discovery {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  gap: var(--s-6);
-  padding-block: var(--s-6);
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--s-7);
+  align-items: center;
+  padding-block: var(--s-5);
   border-bottom: var(--hair) solid var(--hairline);
 }
 
 .discovery__stage {
-  overflow: hidden;
-  aspect-ratio: 3 / 2;
+  display: grid;
+  place-items: center;
+}
+
+/*
+ * The window is a lens, not a picture frame: the machine is seen through the
+ * aperture, so the picture is clipped to the housing ring and the blades close
+ * over the image rather than over the page. 46% is HOUSING_R in Aperture.tsx —
+ * if the two disagree, the ring and the edge of the picture part company.
+ */
+.discovery__window {
+  position: relative;
+  width: min(100%, 440px);
+  aspect-ratio: 1 / 1;
+}
+
+.discovery__window .preview {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
   background: var(--bg-2);
-  border: var(--hair) solid var(--hairline);
-}
-
-.discovery__stage .preview {
-  display: block;
-  width: 100%;
-  height: 100%;
   border: 0;
+  clip-path: circle(46% at 50% 50%);
 }
 
-.discovery__stage .preview__img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+/* The aperture is drawn over the picture, unclipped, so its ring is a hairline
+   rather than half of one. */
+.discovery__window .discovery__aperture {
+  position: absolute;
+  inset: 0;
+}
+
+/* What the machine's last plate said, set the way a plate caption is set. */
+.discovery__plate {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0;
+  padding-left: var(--s-4);
+  border-left: var(--hair) solid var(--hairline);
+}
+
+.discovery__quote {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--t-24);
+  font-style: italic;
+  line-height: var(--lh-snug);
 }
 
 .discovery__meta {
@@ -1012,6 +1088,15 @@
 @media (max-width: 900px) {
   .discovery {
     grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--s-6);
+  }
+}
+
+/* On a phone the headline is 48px, so the pull quote steps down with it rather
+   than competing: the sentence is the second voice on the page, not the first. */
+@media (max-width: 720px) {
+  .discovery__world {
+    font-size: var(--t-24);
   }
 }
 
@@ -1157,20 +1242,6 @@
   cursor: pointer;
 }
 
-/* First light: the image arrives the way a plate does — out of black. */
-.stage[data-exposing='true'] .stage__video {
-  animation: expose var(--dur-aperture) var(--ease-in) both;
-}
-
-@keyframes expose {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
 /*
  * Money whose fate is not known yet breathes, so it cannot be mistaken for a
  * settled figure. This is the one repeating motion in the product, and it
@@ -1196,7 +1267,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stage[data-exposing='true'] .stage__video,
   .receipt__pending,
   .receipt__row--pending dd,
   .receipt__note--pending {

@@ -22,7 +22,7 @@ nodes, the image is WebRTC, the camera is `getUserMedia`.
 | Frame | What happens | What it shows |
 |---|---|---|
 | Host | A simulated telescope and a camera go online from the agent page; the host renames the camera, places it, prices it at 0.02 CKB/s | The host side is a real form, not a fixture |
-| Index | Both machines appear with their own live frames; the telescope says it is a simulation, the camera does not | Availability and honesty of labelling |
+| Index | Both machines appear with their own live frames; the window opens on one through the aperture and steps to the next; the telescope says it is a simulation, the camera does not | Availability and honesty of labelling |
 | The key | The renter presses "Take control" and lets go before the payment leaves | The invoice is cancelled and nothing is charged |
 | Take control | Press and hold: the invoice is issued, the payment travels renter → relay → host, the funds lock, the aperture closes over the page | Escrow, and a choreographed hand-over |
 | First light | The cockpit opens on a live image; the first-light line reports a measured round trip | WebRTC media and a control channel |
@@ -33,7 +33,7 @@ nodes, the image is WebRTC, the camera is `getUserMedia`.
 | Kill switch | The host ends a second lease; the renter is told what happened to the money | The host's fail-safe, and an honest receipt |
 | Field notes | The plate is public | The machine's memory |
 
-The last run: **35 of 35 checks passed** (`demo-evidence/e2e.json`,
+The last run: **37 of 37 checks passed** (`demo-evidence/e2e.json`,
 `demo-evidence/e2e.log`), with the travelling payment photographed while it was
 in flight. The screenshots are `demo-evidence/e2e-01…14-*.png`.
 
@@ -127,13 +127,15 @@ What is verified on testnet:
   the renter-token, ownership and spend-cap assertions, and the ledger scoped to
   its reader — anonymous refused, a second renter's ledger empty, admin and
   device-key scopes.
-- `demo-evidence/testnet/e2e.log`, `.json` and the frames — 35 of 35 browser
+- `demo-evidence/testnet/e2e.log`, `.json` and the frames — 37 of 37 browser
   checks: the travelling payment photographed in flight, WebRTC 480×270, a
   measured first light, a plate in the public field notes, renewal, settlement
   with a pro-rata refund, the host's kill switch, the key locked without a
   renter token and live with one, the host page reading this renter's own
-  ledger, the index opening on one live machine, sound off until it is turned
-  on, the host console's aperture, and no page errors on either side.
+  ledger, the index opening on one live machine and saying what the world is
+  doing, the window stepping to the next machine through the aperture, sound
+  off until it is turned on, the host console's aperture, and no page errors
+  on either side.
 
 `demo-evidence/testnet-profile.log` is the earlier probe from before the nodes
 were funded: the server starts on the profile, reports the three real addresses
@@ -235,7 +237,7 @@ demo-evidence/  what the two verification scripts wrote
 
 Verified on this machine, with the scripts in the repository:
 
-- The browser demonstration, 35 of 35 checks, real Fiber payments on devnet and
+- The browser demonstration, 37 of 37 checks, real Fiber payments on devnet and
   again on CKB testnet (`demo-evidence/e2e.json`, `demo-evidence/testnet/e2e.json`).
 - The protocol-level lifecycle, 23 of 23 checks on both profiles: the two
   fail-safes, expiry, the whole-second meter rule, and what a renter token may

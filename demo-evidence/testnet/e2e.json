@@ -1,6 +1,6 @@
 {
   "base": "http://127.0.0.1:8794",
-  "finishedAt": "2026-12-05T02:58:48.341Z",
+  "finishedAt": "2026-12-05T03:42:28.030Z",
   "passed": true,
   "results": [
     {
@@ -21,7 +21,7 @@
     {
       "label": "the index lists both machines",
       "ok": true,
-      "detail": "7 listed"
+      "detail": "2 listed"
     },
     {
       "label": "the telescope is labelled a simulation",
@@ -41,12 +41,22 @@
     {
       "label": "the index shows a live frame from every machine",
       "ok": true,
-      "detail": "7 previews decoded"
+      "detail": "2 previews decoded"
     },
     {
       "label": "the index opens on one machine, live",
       "ok": true,
       "detail": "Field Camera"
+    },
+    {
+      "label": "the index says what the world is doing",
+      "ok": true,
+      "detail": "2 machines are awake. The freshest frame arrived just now."
+    },
+    {
+      "label": "the window steps to the next machine through the aperture",
+      "ok": true,
+      "detail": "Field Camera → Telescope (simulation)"
     },
     {
       "label": "sound is off until it is turned on",
@@ -56,7 +66,7 @@
     {
       "label": "the specimen page opens on the machine’s own frame",
       "ok": true,
-      "detail": "http://127.0.0.1:8794/devices/dev_c1ead0557cbecd08"
+      "detail": "http://127.0.0.1:8794/devices/dev_eb9ce125fc04fee7"
     },
     {
       "label": "letting go before the payment leaves cancels the invoice",
@@ -66,17 +76,17 @@
     {
       "label": "and the renter has spent nothing",
       "ok": true,
-      "detail": "55276000 → 55276000 shannons"
+      "detail": "0 → 0 shannons"
     },
     {
       "label": "the travelling payment is photographed while it is in flight",
       "ok": true,
-      "detail": "324 ms in flight · 10 frame(s) · idle → holding → paying → locked"
+      "detail": "345 ms in flight · 10 frame(s) · idle → holding → paying → locked"
     },
     {
       "label": "holding the key opens the cockpit",
       "ok": true,
-      "detail": "lease_a13d0f99c534d98d"
+      "detail": "lease_550d419570de47be"
     },
     {
       "label": "the live image arrives over WebRTC",
@@ -91,7 +101,7 @@
     {
       "label": "moving Focus is answered by the machine",
       "ok": true,
-      "detail": "50 → 52 · Answered in 27 ms"
+      "detail": "50 → 52 · Answered in 24 ms"
     },
     {
       "label": "a plate is captured and stored",
@@ -116,17 +126,17 @@
     {
       "label": "the ledger has the host paid and the plate counted",
       "ok": true,
-      "detail": "79000000 shannons · 4 plate(s)"
+      "detail": "24000000 shannons · 1 plate(s)"
     },
     {
       "label": "the camera lease is live before the host intervenes",
       "ok": true,
-      "detail": "lease_32e6b1d582870e5b"
+      "detail": "lease_4e1853ebc2b6c86b"
     },
     {
       "label": "the host’s kill switch ends the lease at once",
       "ok": true,
-      "detail": "refunded"
+      "detail": "refunding"
     },
     {
       "label": "the renter is told what happened to the money",
@@ -141,7 +151,7 @@
     {
       "label": "the plate is in the public field notes",
       "ok": true,
-      "detail": "4 plate(s)"
+      "detail": "1 plate(s)"
     },
     {
       "label": "the host page shows the earnings and a way in",
@@ -182,7 +192,7 @@
   "facts": {
     "devices": [
       {
-        "id": "dev_f9ec00e7d3773da8",
+        "id": "dev_7eccb6a79094343a",
         "name": "Field Camera",
         "kind": "camera",
         "simulation": false,
@@ -190,80 +200,40 @@
         "pricePerSecondShannons": "2000000"
       },
       {
-        "id": "dev_c1ead0557cbecd08",
+        "id": "dev_eb9ce125fc04fee7",
         "name": "Telescope (simulation)",
         "kind": "telescope",
         "simulation": true,
         "status": "available",
         "pricePerSecondShannons": "2000000"
-      },
-      {
-        "id": "dev_656f8aba28808175",
-        "name": "Field Camera",
-        "kind": "camera",
-        "simulation": false,
-        "status": "offline",
-        "pricePerSecondShannons": "2000000"
-      },
-      {
-        "id": "dev_9486b7537e0b24a9",
-        "name": "Telescope (simulation)",
-        "kind": "telescope",
-        "simulation": true,
-        "status": "offline",
-        "pricePerSecondShannons": "2000000"
-      },
-      {
-        "id": "dev_5f17e8e2ea306eda",
-        "name": "Field Camera",
-        "kind": "camera",
-        "simulation": false,
-        "status": "offline",
-        "pricePerSecondShannons": "2000000"
-      },
-      {
-        "id": "dev_4d257966271cdb1d",
-        "name": "Telescope (simulation)",
-        "kind": "telescope",
-        "simulation": true,
-        "status": "offline",
-        "pricePerSecondShannons": "2000000"
-      },
-      {
-        "id": "dev_e1155b15e85fb844",
-        "name": "Verification camera",
-        "kind": "camera",
-        "simulation": true,
-        "status": "offline",
-        "pricePerSecondShannons": "1000000"
       }
     ],
     "payment": {
-      "frames": 48,
+      "frames": 47,
       "travellingFrames": 10,
-      "travelMs": 324,
+      "travelMs": 345,
       "photographed": true,
       "irisPhotographed": true,
       "phases": [
         {
           "phase": "idle",
-          "at": 1796439506070.6
+          "at": 1796442119529.3
         },
         {
           "phase": "holding",
-          "at": 1796439506113.4001
+          "at": 1796442119580.9
         },
         {
           "phase": "paying",
-          "at": 1796439507812.9001
+          "at": 1796442120304.7
         },
         {
           "phase": "locked",
-          "at": 1796439508136.4001
+          "at": 1796442120649.5999
         }
       ]
     },
-    "leaseId": "lease_a13d0f99c534d98d",
+    "leaseId": "lease_550d419570de47be",
     "video": {
       "width": 480,
       "height": 270
@@ -273,23 +243,23 @@
       "id": "focus",
       "before": "50",
       "after": "52",
-      "ack": "Answered in 27 ms"
+      "ack": "Answered in 24 ms"
     },
     "receipt": {
       "settled": "1.2000CKB",
       "returned": "0.9600CKB",
-      "consumedSeconds": 12.958
+      "consumedSeconds": 12.927
     },
     "ledger": {
-      "hostEarnedShannons": "79000000",
-      "renterSpentShannons": "79396000",
-      "routingFeesShannons": "713000",
-      "leases": 10,
-      "seconds": 48,
-      "captures": 4
+      "hostEarnedShannons": "24000000",
+      "renterSpentShannons": "24120000",
+      "routingFeesShannons": "216000",
+      "leases": 1,
+      "seconds": 13,
+      "captures": 1
     },
     "killSwitch": {
-      "leaseId": "lease_32e6b1d582870e5b",
+      "leaseId": "lease_4e1853ebc2b6c86b",
       "state": "refunded",
       "headline": "The host ended the lease. The unused time was returned."
     }
@@ -297,5 +267,188 @@
   "problems": {
     "host": [],
     "renter": []
-  }
+  },
+  "refusals": [],
+  "leaseCalls": [
+    {
+      "bucket": "renter",
+      "at": 1796442118128,
+      "method": "POST",
+      "path": "/api/leases",
+      "status": "sent"
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442119077,
+      "method": "POST",
+      "path": "/api/leases",
+      "status": 201,
+      "body": "{\"lease\":{\"id\":\"lease_1d5108a7df64ccb8\",\"deviceId\":\"dev_eb9ce125fc04fee7\",\"renterId\":\"demo-renter\",\"state\":\"invoiced\",\"pricePerSecondShannons\":\"2000000\",\"purchasedSeconds\":0,\"consumedSeconds\":0,\"totalShannons\":\"0\",\"settledShannons\":\"0\",\"payments\":[{\"paymentHash\":\"0x518a70558f8d5726d64f664a18c66109c3"
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442119078,
+      "method": "POST",
+      "path": "/api/leases/lease_1d5108a7df64ccb8/abort",
+      "status": "sent"
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442119110,
+      "method": "POST",
+      "path": "/api/leases/lease_1d5108a7df64ccb8/abort",
+      "status": 200,
+      "body": null
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442119583,
+      "method": "POST",
+      "path": "/api/leases",
+      "status": "sent"
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442119604,
+      "method": "POST",
+      "path": "/api/leases",
+      "status": 201,
+      "body": "{\"lease\":{\"id\":\"lease_550d419570de47be\",\"deviceId\":\"dev_eb9ce125fc04fee7\",\"renterId\":\"demo-renter\",\"state\":\"invoiced\",\"pricePerSecondShannons\":\"2000000\",\"purchasedSeconds\":0,\"consumedSeconds\":0,\"totalShannons\":\"0\",\"settledShannons\":\"0\",\"payments\":[{\"paymentHash\":\"0xa552db3e7ceacfafe5560db03fb7b8b01a"
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442120304,
+      "method": "POST",
+      "path": "/api/leases/lease_550d419570de47be/pay",
+      "status": "sent"
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442120649,
+      "method": "POST",
+      "path": "/api/leases/lease_550d419570de47be/pay",
+      "status": 200,
+      "body": null
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442121554,
+      "method": "GET",
+      "path": "/api/leases/lease_550d419570de47be",
+      "status": "sent"
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442121558,
+      "method": "GET",
+      "path": "/api/leases/lease_550d419570de47be",
+      "status": 200,
+      "body": null
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442131880,
+      "method": "POST",
+      "path": "/api/leases/lease_550d419570de47be/capture",
+      "status": "sent"
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442131902,
+      "method": "POST",
+      "path": "/api/leases/lease_550d419570de47be/capture",
+      "status": 201,
+      "body": null
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442132059,
+      "method": "POST",
+      "path": "/api/leases/lease_550d419570de47be/renew",
+      "status": "sent"
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442133308,
+      "method": "POST",
+      "path": "/api/leases/lease_550d419570de47be/renew",
+      "status": 200,
+      "body": null
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442133560,
+      "method": "POST",
+      "path": "/api/leases/lease_550d419570de47be/release",
+      "status": "sent"
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442133611,
+      "method": "POST",
+      "path": "/api/leases/lease_550d419570de47be/release",
+      "status": 200,
+      "body": null
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442137560,
+      "method": "POST",
+      "path": "/api/leases",
+      "status": "sent"
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442137703,
+      "method": "POST",
+      "path": "/api/leases",
+      "status": 201,
+      "body": "{\"lease\":{\"id\":\"lease_4e1853ebc2b6c86b\",\"deviceId\":\"dev_7eccb6a79094343a\",\"renterId\":\"demo-renter\",\"state\":\"invoiced\",\"pricePerSecondShannons\":\"2000000\",\"purchasedSeconds\":0,\"consumedSeconds\":0,\"totalShannons\":\"0\",\"settledShannons\":\"0\",\"payments\":[{\"paymentHash\":\"0x58c376fa9a9bb8d747cc365203d6654d2f"
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442138390,
+      "method": "POST",
+      "path": "/api/leases/lease_4e1853ebc2b6c86b/pay",
+      "status": "sent"
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442139648,
+      "method": "POST",
+      "path": "/api/leases/lease_4e1853ebc2b6c86b/pay",
+      "status": 200,
+      "body": null
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442140477,
+      "method": "GET",
+      "path": "/api/leases/lease_4e1853ebc2b6c86b",
+      "status": "sent"
+    },
+    {
+      "bucket": "renter",
+      "at": 1796442140544,
+      "method": "GET",
+      "path": "/api/leases/lease_4e1853ebc2b6c86b",
+      "status": 200,
+      "body": null
+    },
+    {
+      "bucket": "host",
+      "at": 1796442141687,
+      "method": "POST",
+      "path": "/api/leases/lease_4e1853ebc2b6c86b/kill",
+      "status": "sent"
+    },
+    {
+      "bucket": "host",
+      "at": 1796442144268,
+      "method": "POST",
+      "path": "/api/leases/lease_4e1853ebc2b6c86b/kill",
+      "status": 200,
+      "body": null
+    }
+  ]
 }

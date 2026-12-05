@@ -1,16 +1,21 @@
-import { useMemo, useState } from 'react';
-import type { Device, DeviceKind } from '@aperture/shared';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { formatRelative, type Capture, type Device, type DeviceKind } from '@aperture/shared';
 import { LivePreview } from '../components/LivePreview';
 import { PageNote } from '../components/PageNote';
-import { Button, Label, Latency, Money, Rule, StatusDot, Table, type TableColumn } from '../design';
+import { Aperture, Button, Label, Latency, Money, Rule, StatusDot, Table, type TableColumn } from '../design';
 import { api } from '../lib/api';
 import { saysSimulation } from '../lib/format';
-import { usePoll } from '../lib/hooks';
+import { usePoll, useReducedMotion } from '../lib/hooks';
 
 /**
- * Frame 1 — The Index. Not a store and not a dashboard: the contents page of a
- * journal. One row per instrument, with the machine's own latest frame as the
- * only picture on the page.
+ * Frame 1 — The Index, and the window above it.
+ *
+ * The table is the contents page of a journal. Above it sits one window: a
+ * single machine, large and live, seen through the aperture. Stepping to the
+ * next machine closes the blades over the frame that is showing and opens them
+ * on the next one, and a line of serif type says what the world is doing right
+ * now. Moving through the index moves the window; nothing else on the page
+ * moves, and nothing moves for its own sake.
  */
 
 interface Row {
@@ -101,6 +106,15 @@ const COLUMNS: TableColumn<Row>[] = [
     render: (row) => <Latency ms={row.device.stats.medianLatencyMs} />,
   },
   {
+    key: 'frame',
+    label: 'Frame',
+    width: '112px',
+    align: 'end',
+    mono: true,
+    className: 'table__cell--minor',
+    render: (row) => (row.device.previewUpdatedAt ? formatRelative(row.device.previewUpdatedAt) : '—'),
+  },
+  {
     key: 'status',
     label: 'Status',
     width: '128px',
@@ -109,11 +123,78 @@ const COLUMNS: TableColumn<Row>[] = [
   },
 ];
 
+/** The state of the world, in sentences rather than counters. */
+function worldState(devices: Device[]): string {
+  if (devices.length === 0) return 'No machines are listed yet.';
+  const awake = devices.filter((device) => device.status !== 'offline').length;
+  const inUse = devices.filter((device) => device.status === 'leased').length;
+  const frames = devices
+    .map((device) => device.previewUpdatedAt)
+    .filter((ts): ts is number => typeof ts === 'number');
+
+  const parts = [
+    awake === 0 ? 'No machine is awake.' : awake === 1 ? 'One machine is awake.' : `${awake} machines are awake.`,
+    inUse === 1 ? 'One is in use right now.' : inUse > 1 ? `${inUse} are in use right now.` : '',
+    frames.length > 0 ? `The freshest frame arrived ${formatRelative(Math.max(...frames))}.` : '',
+  ];
+  return parts.filter(Boolean).join(' ');
+}
+
+/** The blades' own 420 ms, plus a frame, so the swap happens behind a shut iris. */
+const SWAP_MS = 440;
+
+/**
+ * The window's subject, with the aperture as the transition: the blades close
+ * over the frame that is showing, the subject changes underneath, and they open
+ * on the next one. A subject that changes while the blades are closing is
+ * simply the one the window opens on. Under reduced motion the window cuts.
+ *
+ * The window starts shut, so the first thing a visitor sees is the aperture
+ * opening onto a machine rather than a picture that was already there.
+ */
+function useWindow(subjectId: string | null, reduced: boolean): { shownId: string | null; covered: boolean } {
+  const [shownId, setShownId] = useState<string | null>(subjectId);
+  const [covered, setCovered] = useState(!reduced);
+  const target = useRef(subjectId);
+  target.current = subjectId;
+
+  // The blades open on whatever is showing — first paint, and after a swap.
+  // While a swap is in flight they stay shut: the frame changes underneath.
+  useEffect(() => {
+    if (!covered) return;
+    if (reduced) {
+      setCovered(false);
+      return;
+    }
+    if (!shownId || subjectId !== shownId) return;
+    const timer = window.setTimeout(() => setCovered(false), 60);
+    return () => window.clearTimeout(timer);
+  }, [subjectId, shownId, covered, reduced]);
+
+  // A new subject: close over the frame that is showing, change it underneath,
+  // and let the effect above open on the new one.
+  useEffect(() => {
+    if (subjectId === shownId) return;
+    // Nothing is showing yet, or the visitor asked for less motion: cut.
+    if (reduced || shownId === null) {
+      setShownId(subjectId);
+      return;
+    }
+    setCovered(true);
+    const timer = window.setTimeout(() => setShownId(target.current), SWAP_MS);
+    return () => window.clearTimeout(timer);
+  }, [subjectId, shownId, reduced]);
+
+  return { shownId, covered };
+}
+
 export function Explore() {
   const { data, error, loading, refresh } = usePoll(() => api.devices(), 4000, 'devices');
+  const plates = usePoll(() => api.captures(), 15000, 'captures');
   const [kind, setKind] = useState<'all' | DeviceKind>('all');
-  /** Which machine the discovery stage is showing; the index below never moves. */
-  const [shown, setShown] = useState(0);
+  /** Which machine the window is on. Null means the first of the visible list. */
+  const [subjectId, setSubjectId] = useState<string | null>(null);
+  const reduced = useReducedMotion();
 
   const devices = useMemo(() => {
     const list = [...(data ?? [])];
@@ -136,13 +217,37 @@ export function Explore() {
     return filtered.map((device, index) => ({ device, no: index + 1 }));
   }, [devices, kind]);
 
+  const visible = useMemo(() => rows.map((row) => row.device), [rows]);
+  const subject = visible.find((device) => device.id === subjectId) ?? visible[0] ?? null;
+  const { shownId, covered } = useWindow(subject?.id ?? null, reduced);
+  const shown = visible.find((device) => device.id === shownId) ?? subject;
+  const position = shown ? Math.max(0, visible.findIndex((device) => device.id === shown.id)) : 0;
+
+  /** The newest plate each machine has taken: the last thing somebody saw. */
+  const latestPlate = useMemo(() => {
+    const map = new Map<string, Capture>();
+    for (const capture of plates.data ?? []) {
+      const known = map.get(capture.deviceId);
+      if (!known || capture.capturedAt > known.capturedAt) map.set(capture.deviceId, capture);
+    }
+    return map;
+  }, [plates.data]);
+
   const online = devices.filter((device) => device.status === 'available').length;
-  const featured = devices.length > 0 ? devices[Math.min(shown, devices.length - 1)] : null;
+
+  const step = (delta: number): void => {
+    if (visible.length === 0) return;
+    const at = Math.max(0, visible.findIndex((device) => device.id === subject?.id));
+    const next = visible[(at + delta + visible.length) % visible.length];
+    if (next) setSubjectId(next.id);
+  };
+
+  const plate = shown ? latestPlate.get(shown.id) ?? null : null;
 
   return (
     <div className="page">
       <div className="shell">
-        <header className="masthead">
+        <header className="masthead masthead--index">
           <Label as="p">
             Index of instruments · {devices.length} listed · {online} available
           </Label>
@@ -173,22 +278,38 @@ export function Explore() {
           </PageNote>
         ) : (
           <>
-            {featured ? (
+            <p className="discovery__world" data-testid="world-state">
+              {worldState(devices)}
+            </p>
+
+            {shown ? (
               <section className="discovery" aria-label="A machine, live" data-testid="discovery">
                 <div className="discovery__stage">
-                  <LivePreview device={featured} testId={`discovery-${featured.id}`} />
+                  <div className="discovery__window" data-covered={covered ? 'true' : undefined}>
+                    <LivePreview key={shown.id} device={shown} testId={`discovery-${shown.id}`} />
+                    <Aperture className="discovery__aperture" open={covered ? 0 : 1} size="100%" />
+                  </div>
                 </div>
 
                 <div className="discovery__meta">
                   <Label as="p">
-                    Now showing · {String(Math.min(shown, devices.length - 1) + 1).padStart(2, '0')} of{' '}
-                    {String(devices.length).padStart(2, '0')}
+                    Now showing · {String(position + 1).padStart(2, '0')} of {String(visible.length).padStart(2, '0')}
                   </Label>
-                  <h2 className="t-h2 discovery__title">{featured.manifest.name}</h2>
+                  <h2 className="t-h2 discovery__title">{shown.manifest.name}</h2>
                   <p className="t-small discovery__line">
-                    {featured.manifest.place.label} · {featured.manifest.kind}
-                    {featured.manifest.simulation && !saysSimulation(featured.manifest.name) ? ' · Simulation' : ''}
+                    {shown.manifest.place.label} · {shown.manifest.kind}
+                    {shown.manifest.simulation && !saysSimulation(shown.manifest.name) ? ' · Simulation' : ''}
                   </p>
+                  {plate ? (
+                    <figure className="discovery__plate">
+                      <blockquote className="discovery__quote">
+                        “{plate.caption.trim() || `Plate ${plate.plate}`}”
+                      </blockquote>
+                      <figcaption className="t-label">
+                        Last plate · {formatRelative(plate.capturedAt)}
+                      </figcaption>
+                    </figure>
+                  ) : null}
 
                   <dl className="facts">
                     <div className="fact">
@@ -196,7 +317,7 @@ export function Explore() {
                         <Label as="span">Price</Label>
                       </dt>
                       <dd>
-                        <Money shannons={featured.pricing.pricePerSecondShannons} unit="CKB/s" size="sm" />
+                        <Money shannons={shown.pricing.pricePerSecondShannons} unit="CKB/s" size="sm" />
                       </dd>
                     </div>
                     <div className="fact">
@@ -204,7 +325,23 @@ export function Explore() {
                         <Label as="span">Latency</Label>
                       </dt>
                       <dd>
-                        <Latency ms={featured.stats.medianLatencyMs} />
+                        <Latency ms={shown.stats.medianLatencyMs} />
+                      </dd>
+                    </div>
+                    <div className="fact">
+                      <dt>
+                        <Label as="span">Frame</Label>
+                      </dt>
+                      <dd className="t-mono">
+                        {shown.previewUpdatedAt ? formatRelative(shown.previewUpdatedAt) : '—'}
+                      </dd>
+                    </div>
+                    <div className="fact">
+                      <dt>
+                        <Label as="span">Last seen</Label>
+                      </dt>
+                      <dd className="t-mono">
+                        {shown.lastSeenAt ? formatRelative(shown.lastSeenAt) : '—'}
                       </dd>
                     </div>
                     <div className="fact">
@@ -212,27 +349,19 @@ export function Explore() {
                         <Label as="span">Status</Label>
                       </dt>
                       <dd>
-                        <StatusDot status={featured.status} />
+                        <StatusDot status={shown.status} />
                       </dd>
                     </div>
                   </dl>
 
                   <div className="discovery__actions">
-                    <Button variant="primary" to={`/devices/${featured.id}`} data-testid="discovery-open">
+                    <Button variant="primary" to={`/devices/${shown.id}`} data-testid="discovery-open">
                       Look at this machine
                     </Button>
-                    <Button
-                      onClick={() => setShown((current) => (current - 1 + devices.length) % devices.length)}
-                      disabled={devices.length < 2}
-                      data-testid="discovery-prev"
-                    >
+                    <Button onClick={() => step(-1)} disabled={visible.length < 2} data-testid="discovery-prev">
                       Previous
                     </Button>
-                    <Button
-                      onClick={() => setShown((current) => (current + 1) % devices.length)}
-                      disabled={devices.length < 2}
-                      data-testid="discovery-next"
-                    >
+                    <Button onClick={() => step(1)} disabled={visible.length < 2} data-testid="discovery-next">
                       Next
                     </Button>
                   </div>
@@ -268,6 +397,7 @@ export function Explore() {
                 rowHref={(row) => `/devices/${row.device.id}`}
                 rowLabel={(row) => `${row.device.manifest.name}, ${row.device.manifest.place.label}`}
                 rowTestId={(row) => `row-${row.device.id}`}
+                onRowEnter={(row) => setSubjectId(row.device.id)}
                 caption="Instruments listed on Aperture"
               />
             )}

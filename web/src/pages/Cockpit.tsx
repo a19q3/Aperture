@@ -10,7 +10,7 @@ import { Aperture, Button, Field, Label, Latency, Meter, Money, Plate, RouteDiag
 import { api } from '../lib/api';
 import { describeEnd, isControllable, isEnded } from '../lib/copy';
 import { formatState, initialControlValue, realPlace, saysSimulation, telemetryRows } from '../lib/format';
-import { useQueryFlag } from '../lib/hooks';
+import { useQueryFlag, useReducedMotion } from '../lib/hooks';
 import { cue } from '../lib/sound';
 import { useLease } from '../lib/useLease';
 
@@ -34,6 +34,7 @@ const LINK: Record<string, string> = {
 export function Cockpit() {
   const { leaseId = '' } = useParams();
   const loopback = useQueryFlag('loopback');
+  const reduced = useReducedMotion();
   const iris = useIris();
   const lease = useLease(leaseId || null, { loopback });
 
@@ -66,23 +67,31 @@ export function Cockpit() {
   const [flashId, setFlashId] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
   const [openPlate, setOpenPlate] = useState<Capture | null>(null);
-  const [exposing, setExposing] = useState(false);
+  const [reveal, setReveal] = useState<'shut' | 'open' | null>(null);
   const wasLive = useRef(false);
   const plateCount = useRef(0);
   const warned = useRef(false);
 
-  // First light: the image arrives the way a plate does, out of black, once.
+  // First light: the machine's own aperture is shut over the stage and opens
+  // onto the live image, once per connection. It is the same object as the
+  // meter and the mark, arriving — not a fade over a picture that was there.
   useEffect(() => {
     if (video !== 'connected') {
       wasLive.current = false;
+      setReveal(null);
       return;
     }
     if (wasLive.current) return;
     wasLive.current = true;
-    setExposing(true);
-    const timer = window.setTimeout(() => setExposing(false), 420);
-    return () => window.clearTimeout(timer);
-  }, [video]);
+    if (reduced) return;
+    setReveal('shut');
+    const opening = window.setTimeout(() => setReveal('open'), 60);
+    const done = window.setTimeout(() => setReveal(null), 580);
+    return () => {
+      window.clearTimeout(opening);
+      window.clearTimeout(done);
+    };
+  }, [video, reduced]);
 
   // A plate was just taken.
   useEffect(() => {
@@ -192,12 +201,7 @@ export function Cockpit() {
 
       <div className="cockpit__body">
         <section className="cockpit__stage" aria-label="Live image">
-          <div
-            className="stage"
-            data-video={video}
-            data-exposing={exposing ? 'true' : undefined}
-            data-ended={ended ? 'true' : undefined}
-          >
+          <div className="stage" data-video={video} data-ended={ended ? 'true' : undefined}>
             {ended ? (
               // The image is gone because the machine is. A closed aperture says
               // that better than a black rectangle holding the last frame.
@@ -213,6 +217,7 @@ export function Cockpit() {
                     {current?.state === 'active' ? 'Waiting for the image' : current ? 'The machine is not granted yet' : 'Connecting'}
                   </p>
                 ) : null}
+                {reveal ? <Aperture className="stage__reveal" open={reveal === 'open' ? 1 : 0} size="260%" /> : null}
               </>
             )}
           </div>

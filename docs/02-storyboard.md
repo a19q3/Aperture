@@ -28,9 +28,20 @@ think.** Below it, a table of instruments, like the contents page of a journal.
 Each row has a live preview that refreshes every two seconds: a dim room, a
 strip of sky, a rover's-eye view of sand. Row 02 is a simulation and says so.
 
-Above the table one machine is shown large and live — its own frame, its price,
-its latency, its status — with Previous and Next to walk the index. It is the
-same data as the rows below it, at the size of a photograph.
+Above the table, one sentence in serif italic says what the world is doing
+right now: *Three machines are awake. One is in use right now. The freshest
+frame arrived just now.*
+
+Then the window. One machine, large and live, seen through the aperture: its
+frame is clipped to the housing ring, and beside it sit its price, its latency,
+the age of its frame, when it was last heard from, and its status — with
+Previous and Next to walk the index. Stepping closes the blades over the frame
+that is showing and opens them on the next one. Underneath, the caption of the
+machine's most recent plate is quoted in the same serif as the field log. It is
+the same data as the rows below it, at the size of a photograph.
+
+The statement is set on one line, so that on a 1440×900 screen the whole circle
+is there on arrival — nobody scrolls to find the first live image.
 
 **Feeling:** curiosity, the way a good bookshop feels. Not a store, not a
 dashboard — an index of things that exist.
@@ -82,9 +93,10 @@ invoice), `POST /api/leases/:id/pay`.
 
 *The payment locks.*
 
-The page irises from paper to darkroom. An eight-blade aperture opens in the
-centre of the screen, and through it the live image arrives: a room in Shanghai,
-slightly overexposed, unmistakably *somewhere else*.
+The page irises from paper to darkroom. The stage is black, and then the
+machine's own aperture — the same object as the meter — is shut over it and
+opens. Through the blades the live image arrives: a room in Shanghai, slightly
+overexposed, unmistakably *somewhere else*.
 
 One line appears under the image, set in mono:
 

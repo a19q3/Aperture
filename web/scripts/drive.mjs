@@ -68,10 +68,103 @@ const browser = await chromium.launch({
 });
 
 const problems = { host: [], renter: [] };
+/** Every request that came back with an error status, and what it said. */
+const refusals = [];
+const refusalReads = [];
+/** Every call a page made to the lease endpoints, in order, with its status. */
+const leaseCalls = [];
+/** Lease requests that have been sent and not yet answered. */
+const leaseInFlight = new Set();
+
+/**
+ * Wait until the lease endpoints have been quiet for a moment. A press that
+ * lets go answers its invoice a little later, and that answer can start the
+ * cancellation — so quiet has to hold across the gap, not merely be observed
+ * once. Pressing again inside that gap races the older invoice, and one of the
+ * two requests is then refused: correct, but not what the step is testing.
+ */
+const leaseQuiet = async (page, timeout = 15_000) => {
+  const deadline = Date.now() + timeout;
+  let quietSince = Date.now();
+  for (;;) {
+    if (leaseInFlight.size > 0) quietSince = Date.now();
+    if (Date.now() - quietSince > 400) return;
+    if (Date.now() > deadline) return;
+    await page.waitForTimeout(50);
+  }
+};
 const watch = (page, bucket) => {
   page.on('pageerror', (error) => problems[bucket].push(`pageerror: ${error.message}`));
   page.on('console', (message) => {
     if (message.type() === 'error') problems[bucket].push(`console: ${message.text()}`);
+  });
+  // The console line only says "409". The endpoint and its reason say which
+  // fact the server refused on, which is the difference between a flaky run and
+  // a real defect.
+  // Requests as well as responses: a call that was sent and never answered is
+  // the one that leaves a machine reserved with nobody looking at it.
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (!url.pathname.startsWith('/api/leases')) return;
+    leaseInFlight.add(request);
+    leaseCalls.push({ bucket, at: Date.now(), method: request.method(), path: url.pathname, status: 'sent' });
+  });
+  page.on('requestfinished', (request) => {
+    leaseInFlight.delete(request);
+  });
+  page.on('requestfailed', (request) => {
+    leaseInFlight.delete(request);
+    const url = new URL(request.url());
+    if (!url.pathname.startsWith('/api/leases')) return;
+    leaseCalls.push({
+      bucket,
+      at: Date.now(),
+      method: request.method(),
+      path: url.pathname,
+      status: 'failed',
+      error: request.failure()?.errorText ?? null,
+    });
+  });
+  page.on('response', (response) => {
+    const url = new URL(response.url());
+    if (url.pathname.startsWith('/api/leases')) {
+      const entry = {
+        bucket,
+        at: Date.now(),
+        method: response.request().method(),
+        path: url.pathname,
+        status: response.status(),
+        body: null,
+      };
+      leaseCalls.push(entry);
+      if (response.request().method() === 'POST' && url.pathname === '/api/leases') {
+        refusalReads.push(
+          response
+            .text()
+            .then((text) => {
+              entry.body = text.slice(0, 300);
+            })
+            .catch(() => {}),
+        );
+      }
+    }
+    if (response.status() < 400) return;
+    const entry = {
+      bucket,
+      status: response.status(),
+      method: response.request().method(),
+      path: new URL(response.url()).pathname,
+      body: null,
+    };
+    refusals.push(entry);
+    refusalReads.push(
+      response
+        .text()
+        .then((text) => {
+          entry.body = text.slice(0, 500);
+        })
+        .catch(() => {}),
+    );
   });
 };
 
@@ -79,6 +172,11 @@ const shot = async (page, name, options = {}) => {
   // A room change is an aperture closing over the page. Never photograph one by
   // accident, and never let a half-covered receipt stand as evidence.
   await page.waitForSelector('.iris', { state: 'detached', timeout: 5_000 }).catch(() => {});
+  // The index's window is the same object, and the same rule applies to it: a
+  // frame caught mid-swap would stand as evidence of a window nobody sees.
+  await page
+    .waitForSelector('.discovery__window[data-covered="true"]', { state: 'detached', timeout: 5_000 })
+    .catch(() => {});
   const file = path.join(outDir, `e2e-${name}.png`);
   await page.screenshot({ path: file, fullPage: Boolean(options.fullPage) });
   return file;
@@ -178,9 +276,40 @@ try {
   });
   check('the index opens on one machine, live', discovery.present && discovery.decoded, discovery.name);
 
+  const world = (await renter.getByTestId('world-state').textContent()) ?? '';
+  check('the index says what the world is doing', /awake/i.test(world), world);
+
+  // Stepping the window closes the aperture over the frame that is showing and
+  // opens it on the next machine, so the subject changes behind the blades.
+  const before = await renter.evaluate(() => ({
+    name: document.querySelector('.discovery__title')?.textContent ?? '',
+    frame: document.querySelector('[data-testid^="discovery-"]')?.getAttribute('data-testid') ?? '',
+  }));
+  await renter.getByTestId('discovery-next').click();
+  await renter.waitForFunction(
+    (previous) => (document.querySelector('.discovery__title')?.textContent ?? '') !== previous,
+    before.name,
+    { timeout: 8000 },
+  );
+  const after = await renter.evaluate(() => ({
+    name: document.querySelector('.discovery__title')?.textContent ?? '',
+    frame: document.querySelector('[data-testid^="discovery-"]')?.getAttribute('data-testid') ?? '',
+  }));
+  check(
+    'the window steps to the next machine through the aperture',
+    after.name !== before.name && after.frame !== before.frame,
+    `${before.name} → ${after.name}`,
+  );
+
   const soundPressed = await renter.getByTestId('sound-toggle').getAttribute('aria-pressed');
   check('sound is off until it is turned on', soundPressed === 'false', `aria-pressed=${soundPressed}`);
-  await shot(renter, '01-index');
+  // Playwright centres whatever it clicks, so stepping the window has left the
+  // page scrolled past the header. The first frame of the evidence is the
+  // composition as a visitor meets it, from the top, and whole: at 1440×900 the
+  // window itself sits below the fold, and a frame that cuts the circle in half
+  // would show a window nobody sees.
+  await renter.evaluate(() => window.scrollTo(0, 0));
+  await shot(renter, '01-index', { fullPage: true });
 
   /* ── Frame 2, the specimen ─────────────────────────────────────────────── */
 
@@ -211,6 +340,11 @@ try {
     check('and the renter has spent nothing', spentBefore === spentAfter, `${spentBefore} → ${spentAfter} shannons`);
     await shot(renter, '03-let-go');
   }
+
+  // The invoice from the let-go may still be on its way to the server, and its
+  // answer may still be cancelling it. Pressing the key inside that window
+  // races it, and the machine can only be reserved once.
+  await leaseQuiet(renter);
 
   /* ── Frame 3 → 4: hold, pay, first light ───────────────────────────────── */
 
@@ -419,9 +553,20 @@ try {
 
   await hostPhone.getByTestId('agent-kill').click();
   await renter.getByTestId('receipt').waitFor({ timeout: 30_000 });
+  const killedAtOnce = await api(`/api/leases/${secondLease}`);
+  check(
+    'the host’s kill switch ends the lease at once',
+    ['refunded', 'refunding'].includes(killedAtOnce.lease.state),
+    killedAtOnce.lease.state,
+  );
+  // While the nodes are still deciding, the receipt says so rather than picking
+  // an answer. What the renter is told about the money is only final once they
+  // have, so read the headline then — not the honest half-way sentence.
+  await renter
+    .waitForSelector('[data-testid="receipt-pending-note"]', { state: 'detached', timeout: 60_000 })
+    .catch(() => undefined);
   const killed = await api(`/api/leases/${secondLease}`);
   const headline = (await renter.locator('.receipt__headline').textContent()) ?? '';
-  check('the host’s kill switch ends the lease at once', ['refunded', 'refunding'].includes(killed.lease.state), killed.lease.state);
   check('the renter is told what happened to the money', /host ended the lease/i.test(headline), headline);
   check('nothing was settled for the killed lease', killed.lease.settledShannons === '0', `${killed.lease.settledShannons} shannons`);
   facts.killSwitch = { leaseId: secondLease, state: killed.lease.state, headline };
@@ -512,11 +657,18 @@ try {
   check('the run completed', false, error instanceof Error ? error.message : String(error));
   if (problems.renter.length) console.log(`  renter: ${problems.renter.slice(0, 4).join(' | ')}`);
   if (problems.host.length) console.log(`  host: ${problems.host.slice(0, 4).join(' | ')}`);
+  for (const refusal of refusals) {
+    console.log(`  refused: ${refusal.status} ${refusal.method} ${refusal.path} — ${refusal.body ?? '(no body)'}`);
+  }
+  for (const call of leaseCalls) {
+    console.log(`  lease call: ${call.at} ${call.method} ${call.path} → ${call.status}${call.error ? ` (${call.error})` : ''}${call.body ? ` ${call.body}` : ''}`);
+  }
 } finally {
+  await Promise.allSettled(refusalReads);
   await browser.close();
   fs.writeFileSync(
     path.join(outDir, 'e2e.json'),
-    `${JSON.stringify({ base, finishedAt: new Date().toISOString(), passed: results.every((entry) => entry.ok), results, facts, problems }, null, 2)}\n`,
+    `${JSON.stringify({ base, finishedAt: new Date().toISOString(), passed: results.every((entry) => entry.ok), results, facts, problems, refusals, leaseCalls }, null, 2)}\n`,
   );
   console.log(`\n${results.filter((entry) => entry.ok).length}/${results.length} checks passed → ${path.join(outDir, 'e2e.json')}`);
 }
