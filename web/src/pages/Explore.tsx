@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { SelectionIndicator } from '../lib/interaction';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { formatRelative, type Device, type DeviceKind } from '@aperture/shared';
 import { OpticalEntrance } from '../components/OpticalEntrance';
@@ -9,7 +11,7 @@ import { PageNote } from '../components/PageNote';
 import { Button, Latency, Money, StatusDot, Table, type TableColumn } from '../design';
 import { api } from '../lib/api';
 import { saysSimulation } from '../lib/format';
-import { usePoll } from '../lib/hooks';
+import { usePoll, useReducedMotion } from '../lib/hooks';
 
 interface Row {
   device: Device;
@@ -180,6 +182,7 @@ const subjects = [
 ] as const;
 
 export function Explore() {
+  const reduced = useReducedMotion();
   const { data, error, refresh } = usePoll(() => api.devices(), 4000, 'devices');
   const [params, setParams] = useSearchParams();
   const kind = KINDS.find((entry) => entry.id === params.get('kind'))?.id ?? 'all';
@@ -245,6 +248,7 @@ export function Explore() {
               >
                 <img src={'/media/' + entry.thumb + '.webp'} width="88" height="52" alt="" />
                 <span>{entry.name}</span>
+                {index === field && <SelectionIndicator group="fields" />}
               </button>
             ))}
           </div>
@@ -260,15 +264,7 @@ export function Explore() {
           aria-labelledby={'tab-' + subject.kind}
           data-field={subject.kind}
         >
-          <img
-            className="edition__photo"
-            loading="lazy"
-            decoding="async"
-            src={'/media/' + subject.image + '.webp'}
-            srcSet={'/media/' + subject.image + '-small.webp 960w, /media/' + subject.image + '.webp ' + subject.width + 'w'}
-            sizes="100vw"
-            alt={subject.alt}
-          />
+          <EditorialPhoto subject={subject} />
           <div className="edition__matte" aria-hidden="true" />
           <div className="edition__top">
             <a className="edition__credit" href="/media/credits.html">
@@ -279,58 +275,66 @@ export function Explore() {
               <span aria-hidden="true">▶</span> Play field film <small>0:20</small>
             </button>
           </div>
-          <div className="edition__body">
-            <div className="edition__copy">
-              <h2 id="edition-title">{subject.title}</h2>
-              <p>{subject.description}</p>
-            </div>
-            <aside className="field-instrument" aria-label="Instruments in this field">
-              <span className="sr-only" role="status">
-                {subject.name}.{' '}
-                {featured
-                  ? featured.manifest.name + ', ' + featured.status
-                  : data
-                    ? 'No instruments listed'
-                    : 'Checking availability'}
-              </span>
-              {featured ? (
-                <>
-                  <div className="field-instrument__status">
-                    <StatusDot status={featured.status} />
-                    <span>
-                      {featured.manifest.model === 'Recorded demo camera'
-                        ? 'Recorded demo'
-                        : featured.manifest.simulation
-                          ? 'Simulation'
-                          : featured.manifest.kind}
-                    </span>
-                  </div>
-                  <Link className="field-instrument__link" to={'/devices/' + featured.id}>
-                    <LivePreview device={featured} intervalMs={6000} />
-                    <span>
-                      <strong>{featured.manifest.name}</strong>
-                      <Money shannons={featured.pricing.pricePerSecondShannons} unit="CKB/s" />
-                    </span>
-                    <span className="field-instrument__arrow" aria-hidden="true">
-                      ↗
-                    </span>
-                  </Link>
-                </>
-              ) : (
-                <>
-                  <p className="field-instrument__empty">
-                    {data ? 'No instruments listed' : error ? 'Directory unavailable' : 'Checking availability'}
-                  </p>
-                  <button className="field-instrument__demo" type="button" onClick={() => setFilm('demo')}>
-                    Watch telescope demo <span aria-hidden="true">↗</span>
-                  </button>
-                </>
-              )}
-            </aside>
-          </div>
+          <AnimatePresence initial={false} mode="wait">
+            <motion.div
+              className="edition__body"
+              key={subject.kind}
+              initial={reduced ? false : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: reduced ? 0 : 0.1 } }}
+              transition={{ duration: reduced ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <div className="edition__copy">
+                <h2 id="edition-title">{subject.title}</h2>
+                <p>{subject.description}</p>
+              </div>
+              <aside className="field-instrument" aria-label="Instruments in this field">
+                <span className="sr-only" role="status">
+                  {subject.name}.{' '}
+                  {featured
+                    ? featured.manifest.name + ', ' + featured.status
+                    : data
+                      ? 'No instruments listed'
+                      : 'Checking availability'}
+                </span>
+                {featured ? (
+                  <>
+                    <div className="field-instrument__status">
+                      <StatusDot status={featured.status} />
+                      <span>
+                        {featured.manifest.model === 'Recorded demo camera'
+                          ? 'Recorded demo'
+                          : featured.manifest.simulation
+                            ? 'Simulation'
+                            : featured.manifest.kind}
+                      </span>
+                    </div>
+                    <Link className="field-instrument__link" to={'/devices/' + featured.id}>
+                      <LivePreview device={featured} intervalMs={6000} />
+                      <span>
+                        <strong>{featured.manifest.name}</strong>
+                        <Money shannons={featured.pricing.pricePerSecondShannons} unit="CKB/s" />
+                      </span>
+                      <span className="field-instrument__arrow" aria-hidden="true">
+                        ↗
+                      </span>
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <p className="field-instrument__empty">
+                      {data ? 'No instruments listed' : error ? 'Directory unavailable' : 'Checking availability'}
+                    </p>
+                    <button className="field-instrument__demo" type="button" onClick={() => setFilm('demo')}>
+                      Watch telescope demo <span aria-hidden="true">↗</span>
+                    </button>
+                  </>
+                )}
+              </aside>
+            </motion.div>
+          </AnimatePresence>
         </div>
       </section>
-
 
       <div className="shell">
         <section id="index" className="directory" aria-labelledby="directory-title">
@@ -354,6 +358,7 @@ export function Explore() {
                     onClick={() => setKind(entry.id)}
                   >
                     {entry.label}
+                    {kind === entry.id && <SelectionIndicator group="directory" />}
                   </button>
                 ))}
               </nav>
@@ -426,6 +431,49 @@ export function Explore() {
         </section>
       </div>
       {film && <FilmViewer film={film} onClose={() => setFilm(null)} />}
+    </div>
+  );
+}
+
+/** Keep the previous exposure painted until its replacement has decoded. */
+function EditorialPhoto({ subject }: { subject: (typeof subjects)[number] }) {
+  const [exposure, setExposure] = useState(subject);
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    if (exposure.image === subject.image) return;
+    let current = true;
+    const image = new Image();
+    image.sizes = '100vw';
+    image.srcset = `/media/${subject.image}-small.webp 960w, /media/${subject.image}.webp ${subject.width}w`;
+    image.src = `/media/${subject.image}.webp`;
+    void image
+      .decode()
+      .then(() => {
+        if (current) setExposure(subject);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [subject, exposure.image]);
+  return (
+    <div className="edition__visual" role="img" aria-label={exposure.alt}>
+      <AnimatePresence initial={false}>
+        <motion.img
+          key={exposure.image}
+          className="edition__photo"
+          alt=""
+          decoding="async"
+          src={`/media/${exposure.image}.webp`}
+          srcSet={`/media/${exposure.image}-small.webp 960w, /media/${exposure.image}.webp ${exposure.width}w`}
+          sizes="100vw"
+          style={{ objectPosition: exposure.kind === 'telescope' ? 'center 86%' : '50% 56%' }}
+          initial={{ opacity: reduced ? 1 : 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 1 }}
+          transition={{ duration: reduced ? 0 : 0.26, ease: [0.22, 1, 0.36, 1] }}
+        />
+      </AnimatePresence>
     </div>
   );
 }

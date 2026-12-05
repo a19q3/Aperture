@@ -1,0 +1,322 @@
+{
+  "generatedAt": "2026-12-05T17:16:06.766Z",
+  "passed": 63,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "A1 a settlement that never answered is not a result",
+      "ok": true,
+      "detail": "state settling, payment unresolved, moneyPending true"
+    },
+    {
+      "name": "A1 no refund is owed for a block that never settled",
+      "ok": true,
+      "detail": "owed 0, refund rows 0"
+    },
+    {
+      "name": "A1 the reconciler finishes the job",
+      "ok": true,
+      "detail": "state settled, settled 4000000, refund 3000000 (settled)"
+    },
+    {
+      "name": "A2 a cancellation that never answered is not a refund",
+      "ok": true,
+      "detail": "state refunding, payment unresolved"
+    },
+    {
+      "name": "A2 the machine is free even while the money is open",
+      "ok": true,
+      "detail": "currentLeaseId null"
+    },
+    {
+      "name": "A2 the reconciler confirms the refund",
+      "ok": true,
+      "detail": "state refunded, payment cancelled"
+    },
+    {
+      "name": "A3 one block settled, one is open: the lease is not final",
+      "ok": true,
+      "detail": "state settling, settled 2000000"
+    },
+    {
+      "name": "A3 no refund is issued while a block is still unresolved",
+      "ok": true,
+      "detail": "owed 0, refund rows 0"
+    },
+    {
+      "name": "A3 the late block settles and its unused seconds are refunded",
+      "ok": true,
+      "detail": "state settled, refunds 1 totalling 3000000, settled 6000000"
+    },
+    {
+      "name": "A4 an unconfirmed refund is not a refund",
+      "ok": true,
+      "detail": "refund unresolved, owed 3000000, state settling"
+    },
+    {
+      "name": "A4 a refund the node has not started yet is not replaced while the call could still land",
+      "ok": true,
+      "detail": "refund rows 1, startRefund calls 1"
+    },
+    {
+      "name": "A4 an absent timed-out refund cannot authorize a duplicate even after the former grace period",
+      "ok": true,
+      "detail": "refund rows unresolved, state settling"
+    },
+    {
+      "name": "A4 only a definitive failed payment permits a fresh attempt",
+      "ok": true,
+      "detail": "refund rows failed,failed"
+    },
+    {
+      "name": "A4 the retry uses a fresh attempt and finally confirms",
+      "ok": true,
+      "detail": "refund rows failed,failed,settled, state settled"
+    },
+    {
+      "name": "A4 every attempt carries its own marker",
+      "ok": true,
+      "detail": "markers 0xe82aad8c 0xc89904ce 0x48d6039f"
+    },
+    {
+      "name": "A4b a refund whose reply was lost stays open",
+      "ok": true,
+      "detail": "refund unresolved, state settling"
+    },
+    {
+      "name": "A4b the marker finds the payment the node did create",
+      "ok": true,
+      "detail": "refund rows settled, state settled"
+    },
+    {
+      "name": "A4b a lost reply never turns into a second refund",
+      "ok": true,
+      "detail": "startRefund calls 1, node payments 1"
+    },
+    {
+      "name": "A5 money that reached the host anyway is owed back",
+      "ok": true,
+      "detail": "payment settled, owed 4000000, state refunding"
+    },
+    {
+      "name": "A5 the refund is sent and only then is the lease refunded",
+      "ok": true,
+      "detail": "state refunded, refunded 4000000 over 1 attempt(s)"
+    },
+    {
+      "name": "A5 a lost refund reply is not paid twice",
+      "ok": true,
+      "detail": "startRefund calls 1, refund rows 1"
+    },
+    {
+      "name": "A6 a retried create with the same key is the same lease",
+      "ok": true,
+      "detail": "lease_2805c8851be25beb vs lease_2805c8851be25beb, invoices 1"
+    },
+    {
+      "name": "A6 two identical pay requests pay once",
+      "ok": true,
+      "detail": "payEscrow calls 1, payment rows 1"
+    },
+    {
+      "name": "A6 a retried release neither errors nor refunds twice",
+      "ok": true,
+      "detail": "refund rows 1, startRefund calls 1"
+    },
+    {
+      "name": "A7 the spend cap refuses a block the renter cannot afford",
+      "ok": true,
+      "detail": "status 402 (the spend limit for this renter is exhausted), invoices issued 0"
+    },
+    {
+      "name": "A7 another renter cannot act on a lease",
+      "ok": true,
+      "detail": "status 403"
+    },
+    {
+      "name": "A7 the cap is visible to the renter",
+      "ok": true,
+      "detail": "cap 100000000000, committed 2001000"
+    },
+    {
+      "name": "A8 a lease that was already ending is not restarted",
+      "ok": true,
+      "detail": "state refunding, payment unresolved"
+    },
+    {
+      "name": "A8 a lease that was live is unwound, not resumed",
+      "ok": true,
+      "detail": "state refunded, payment cancelled"
+    },
+    {
+      "name": "A8 the escrow secret survived the restart",
+      "ok": true,
+      "detail": "preimage present"
+    },
+    {
+      "name": "A8 the reconciler finishes the lease the old process left open",
+      "ok": true,
+      "detail": "state refunded, moneyPending false"
+    },
+    {
+      "name": "A16 a failed renewal replay reports failure rather than success",
+      "ok": true,
+      "detail": "original time remains unchanged"
+    },
+    {
+      "name": "A16 an explicit retry after terminal failure buys exactly one block",
+      "ok": true,
+      "detail": "new attempt succeeds; its replay never pays twice"
+    },
+    {
+      "name": "A9 competing renewals create one invoice",
+      "ok": true,
+      "detail": "fulfilled, rejected"
+    },
+    {
+      "name": "A9 an old renewal key returns its own invoice and amounts",
+      "ok": true,
+      "detail": "original block 4, latest block 6"
+    },
+    {
+      "name": "A9 an idempotency key cannot authorize a different amount",
+      "ok": true,
+      "detail": "changed duration refused"
+    },
+    {
+      "name": "A9 a stale time block cannot trigger a second renewal",
+      "ok": true,
+      "detail": "no invoice for an already extended block"
+    },
+    {
+      "name": "A10 simultaneous identical renewals share one payment",
+      "ok": true,
+      "detail": "one invoice, two callers"
+    },
+    {
+      "name": "A11 concurrent reservations include pending principal and fee",
+      "ok": true,
+      "detail": "committed 20001000 within 30001000"
+    },
+    {
+      "name": "A11 paying a reserved invoice does not count its amount twice",
+      "ok": true,
+      "detail": "reserved block paid within the original cap"
+    },
+    {
+      "name": "A12 a late invoice cannot revive an aborted reservation",
+      "ok": true,
+      "detail": "state failed, payments cancelled"
+    },
+    {
+      "name": "A12 a late invoice releases its spend reservation",
+      "ok": true,
+      "detail": "no retained spend or live invoice"
+    },
+    {
+      "name": "A13 a late renewal never pays or extends an ended session",
+      "ok": true,
+      "detail": "purchased 60, ended true"
+    },
+    {
+      "name": "A14 reservation retries preserve their original request",
+      "ok": true,
+      "detail": "one reservation; altered duration refused"
+    },
+    {
+      "name": "A15 a late invoice with an unknown cancellation reopens only financial settlement",
+      "ok": true,
+      "detail": "machine remains released, cancellation remains recoverable"
+    },
+    {
+      "name": "A15 restart finishes cancelling the late invoice without payment",
+      "ok": true,
+      "detail": "original abort policy preserved"
+    },
+    {
+      "name": "B1 a settle that times out is unresolved, not a failure",
+      "ok": true,
+      "detail": "unresolved true, note \"settle_invoice did not answer: settle_invoice timed out after 700ms\", 711ms"
+    },
+    {
+      "name": "B2 a lost settle reply is read back from the nodes",
+      "ok": true,
+      "detail": "ok true, note \"\""
+    },
+    {
+      "name": "B3 a cancel that lost the race reports the money as the host's",
+      "ok": true,
+      "detail": "ok false, settled true, note \"the invoice had already been paid, so the money is the host's\""
+    },
+    {
+      "name": "B4 a cancel that times out is unresolved",
+      "ok": true,
+      "detail": "unresolved true, note \"cancel_invoice did not answer: cancel_invoice timed out after 700ms\""
+    },
+    {
+      "name": "B5 a refund whose start timed out may or may not exist",
+      "ok": true,
+      "detail": "started false, unknown true, hash null"
+    },
+    {
+      "name": "B6 an internal refund RPC error cannot prove no payment started",
+      "ok": true,
+      "detail": "started false, unknown true, note \"the refund could not be started: fnn send_payment: no route to target\""
+    },
+    {
+      "name": "B7 a refund whose reply was lost is found again by its marker",
+      "ok": true,
+      "detail": "started true, keysends 1, hash the node's own"
+    },
+    {
+      "name": "B8 the marker identifies the payment, and an unknown marker is \"none\"",
+      "ok": true,
+      "detail": "found the node's hash, absent null"
+    },
+    {
+      "name": "B9 the refund travels as a custom record, never a pinned hash",
+      "ok": true,
+      "detail": "records {\"0x4150\":\"0xd5ac529e05e821f39ce3a8678386f49d583c83bbc368a5af813b3af45245f492\"}"
+    },
+    {
+      "name": "B10 \"no such payment\" and \"could not read\" are different answers",
+      "ok": true,
+      "detail": "missing null, unreadable undefined"
+    },
+    {
+      "name": "B11 a node that cannot be read is not \"no such refund\"",
+      "ok": true,
+      "detail": "findRefund undefined"
+    },
+    {
+      "name": "B12 a missing record for another hash is not proof of absence",
+      "ok": true,
+      "detail": "unrelated error kept unknown"
+    },
+    {
+      "name": "B12 an internal node error is not proof of absence",
+      "ok": true,
+      "detail": "internal error kept unknown"
+    },
+    {
+      "name": "B13 a lost refund reply is recovered beyond the first history page",
+      "ok": true,
+      "detail": "full paginated history searched"
+    },
+    {
+      "name": "B14 a first expired invoice fails without ever authorizing a payment",
+      "ok": true,
+      "detail": "first dispatch validation failed"
+    },
+    {
+      "name": "B14 expiry cannot erase an earlier unknown dispatch",
+      "ok": true,
+      "detail": "same hash remains pending"
+    },
+    {
+      "name": "B14 dispatch uncertainty is persisted before an internal failure",
+      "ok": true,
+      "detail": "replacement hash forbidden after lost reply or crash"
+    }
+  ]
+}

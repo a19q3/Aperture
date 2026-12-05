@@ -62,9 +62,9 @@ export function IrisProvider({ children }: { children: ReactNode }) {
         window.setTimeout(() => {
           navigate(to);
           // Give the new room a moment to paint, then let the blades retract.
-          timers.current.push(window.setTimeout(() => setState((current) => (current ? { ...current, open: 1 } : current)), 180));
-          timers.current.push(window.setTimeout(() => setState(null), 180 + 460));
-        }, 440),
+          timers.current.push(window.setTimeout(() => setState((current) => (current ? { ...current, open: 1 } : current)), 32));
+          timers.current.push(window.setTimeout(() => setState(null), 32 + 240));
+        }, 220),
       );
     },
     [navigate, reduced],

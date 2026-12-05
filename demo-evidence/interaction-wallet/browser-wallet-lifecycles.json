@@ -1,0 +1,93 @@
+{
+  "network": "testnet",
+  "platformOwnedTestCoins": true,
+  "fundingSigner": "separate controlled CCC signer; no human JoyID signature",
+  "fundingCkbPerChannel": 500,
+  "successfulChannels": [
+    "0x2db603703ac8a719d2eaa954c7b18675afba9d8a8c7ebc6914f0f8768f557c71",
+    "0x87ad0d8e8e7722883ba6197e4f5ec06c93596981200fe61a26af689ea04f937a"
+  ],
+  "bothObservedCooperativelyClosed": true,
+  "leases": [
+    {
+      "id": "lease_99afa23e7ee508d3",
+      "state": "settled",
+      "purchased_seconds": 60,
+      "consumed_seconds": 4.027,
+      "wallet": {
+        "mode": "browser",
+        "network": "testnet",
+        "nodePubkey": "03bbd5063af62c39a3c8191190d63abfb071746bbf0083e4680dd619ef7d482296"
+      },
+      "payments": [
+        {
+          "kind": "lease",
+          "status": "settled",
+          "amount_shannons": "60000000",
+          "node_hash": null
+        },
+        {
+          "kind": "lease",
+          "status": "cancelled",
+          "amount_shannons": "60000000",
+          "node_hash": null
+        },
+        {
+          "kind": "refund",
+          "status": "settled",
+          "amount_shannons": "52000000",
+          "node_hash": "0xbcae0a3dc62fbc1426e1a352380a9af7b6895e6db00b4df2df29592a9ed89c90"
+        }
+      ]
+    },
+    {
+      "id": "lease_7320a84326085233",
+      "state": "settled",
+      "purchased_seconds": 60,
+      "consumed_seconds": 3.376,
+      "wallet": {
+        "mode": "browser",
+        "network": "testnet",
+        "nodePubkey": "037551dc7d16eef863fd6c296466d7d510d4e217708d916bbad92dbbbe25a8ef5f"
+      },
+      "payments": [
+        {
+          "kind": "lease",
+          "status": "settled",
+          "amount_shannons": "60000000",
+          "node_hash": null
+        },
+        {
+          "kind": "lease",
+          "status": "cancelled",
+          "amount_shannons": "60000000",
+          "node_hash": null
+        },
+        {
+          "kind": "refund",
+          "status": "failed",
+          "amount_shannons": "54000000",
+          "node_hash": "0xe3bab39f9b49eabf2f32cbea94bd4f5670394abcc1fc3445573738c6ede67c96"
+        },
+        {
+          "kind": "refund",
+          "status": "failed",
+          "amount_shannons": "54000000",
+          "node_hash": "0x3580d1a0ea5caa22d4c298dcb6140674d5ad924a5f028b5f74ee4d166e350910"
+        },
+        {
+          "kind": "refund",
+          "status": "failed",
+          "amount_shannons": "54000000",
+          "node_hash": "0xdf2712841113322e299c11f4dbd9062628b6741b4853e7076912fd1212d47a8a"
+        },
+        {
+          "kind": "refund",
+          "status": "settled",
+          "amount_shannons": "54000000",
+          "node_hash": "0xd14e21a786c98a8b42efac1a50dc1276d73dd77e48abd6575231db8e9741cb3e"
+        }
+      ]
+    }
+  ]
+}

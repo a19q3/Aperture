@@ -44,6 +44,12 @@ const hub = new RealtimeHub({ server, config, registry, manager, captures, auth 
 manager.setHub(hub);
 
 app.disable('x-powered-by');
+app.use((req, res, next) => {
+  const signingWindow = req.path === '/wallet-bridge.html';
+  res.setHeader('Cross-Origin-Opener-Policy', signingWindow ? 'same-origin-allow-popups' : 'same-origin');
+  res.setHeader('Cross-Origin-Embedder-Policy', signingWindow ? 'unsafe-none' : 'require-corp');
+  next();
+});
 app.use(cors);
 app.use(express.json({ limit: '2mb' }));
 

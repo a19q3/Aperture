@@ -21,7 +21,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { RenterSession } from '@aperture/shared';
+import type { RenterSession, WalletIdentity } from '@aperture/shared';
 import { all, one, run, type RenterTokenRow } from '../db.js';
 import type { Config } from '../config.js';
 
@@ -41,6 +41,7 @@ export class AuthError extends Error {
 
 /** Who is acting on a lease. Built from a token, never from a request body. */
 export interface LeaseActor {
+  wallet?: WalletIdentity;
   renterId: string;
   displayName: string;
   /** Cap for this renter, in shannons; null means uncapped. */
@@ -72,6 +73,7 @@ export interface TokenSummary {
 }
 
 export interface IssueInput {
+  wallet?: WalletIdentity;
   renterId: string;
   displayName?: string;
   label?: string;
@@ -166,6 +168,7 @@ export class RenterAuth {
       cap,
       Date.now(),
     );
+    if (input.wallet) run('UPDATE renter_tokens SET wallet_json = ? WHERE id = ?', JSON.stringify(input.wallet), id);
     return { token, tokenId: id, renterId, displayName, spendCapShannons: cap };
   }
 
@@ -184,7 +187,8 @@ export class RenterAuth {
 
   revoke(tokenId: string): boolean {
     return (
-      run('UPDATE renter_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL', Date.now(), tokenId).changes > 0
+      run('UPDATE renter_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL', Date.now(), tokenId).changes >
+      0
     );
   }
 
@@ -206,6 +210,7 @@ export class RenterAuth {
       renterId: row.renter_id,
       displayName: row.display_name,
       tokenId: row.id,
+      wallet: row.wallet_json ? JSON.parse(row.wallet_json) : { mode: 'guest' },
       spendCapShannons: this.capFor(row.renter_id) ?? row.spend_cap_shannons,
     };
   }
@@ -239,7 +244,12 @@ export class RenterAuth {
       renterId,
     );
     if (!live || live.n === 0) return null;
+    const wallet = one<{ wallet_json: string | null }>(
+      'SELECT wallet_json FROM renter_tokens WHERE renter_id = ? AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1',
+      renterId,
+    );
     return {
+      wallet: wallet?.wallet_json ? JSON.parse(wallet.wallet_json) : { mode: 'guest' },
       renterId,
       displayName: this.displayName(renterId) ?? this.config.renterName,
       spendCapShannons: this.capFor(renterId),
@@ -262,21 +272,29 @@ export class RenterAuth {
    * actually been confirmed. An unresolved payment counts as committed, because
    * the safe assumption is that the money left.
    */
-  committed(renterId: string): bigint {
-    const row = one<{ spent: string | number | null; refunded: string | number | null }>(
-      `SELECT
-         COALESCE(SUM(CASE WHEN p.kind = 'lease' AND p.status IN ('escrowed', 'settled', 'unresolved')
-                           THEN CAST(p.amount_shannons AS INTEGER) + COALESCE(CAST(p.fee_shannons AS INTEGER), 0)
-                           ELSE 0 END), 0) AS spent,
-         COALESCE(SUM(CASE WHEN p.kind = 'refund' AND p.status = 'settled'
-                           THEN CAST(p.amount_shannons AS INTEGER) ELSE 0 END), 0) AS refunded
-         FROM payments p JOIN leases l ON l.id = p.lease_id
-        WHERE l.renter_id = ?`,
+  committed(renterId: string, excludePaymentHash: string | null = null): bigint {
+    const rows = all<{
+      payment_hash: string;
+      kind: string;
+      status: string;
+      amount_shannons: string;
+      fee_shannons: string | null;
+    }>('SELECT p.* FROM payments p JOIN leases l ON l.id = p.lease_id WHERE l.renter_id = ?', renterId);
+    let total = 0n;
+    for (const row of rows) {
+      if (row.payment_hash === excludePaymentHash) continue;
+      if (row.kind === 'lease' && ['pending', 'escrowed', 'settled', 'unresolved'].includes(row.status)) {
+        total += BigInt(row.amount_shannons) + BigInt(row.fee_shannons ?? '0');
+      }
+      if (row.kind === 'refund' && row.status === 'settled') total -= BigInt(row.amount_shannons);
+    }
+    for (const reservation of all<{ amount_shannons: string }>(
+      'SELECT amount_shannons FROM spend_reservations WHERE renter_id = ?',
       renterId,
-    );
-    const spent = BigInt(row?.spent ?? 0);
-    const refunded = BigInt(row?.refunded ?? 0);
-    return spent > refunded ? spent - refunded : 0n;
+    )) {
+      total += BigInt(reservation.amount_shannons);
+    }
+    return total > 0n ? total : 0n;
   }
 
   /** What the API tells the renter about their own limit. */
@@ -285,6 +303,7 @@ export class RenterAuth {
     const cap = identity.spendCapShannons === null ? null : BigInt(identity.spendCapShannons);
     const remaining = cap === null ? null : cap > committed ? cap - committed : 0n;
     return {
+      wallet: identity.wallet ?? { mode: 'guest' },
       renterId: identity.renterId,
       displayName: identity.displayName,
       spendCapShannons: identity.spendCapShannons,
@@ -298,10 +317,15 @@ export class RenterAuth {
    * an invoice is issued and again before it is paid, so a cap cannot be
    * overtaken by a payment that was already in flight.
    */
-  assertWithinCap(actor: LeaseActor, amountShannons: bigint, feeShannons: bigint = 0n): void {
+  assertWithinCap(
+    actor: LeaseActor,
+    amountShannons: bigint,
+    feeShannons: bigint = 0n,
+    excludePaymentHash: string | null = null,
+  ): void {
     if (actor.spendCapShannons === null) return;
     const cap = BigInt(actor.spendCapShannons);
-    const projected = this.committed(actor.renterId) + amountShannons + feeShannons;
+    const projected = this.committed(actor.renterId, excludePaymentHash) + amountShannons + feeShannons;
     if (projected > cap) {
       throw new AuthError(
         402,

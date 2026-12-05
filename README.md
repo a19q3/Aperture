@@ -1,5 +1,8 @@
 # Aperture — The Internet of Machines
 
+[Interaction and user-wallet release](docs/07-interaction-wallet-release.md) · [Verification reports](demo-evidence/interaction-wallet)
+
+
 **The world is closer than you think.**
 
 Aperture is a marketplace for renting and remotely operating real physical
@@ -7,7 +10,7 @@ machines: telescopes, robots, observation cameras, microscopes, instruments.
 You pay for seconds of control, the machine obeys you, and you keep what you
 see. Every lease is paid in native CKB over the
 [Fiber Network](https://fiber.world), through payment nodes we host ourselves —
-no public LSP, no custodial wallet in the path.
+no public LSP. Browser wallets use a user-controlled node; Guest mode uses clearly labelled platform demo funds.
 
 The local edition opens with a reversible, scroll-driven iris film. Compare two recorded Orion focus settings, reserve the instrument, control it and keep the resulting plate with its receipt.
 The browser walkthrough uses real Fiber payments and WebRTC with a telescope simulator

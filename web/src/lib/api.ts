@@ -1,3 +1,4 @@
+import { walletState, payWithBrowserWallet, approveLeaseBudget } from '../wallet/state';
 import { describeCameraSource } from '@aperture/shared';
 import type {
   Capture,
@@ -5,6 +6,7 @@ import type {
   CreateLeaseResponse,
   Device,
   Lease,
+  LeasePayment,
   LeaseQuote,
   LedgerSummary,
   NetworkStatus,
@@ -13,6 +15,11 @@ import type {
 } from '@aperture/shared';
 import { renterToken } from './auth';
 import { apiUrl } from './env';
+interface RenewalIntent {
+  key: string;
+  expected: number;
+}
+const renewalIntents = new Map<string, RenewalIntent>();
 
 /**
  * Typed REST client for docs/04-architecture.md §5.
@@ -58,7 +65,7 @@ function idempotencyKey(): string {
   return `web-${random}`;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   const token = renterToken();
   try {
@@ -184,16 +191,27 @@ export const api = {
     return request<{ renter: RenterSession }>('/api/me');
   },
 
-  createLease(body: CreateLeaseRequest): Promise<CreateLeaseResponse> {
-    return request<CreateLeaseResponse>('/api/leases', {
+  async createLease(body: CreateLeaseRequest): Promise<CreateLeaseResponse> {
+    const own = walletState().mode === 'browser';
+    const approved = walletState().budgetShannons;
+    const response = await request<CreateLeaseResponse>('/api/leases', {
       method: 'POST',
-      body: JSON.stringify(body),
+      body: JSON.stringify(own ? { ...body, autoRenewBudgetShannons: approved } : body),
       headers: { 'idempotency-key': idempotencyKey() },
     });
+    if (own && response.lease.wallet?.mode !== 'browser')
+      throw new Error('Reconnect your wallet before reserving this instrument.');
+    if (own) approveLeaseBudget(response.lease, approved);
+    return response;
   },
 
   /** Resolves when the renter's payment has locked in escrow. */
   async payLease(id: string): Promise<Lease> {
+    const lease = await api.lease(id);
+    if (lease.wallet?.mode === 'browser') {
+      const invoice = lease.payments.find((p) => p.blockSeconds > 0 && p.status === 'pending');
+      if (invoice) await payWithBrowserWallet(lease, invoice);
+    }
     return asLease(
       await request<unknown>(`/api/leases/${encodeURIComponent(id)}/pay`, {
         method: 'POST',
@@ -213,11 +231,91 @@ export const api = {
     return asLease(await request<unknown>(`/api/leases/${encodeURIComponent(id)}`));
   },
 
-  renewLease(id: string): Promise<RenewLeaseResponse> {
-    return request<RenewLeaseResponse>(`/api/leases/${encodeURIComponent(id)}/renew`, {
+  async renewLease(id: string, expectedPurchasedSeconds?: number): Promise<RenewLeaseResponse> {
+    const before = await api.lease(id);
+    const storageKey = 'aperture.renewal.' + id;
+    let intent = renewalIntents.get(id) ?? null;
+    let terminalHash: string | null = null;
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null');
+      if (!intent && typeof stored?.key === 'string' && Number.isInteger(stored?.expected) && stored.expected >= 0)
+        intent = stored;
+    } catch {
+      /* Keep the active operation when storage is unavailable. */
+    }
+    if (intent) {
+      const { payment } = await request<{ payment: LeasePayment | null }>(
+        `/api/leases/${encodeURIComponent(id)}/renewal?key=${encodeURIComponent(intent.key)}`,
+      );
+      if (payment && ['failed', 'cancelled'].includes(payment.status)) {
+        terminalHash = payment.paymentHash;
+        renewalIntents.delete(id);
+        intent = null;
+        try {
+          sessionStorage.removeItem(storageKey);
+        } catch {
+          /* The in-memory intent is already cleared. */
+        }
+      }
+    }
+    if (!intent) {
+      const expected = expectedPurchasedSeconds ?? before.purchasedSeconds;
+      const lastFailed = before.payments
+        .filter((payment) => payment.blockSeconds > 0 && ['failed', 'cancelled'].includes(payment.status))
+        .at(-1);
+      intent = {
+        key: 'renew:' + id + ':' + expected + ':' + (terminalHash ?? lastFailed?.paymentHash ?? 'first'),
+        expected,
+      };
+      try {
+        sessionStorage.setItem(storageKey, JSON.stringify(intent));
+      } catch {
+        /* The stable block key still deduplicates retries. */
+      }
+    }
+    renewalIntents.set(id, intent);
+    let done = false;
+    let failure: unknown;
+    let response: RenewLeaseResponse | undefined;
+    const operation = request<RenewLeaseResponse>(`/api/leases/${encodeURIComponent(id)}/renew`, {
       method: 'POST',
-      headers: { 'idempotency-key': idempotencyKey() },
-    });
+      headers: { 'idempotency-key': intent.key },
+      body: JSON.stringify({ expectedPurchasedSeconds: intent.expected }),
+    })
+      .then(
+        (value) => {
+          response = value;
+        },
+        (error) => {
+          failure = error;
+        },
+      )
+      .finally(() => {
+        done = true;
+      });
+    if (before.wallet?.mode === 'browser') {
+      const deadline = Date.now() + 25_000;
+      while (!done && Date.now() < deadline) {
+        const { payment } = await request<{ payment: LeasePayment | null }>(
+          `/api/leases/${encodeURIComponent(id)}/renewal?key=${encodeURIComponent(intent.key)}`,
+        );
+        if (payment?.status === 'pending') {
+          await payWithBrowserWallet(await api.lease(id), payment);
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+    }
+    await operation;
+    if (failure) throw failure;
+    if (!response) throw new ApiError(0, 'The renewal is still awaiting confirmation.');
+    renewalIntents.delete(id);
+    try {
+      sessionStorage.removeItem(storageKey);
+    } catch {
+      /* No persistent retry record was created. */
+    }
+    return response;
   },
 
   async releaseLease(id: string): Promise<Lease> {
@@ -248,7 +346,10 @@ export const api = {
   },
 
   async captures(leaseId?: string): Promise<Capture[]> {
-    return asList<Capture>(await request<unknown>(leaseId ? '/api/captures?leaseId=' + encodeURIComponent(leaseId) : '/api/captures'), 'captures');
+    return asList<Capture>(
+      await request<unknown>(leaseId ? '/api/captures?leaseId=' + encodeURIComponent(leaseId) : '/api/captures'),
+      'captures',
+    );
   },
 
   captureImageUrl(id: string): string {
@@ -270,12 +371,14 @@ export const api = {
    * of pretending the setting was saved.
    */
   async setAutoRenew(id: string, autoRenew: boolean, budgetShannons: string | null): Promise<Lease> {
-    return asLease(
+    const lease = asLease(
       await request<unknown>(`/api/leases/${encodeURIComponent(id)}`, {
         method: 'PATCH',
         body: JSON.stringify({ autoRenew, autoRenewBudgetShannons: budgetShannons }),
       }),
     );
+    if (budgetShannons !== null) approveLeaseBudget(lease, budgetShannons);
+    return lease;
   },
 
   /* Agent-side endpoints. The agent page uses them; the web app only needs

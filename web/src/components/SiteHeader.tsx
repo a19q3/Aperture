@@ -1,3 +1,4 @@
+import { openWallet, useWalletState } from '../wallet/state';
 import { Link, NavLink } from 'react-router-dom';
 import { Aperture } from '../design';
 import { api } from '../lib/api';
@@ -14,6 +15,7 @@ import { useSound } from '../lib/sound';
 export function SiteHeader({ room }: { room?: 'darkroom' }) {
   const { data: network } = usePoll(() => api.network(), 15000, 'network');
   const sound = useSound();
+  const wallet = useWalletState();
 
   const networkLine = network
     ? `${network.profile} · ${network.nodes.length} nodes · ${network.ready ? 'ready' : 'not ready'}`
@@ -22,19 +24,19 @@ export function SiteHeader({ room }: { room?: 'darkroom' }) {
   return (
     <header className="site-header" data-room={room}>
       <div className="shell site-header__inner">
-        <Link className="site-header__brand" to="/">
+        <Link viewTransition className="site-header__brand" to="/" aria-label="Aperture home">
           <Aperture open={0} size={20} />
           <span className="site-header__word">Aperture</span>
         </Link>
 
         <nav className="site-header__nav" aria-label="Primary">
-          <NavLink className="site-header__link" to="/" end>
+          <NavLink viewTransition className="site-header__link" to="/" end>
             Explore
           </NavLink>
-          <NavLink className="site-header__link" to="/captures">
+          <NavLink viewTransition className="site-header__link" to="/captures">
             Field notes
           </NavLink>
-          <NavLink className="site-header__link" to="/host">
+          <NavLink viewTransition className="site-header__link" to="/host">
             Host
           </NavLink>
         </nav>
@@ -49,6 +51,10 @@ export function SiteHeader({ room }: { room?: 'darkroom' }) {
           Sound {sound.on ? 'on' : 'off'}
         </button>
 
+        <button type="button" className="wallet-trigger" onClick={openWallet} aria-label="Open wallet">
+          <span className="wallet-trigger__state" data-ready={wallet.mode === 'browser' && wallet.phase === 'ready'} aria-hidden="true" />
+          <span className="wallet-trigger__full">{wallet.mode === 'browser' ? 'Wallet' : 'Connect wallet'}</span><span className="wallet-trigger__short">Wallet</span>
+        </button>
         {networkLine ? <span className="site-header__net t-label">{networkLine}</span> : null}
       </div>
     </header>

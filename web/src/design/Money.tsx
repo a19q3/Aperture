@@ -1,4 +1,5 @@
 import { shannonsToCkb } from '@aperture/shared';
+import { motion, useReducedMotion } from 'motion/react';
 
 export interface MoneyProps {
   /** Shannons as a decimal string, exactly as the protocol carries them. */
@@ -16,9 +17,11 @@ export interface MoneyProps {
  * the numeral carries the hierarchy.
  */
 export function Money({ shannons, decimals = 4, unit = 'CKB', size = 'md', className }: MoneyProps) {
+  const reduced = useReducedMotion();
+  const value = shannonsToCkb(shannons, decimals);
   return (
     <span className={['money', `money--${size}`, className].filter(Boolean).join(' ')}>
-      <span className="money__value t-mono">{shannonsToCkb(shannons, decimals)}</span>
+      <motion.span key={value} className="money__value t-mono" initial={reduced ? false : {opacity:.6}} animate={{opacity:1}} transition={{duration:.14}}>{value}</motion.span>
       {unit ? <span className="money__unit">{unit}</span> : null}
     </span>
   );

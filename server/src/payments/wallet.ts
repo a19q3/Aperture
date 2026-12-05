@@ -26,6 +26,7 @@ export interface PayOptions {
 }
 
 export interface RenterWallet {
+  readonly external?: boolean;
   /** Identity recorded on the lease. */
   readonly id: string;
   /** Display name recorded on captures. */
@@ -71,7 +72,7 @@ export class SelfHostedRenterWallet implements RenterWallet {
     const result = await payInvoice(this.node(), {
       invoice,
       ...(opts.timeoutSecs ? { timeoutSecs: opts.timeoutSecs } : {}),
-      ...(opts.maxFeeShannons ? { maxFeeShannons: opts.maxFeeShannons } : {}),
+      ...(opts.maxFeeShannons !== undefined ? { maxFeeShannons: opts.maxFeeShannons } : {}),
     });
     return toWalletPayment(result);
   }

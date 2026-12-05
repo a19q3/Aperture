@@ -99,14 +99,16 @@ export interface PayInvoiceOptions {
   /** Give up (and unwind the HTLC) after this many seconds. */
   timeoutSecs?: number;
   maxFeeShannons?: bigint;
+  maxParts?: number;
 }
 
 /** Start paying an invoice from the renter node. Returns as soon as it is in flight. */
 export async function payInvoice(renter: FnnClient, opts: PayInvoiceOptions): Promise<PaymentResult> {
   return renter.sendPayment({
     invoice: opts.invoice,
+    ...(opts.maxParts ? { max_parts: bigIntToHex(BigInt(opts.maxParts)) } : {}),
     ...(opts.timeoutSecs ? { timeout: bigIntToHex(BigInt(opts.timeoutSecs)) } : {}),
-    ...(opts.maxFeeShannons ? { max_fee_amount: bigIntToHex(opts.maxFeeShannons) } : {}),
+    ...(opts.maxFeeShannons !== undefined ? { max_fee_amount: bigIntToHex(opts.maxFeeShannons) } : {}),
   });
 }
 
@@ -186,9 +188,10 @@ export async function keysend(sender: FnnClient, opts: KeysendOptions): Promise<
     target_pubkey: opts.targetPubkey,
     amount: bigIntToHex(opts.amountShannons),
     keysend: true,
+    max_parts: '0x1',
     ...(opts.customRecords ? { custom_records: opts.customRecords } : {}),
     ...(opts.timeoutSecs ? { timeout: bigIntToHex(BigInt(opts.timeoutSecs)) } : {}),
-    ...(opts.maxFeeShannons ? { max_fee_amount: bigIntToHex(opts.maxFeeShannons) } : {}),
+    ...(opts.maxFeeShannons !== undefined ? { max_fee_amount: bigIntToHex(opts.maxFeeShannons) } : {}),
   });
 }
 

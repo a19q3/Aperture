@@ -1,0 +1,552 @@
+{
+  "desktop": {
+    "passed": true,
+    "checks": 53,
+    "results": [
+      {
+        "label": "a simulated telescope goes online from the agent page",
+        "ok": true,
+        "detail": "adapter=telescope"
+      },
+      {
+        "label": "the host console shows the machine’s aperture",
+        "ok": true,
+        "detail": "1 aperture in the status"
+      },
+      {
+        "label": "a camera goes online from the agent page",
+        "ok": true,
+        "detail": "adapter=phone"
+      },
+      {
+        "label": "the index lists both machines",
+        "ok": true,
+        "detail": "18 listed"
+      },
+      {
+        "label": "the telescope is labelled a simulation",
+        "ok": true,
+        "detail": "Orion field telescope"
+      },
+      {
+        "label": "the browser test camera is identified as a simulated input",
+        "ok": true,
+        "detail": "Recorded demo camera · Shanghai"
+      },
+      {
+        "label": "the host set the camera price",
+        "ok": true,
+        "detail": "2000000 shannons/s"
+      },
+      {
+        "label": "the index shows a live frame from every machine",
+        "ok": true,
+        "detail": "18 previews decoded"
+      },
+      {
+        "label": "native scrolling opens the iris and reverses to the same photographed frame",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "both recorded focus endpoints are keyboard accessible",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "the registered study follows the visitor into the real instrument listing",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "the editorial field film plays separately from device feeds",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "closing the film returns keyboard focus",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "the selected field offers the matching available instrument",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "field changes keep all four tabs and the viewport stationary",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "fields without instruments offer a recorded session",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "the recorded walkthrough plays and seeks to a chapter",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "the directory reports actual availability",
+        "ok": true,
+        "detail": "2 available · 18 listed"
+      },
+      {
+        "label": "category selection exposes the matching machine",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "sound is off until it is turned on",
+        "ok": true,
+        "detail": "aria-pressed=false"
+      },
+      {
+        "label": "the specimen page opens on the machine’s own frame",
+        "ok": true,
+        "detail": "http://127.0.0.1:8796/devices/dev_8d1e18468c4ed95d"
+      },
+      {
+        "label": "arrow keys select a new rental duration",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "letting go before the payment leaves cancels the invoice",
+        "ok": true,
+        "detail": "Let go. The invoice is cancelled and nothing was charged."
+      },
+      {
+        "label": "and the renter has spent nothing",
+        "ok": true,
+        "detail": "148360000 → 148360000 shannons"
+      },
+      {
+        "label": "the travelling payment is photographed while it is in flight",
+        "ok": true,
+        "detail": "315 ms in flight · 9 frame(s) · idle → holding → paying → locked"
+      },
+      {
+        "label": "holding the key opens the cockpit",
+        "ok": true,
+        "detail": "lease_9bfd17b8237074a3"
+      },
+      {
+        "label": "the live image arrives over WebRTC",
+        "ok": true,
+        "detail": "480×270"
+      },
+      {
+        "label": "the first-light line is measured, not asserted",
+        "ok": true,
+        "detail": "You are operating a simulated telescope in Local observatory. <1 ms."
+      },
+      {
+        "label": "moving Focus is answered by the machine",
+        "ok": true,
+        "detail": "50 → 52 · Answered in 25 ms"
+      },
+      {
+        "label": "a plate is captured and stored",
+        "ok": true,
+        "detail": "the strip shows the frame"
+      },
+      {
+        "label": "capturing a plate keeps the instrument image in view",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "renewal buys a second block without dropping the machine",
+        "ok": true,
+        "detail": "120 s purchased · active"
+      },
+      {
+        "label": "letting go settles only the time used",
+        "ok": true,
+        "detail": "settled · settled 0.5200CKB"
+      },
+      {
+        "label": "and returns the unused seconds",
+        "ok": true,
+        "detail": "returned 0.6800CKB"
+      },
+      {
+        "label": "the receipt total matches settled blocks plus renter fees less confirmed refunds",
+        "ok": true,
+        "detail": "0.5212\nCKB"
+      },
+      {
+        "label": "the end-of-session settlement is visible without scrolling",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "the saved plate and its receipt survive reloading the ended session",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "the ledger has the host paid and the plate counted",
+        "ok": true,
+        "detail": "200000000 shannons · 5 plate(s)"
+      },
+      {
+        "label": "the camera lease is live before the host intervenes",
+        "ok": true,
+        "detail": "lease_c0b79e06c8228a37"
+      },
+      {
+        "label": "the host’s kill switch ends the lease at once",
+        "ok": true,
+        "detail": "refunded"
+      },
+      {
+        "label": "the renter is told what happened to the money",
+        "ok": true,
+        "detail": "The host ended the lease. The unused time was returned."
+      },
+      {
+        "label": "nothing was settled for the killed lease",
+        "ok": true,
+        "detail": "0 shannons"
+      },
+      {
+        "label": "the plate is in the public field notes",
+        "ok": true,
+        "detail": "5 plate(s)"
+      },
+      {
+        "label": "the host page shows the earnings and a way in",
+        "ok": true,
+        "detail": "/agent/"
+      },
+      {
+        "label": "the ledger the host page reads is this renter’s own",
+        "ok": true,
+        "detail": "scope renter"
+      },
+      {
+        "label": "the phone index folds instead of overflowing",
+        "ok": true,
+        "detail": "no overlap, no sideways scroll"
+      },
+      {
+        "label": "without a renter token the key is locked",
+        "ok": true,
+        "detail": "the page asks for a token and the press does nothing"
+      },
+      {
+        "label": "a token in the link unlocks it",
+        "ok": true,
+        "detail": "the token field is gone and the press is live"
+      },
+      {
+        "label": "an entrance that is walked away from leaves nothing running",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "editorial opens before the network responds without claiming availability",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "a directory response slower than its polling interval still renders",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "no page errors on the renter side",
+        "ok": true,
+        "detail": "clean"
+      },
+      {
+        "label": "no page errors on the host side",
+        "ok": true,
+        "detail": "clean"
+      }
+    ],
+    "problems": {
+      "host": [],
+      "renter": []
+    }
+  },
+  "phone": {
+    "passed": true,
+    "checks": 53,
+    "results": [
+      {
+        "label": "a simulated telescope goes online from the agent page",
+        "ok": true,
+        "detail": "adapter=telescope"
+      },
+      {
+        "label": "the host console shows the machine’s aperture",
+        "ok": true,
+        "detail": "1 aperture in the status"
+      },
+      {
+        "label": "a camera goes online from the agent page",
+        "ok": true,
+        "detail": "adapter=phone"
+      },
+      {
+        "label": "the index lists both machines",
+        "ok": true,
+        "detail": "20 listed"
+      },
+      {
+        "label": "the telescope is labelled a simulation",
+        "ok": true,
+        "detail": "Orion field telescope"
+      },
+      {
+        "label": "the browser test camera is identified as a simulated input",
+        "ok": true,
+        "detail": "Recorded demo camera · Shanghai"
+      },
+      {
+        "label": "the host set the camera price",
+        "ok": true,
+        "detail": "2000000 shannons/s"
+      },
+      {
+        "label": "the index shows a live frame from every machine",
+        "ok": true,
+        "detail": "20 previews decoded"
+      },
+      {
+        "label": "native scrolling opens the iris and reverses to the same photographed frame",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "both recorded focus endpoints are keyboard accessible",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "the registered study follows the visitor into the real instrument listing",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "the editorial field film plays separately from device feeds",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "closing the film returns keyboard focus",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "the selected field offers the matching available instrument",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "field changes keep all four tabs and the viewport stationary",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "fields without instruments offer a recorded session",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "the recorded walkthrough plays and seeks to a chapter",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "the directory reports actual availability",
+        "ok": true,
+        "detail": "2 available · 20 listed"
+      },
+      {
+        "label": "category selection exposes the matching machine",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "sound is off until it is turned on",
+        "ok": true,
+        "detail": "aria-pressed=false"
+      },
+      {
+        "label": "the specimen page opens on the machine’s own frame",
+        "ok": true,
+        "detail": "http://127.0.0.1:8796/devices/dev_ff7c09323c45233e"
+      },
+      {
+        "label": "arrow keys select a new rental duration",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "letting go before the payment leaves cancels the invoice",
+        "ok": true,
+        "detail": "Let go. The invoice is cancelled and nothing was charged."
+      },
+      {
+        "label": "and the renter has spent nothing",
+        "ok": true,
+        "detail": "200480000 → 200480000 shannons"
+      },
+      {
+        "label": "the travelling payment is photographed while it is in flight",
+        "ok": true,
+        "detail": "314 ms in flight · 9 frame(s) · idle → holding → paying → locked"
+      },
+      {
+        "label": "holding the key opens the cockpit",
+        "ok": true,
+        "detail": "lease_7322e3c5f00d1161"
+      },
+      {
+        "label": "the live image arrives over WebRTC",
+        "ok": true,
+        "detail": "480×270"
+      },
+      {
+        "label": "the first-light line is measured, not asserted",
+        "ok": true,
+        "detail": "You are operating a simulated telescope in Local observatory. <1 ms."
+      },
+      {
+        "label": "moving Focus is answered by the machine",
+        "ok": true,
+        "detail": "50 → 52 · Answered in 26 ms"
+      },
+      {
+        "label": "a plate is captured and stored",
+        "ok": true,
+        "detail": "the strip shows the frame"
+      },
+      {
+        "label": "capturing a plate keeps the instrument image in view",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "renewal buys a second block without dropping the machine",
+        "ok": true,
+        "detail": "120 s purchased · active"
+      },
+      {
+        "label": "letting go settles only the time used",
+        "ok": true,
+        "detail": "settled · settled 0.5200CKB"
+      },
+      {
+        "label": "and returns the unused seconds",
+        "ok": true,
+        "detail": "returned 0.6800CKB"
+      },
+      {
+        "label": "the receipt total matches settled blocks plus renter fees less confirmed refunds",
+        "ok": true,
+        "detail": "0.5212\nCKB"
+      },
+      {
+        "label": "the end-of-session total is visible without scrolling",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "the saved plate and its receipt survive reloading the ended session",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "the ledger has the host paid and the plate counted",
+        "ok": true,
+        "detail": "252000000 shannons · 6 plate(s)"
+      },
+      {
+        "label": "the camera lease is live before the host intervenes",
+        "ok": true,
+        "detail": "lease_5eacf1194a168172"
+      },
+      {
+        "label": "the host’s kill switch ends the lease at once",
+        "ok": true,
+        "detail": "refunded"
+      },
+      {
+        "label": "the renter is told what happened to the money",
+        "ok": true,
+        "detail": "The host ended the lease. The unused time was returned."
+      },
+      {
+        "label": "nothing was settled for the killed lease",
+        "ok": true,
+        "detail": "0 shannons"
+      },
+      {
+        "label": "the plate is in the public field notes",
+        "ok": true,
+        "detail": "6 plate(s)"
+      },
+      {
+        "label": "the host page shows the earnings and a way in",
+        "ok": true,
+        "detail": "/agent/"
+      },
+      {
+        "label": "the ledger the host page reads is this renter’s own",
+        "ok": true,
+        "detail": "scope renter"
+      },
+      {
+        "label": "the phone index folds instead of overflowing",
+        "ok": true,
+        "detail": "no overlap, no sideways scroll"
+      },
+      {
+        "label": "without a renter token the key is locked",
+        "ok": true,
+        "detail": "the page asks for a token and the press does nothing"
+      },
+      {
+        "label": "a token in the link unlocks it",
+        "ok": true,
+        "detail": "the token field is gone and the press is live"
+      },
+      {
+        "label": "an entrance that is walked away from leaves nothing running",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "editorial opens before the network responds without claiming availability",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "a directory response slower than its polling interval still renders",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "no page errors on the renter side",
+        "ok": true,
+        "detail": "clean"
+      },
+      {
+        "label": "no page errors on the host side",
+        "ok": true,
+        "detail": "clean"
+      }
+    ],
+    "problems": {
+      "host": [],
+      "renter": []
+    }
+  }
+}

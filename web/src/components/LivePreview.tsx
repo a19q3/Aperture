@@ -41,6 +41,9 @@ export function LivePreview({ device, intervalMs = 2000, fit = 'cover', classNam
   if (device.manifest.model === 'Browser test camera' && !available) {
     return <span className="preview preview--archived"><span>Test pattern · offline</span></span>;
   }
+  if (!device.previewUpdatedAt) {
+    return <span className="preview preview--archived"><span>{available ? 'Waiting for preview' : 'No preview · offline'}</span></span>;
+  }
   const src = api.previewUrl(device.id, tick);
 
   return (

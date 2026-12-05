@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useDialogMotion } from '../lib/interaction';
+import { useRef } from 'react';
 
 const chapters = [
   { title: 'Focus study', time: 0 },
@@ -15,21 +16,13 @@ export type Film = 'editorial' | 'demo';
 export function FilmViewer({ film, onClose }: { film: Film; onClose: () => void }) {
   const player = useRef<HTMLVideoElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    const trigger = document.activeElement;
-    element?.showModal();
-    return () => {
-      element?.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
-    };
-  }, []);
+  const close = useDialogMotion(dialog, onClose);
   const editorial = film === 'editorial';
   return (
-    <dialog ref={dialog} className="screening" aria-labelledby="film-title" onCancel={onClose}>
+    <dialog ref={dialog} className="screening" aria-labelledby="film-title" onCancel={event => { event.preventDefault(); close(); }}>
       <header>
         <h2 id="film-title">{editorial ? 'Editorial film' : 'Recorded demo'}</h2>
-        <button type="button" onClick={onClose}>
+        <button type="button" onClick={close}>
           Close ×
         </button>
       </header>

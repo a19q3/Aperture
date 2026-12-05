@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useDialogMotion } from '../lib/interaction';
+import { useRef } from 'react';
 import { formatRelative, formatStamp, shortHash, type Capture } from '@aperture/shared';
 import { Button, Label, type PlateStateEntry } from '../design';
 
@@ -16,26 +17,18 @@ export interface PlateViewerProps {
  */
 export function PlateViewer({ capture, imageUrl, deviceName, state, onClose }: PlateViewerProps) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const trigger = document.activeElement;
-    const element = dialog.current;
-    element?.showModal();
-    return () => {
-      element?.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
-    };
-  }, []);
+  const close = useDialogMotion(dialog, onClose);
 
   const caption = capture.caption.trim();
 
   return (
-    <dialog ref={dialog} className="viewer" onCancel={onClose} aria-label={`Plate ${capture.plate}`} onClick={onClose}>
+    <dialog ref={dialog} className="viewer" onCancel={event => { event.preventDefault(); close(); }} aria-label={`Plate ${capture.plate}`} onClick={close}>
       <div className="viewer__sheet" onClick={(event) => event.stopPropagation()}>
         <div className="viewer__head">
           <Label as="span">
             Plate {String(capture.plate).padStart(2, '0')} · {deviceName}
           </Label>
-          <Button variant="text" size="sm" onClick={onClose}>
+          <Button variant="text" size="sm" onClick={close}>
             Close
           </Button>
         </div>

@@ -349,13 +349,13 @@ try {
   check('the index shows a live frame from every machine', true, `${devices.length} previews decoded`);
 
   const opticalStage = renter.locator('.optical-stage');
-  await renter.waitForFunction(() => document.querySelector('.optical-stage canvas')?.style.opacity === '1');
+  await renter.waitForFunction(() => document.querySelector('.optical-stage canvas')?.style.opacity === '1').catch(async error => { throw new Error(error.message + ' entrance: ' + await renter.locator('.optical-stage').evaluate(e => JSON.stringify({data:e.dataset,scroll:scrollY,hidden:document.hidden,canvas:e.querySelector('canvas')?.style.opacity}))); });
   async function opticalFrame(fraction) {
     await renter.locator('.optical-track').evaluate((rail, t) => {
-      window.scrollTo(0, rail.offsetTop + (rail.offsetHeight - rail.firstElementChild.clientHeight) * t);
+      window.scrollTo({top: rail.offsetTop + (rail.offsetHeight - rail.firstElementChild.clientHeight) * t, behavior:'instant'});
     }, fraction);
-    await renter.waitForFunction(t => Math.abs(Number(document.querySelector('.optical-stage').dataset.progress) - t) < .004, fraction);
-    await renter.waitForFunction(() => document.querySelector('.optical-stage').dataset.frameReady === 'true');
+    await renter.waitForFunction(t => Math.abs(Number(document.querySelector('.optical-stage').dataset.progress) - t) < .004, fraction).catch(async error => {throw new Error('Hero progress ' + fraction + ': ' + await opticalStage.evaluate(e => JSON.stringify({data:e.dataset,scroll:scrollY,hidden:document.hidden,rail:e.parentElement.offsetHeight,stage:e.clientHeight})) + ' ' + error.message);});
+    await renter.waitForFunction(() => { const stage=document.querySelector('.optical-stage'); return stage.dataset.frameReady === 'true' && stage.dataset.scrub === 'settled'; }).catch(async error => {throw new Error('Hero frame: '+ await opticalStage.evaluate(e=>JSON.stringify(e.dataset)) + ' ' + error.message);});
     return opticalStage.locator('canvas').evaluate(canvas => canvas.toDataURL('image/jpeg', .12));
   }
   const irisMiddle = await opticalFrame(.45);
@@ -376,6 +376,7 @@ try {
   await renter.waitForFunction(() => document.querySelector('dialog video')?.currentTime > 0);
   check('the editorial field film plays separately from device feeds', await renter.getByRole('dialog', {name: 'Editorial film'}).isVisible());
   await renter.keyboard.press('Escape');
+  await renter.getByRole('dialog', {name: 'Editorial film'}).waitFor({state:'hidden'});
   const opener = renter.getByRole('button', { name: /Play field film/ });
   check('closing the film returns keyboard focus', await opener.evaluate(el => el === document.activeElement));
   const fieldNavigation = renter.getByRole('tablist', { name: 'Choose a field of exploration' });
@@ -599,7 +600,7 @@ try {
     const ack = renter
       .locator('.control')
       .filter({ has: renter.locator(`input[aria-label="${rangeSpec.label}"]`) })
-      .locator('.control__ack');
+      .locator('.control__ack').filter({hasText:'Answered in'});
     await ack.waitFor({ timeout: 15_000 });
     const ackText = (await ack.textContent()) ?? '';
     const after = await input.inputValue();
@@ -658,8 +659,8 @@ try {
   check('the receipt total matches settled blocks plus renter fees less confirmed refunds',
     displayed.includes((Number(net) / 1e8).toFixed(4)), displayed);
   facts.receipt = { settled: settled.trim(), returned: returned.trim(), consumedSeconds: ended.lease.consumedSeconds };
-  const receiptFigure = await renter.getByTestId('receipt-settled').boundingBox();
-  check('the end-of-session settlement is visible without scrolling', receiptFigure && receiptFigure.y >= 0 && receiptFigure.y < height);
+  const receiptFigure = await renter.getByTestId('receipt-paid').boundingBox();
+  check('the end-of-session total is visible without scrolling', receiptFigure && receiptFigure.y >= 0 && receiptFigure.y + receiptFigure.height <= height);
   await shot(renter, '08-receipt');
 
   await renter.reload();
@@ -782,6 +783,7 @@ try {
     const anon = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     watch(anon, 'renter');
     await anon.goto(`${base}/devices/${telescope.id}`, { waitUntil: 'domcontentloaded' });
+    await anon.getByText('Guest access token', {exact:true}).click();
     await anon.waitForSelector('[data-testid="renter-token"]', { timeout: 20_000 });
     const locked = await anon.getByTestId('take-control').isDisabled();
     check('without a renter token the key is locked', locked, 'the page asks for a token and the press does nothing');

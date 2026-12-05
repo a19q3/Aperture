@@ -20,7 +20,7 @@ export function Button({ variant = 'quiet', size = 'md', to, className, children
   const classes = ['btn', `btn--${variant}`, `btn--${size}`, className].filter(Boolean).join(' ');
   if (to) {
     return (
-      <Link className={classes} to={to}>
+      <Link viewTransition className={classes} to={to}>
         {children}
       </Link>
     );

@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Capture, ControlValue, CreateLeaseRequest, Device, Lease, RoutePreview, SignalPayload, TelemetryValues } from '@aperture/shared';
+import type {
+  Capture,
+  ControlValue,
+  CreateLeaseRequest,
+  Device,
+  Lease,
+  RoutePreview,
+  SignalPayload,
+  TelemetryValues,
+} from '@aperture/shared';
 import { ApiError, api } from './api';
 import { renterToken } from './auth';
 import { describeFailure, isEnded, type Failure } from './copy';
@@ -65,7 +74,7 @@ export interface UseLease {
   renew(): Promise<void>;
   release(): Promise<void>;
   setAutoRenew(on: boolean, budgetShannons: string | null): Promise<void>;
-  sendControl(controlId: string, value: ControlValue): void;
+  sendControl(controlId: string, value: ControlValue): number | null;
   sendCapture(caption: string): Promise<void>;
   clearFailure(): void;
 }
@@ -188,34 +197,38 @@ export function useLease(leaseId: string | null, options: UseLeaseOptions = {}):
 
   useEffect(() => {
     if (!attachedId) return;
-    const socket = new RenterSocket(attachedId, {
-      onStatus: setConnection,
-      onWelcome: (welcomeLease, welcomeDevice, serverTs) => {
-        applyLease(welcomeLease);
-        setDevice(welcomeDevice);
-        setServerOffset(serverTs - Date.now());
+    const socket = new RenterSocket(
+      attachedId,
+      {
+        onStatus: setConnection,
+        onWelcome: (welcomeLease, welcomeDevice, serverTs) => {
+          applyLease(welcomeLease);
+          setDevice(welcomeDevice);
+          setServerOffset(serverTs - Date.now());
+        },
+        onLease: applyLease,
+        onSignal: (payload) => {
+          const session = videoRef.current;
+          if (session) void session.handleSignal(payload);
+          else pendingSignals.current.push(payload);
+        },
+        onTelemetry: (values) => {
+          setTelemetry((previous) => ({ ...previous, ...values }));
+          setMachineSignalAt(Date.now());
+        },
+        onControlAck: (ack) => {
+          setLastAck({ ...ack, controlId: seqControl.current.get(ack.seq) ?? null });
+          setMachineSignalAt(Date.now());
+          setControlRtt({ latest: ack.rttMs, median: socket.medianRttMs });
+        },
+        onCaptureSaved: (capture) => {
+          setCaptures((previous) => (previous.some((c) => c.id === capture.id) ? previous : [capture, ...previous]));
+        },
+        onPong: setLinkRtt,
+        onError: (message) => setFailure({ kind: 'unknown', message, detail: null }),
       },
-      onLease: applyLease,
-      onSignal: (payload) => {
-        const session = videoRef.current;
-        if (session) void session.handleSignal(payload);
-        else pendingSignals.current.push(payload);
-      },
-      onTelemetry: (values) => {
-        setTelemetry((previous) => ({ ...previous, ...values }));
-        setMachineSignalAt(Date.now());
-      },
-      onControlAck: (ack) => {
-        setLastAck({ ...ack, controlId: seqControl.current.get(ack.seq) ?? null });
-        setMachineSignalAt(Date.now());
-        setControlRtt({ latest: ack.rttMs, median: socket.medianRttMs });
-      },
-      onCaptureSaved: (capture) => {
-        setCaptures((previous) => (previous.some((c) => c.id === capture.id) ? previous : [capture, ...previous]));
-      },
-      onPong: setLinkRtt,
-      onError: (message) => setFailure({ kind: 'unknown', message, detail: null }),
-    }, renterToken());
+      renterToken(),
+    );
     socketRef.current = socket;
     socket.connect();
     return () => {
@@ -344,8 +357,7 @@ export function useLease(leaseId: string | null, options: UseLeaseOptions = {}):
     };
   }, [lease, now, serverOffset, leaseReceivedAt]);
 
-  const silentForMs =
-    lease?.state === 'active' && machineSignalAt != null ? Math.max(0, now - machineSignalAt) : 0;
+  const silentForMs = lease?.state === 'active' && machineSignalAt != null ? Math.max(0, now - machineSignalAt) : 0;
   const machineSilent = silentForMs > MACHINE_SILENT_AFTER_MS;
 
   /* ── Actions ──────────────────────────────────────────────────────────── */
@@ -412,7 +424,7 @@ export function useLease(leaseId: string | null, options: UseLeaseOptions = {}):
     setBusy('renew');
     setFailure(null);
     try {
-      const response = await api.renewLease(id);
+      const response = await api.renewLease(id, lease?.purchasedSeconds);
       applyLease(response.lease);
       setRoute(response.route);
     } catch (error) {
@@ -420,7 +432,23 @@ export function useLease(leaseId: string | null, options: UseLeaseOptions = {}):
     } finally {
       setBusy(null);
     }
-  }, [applyLease]);
+  }, [applyLease, lease?.purchasedSeconds]);
+
+  const automaticBlock = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      lease?.wallet?.mode !== 'browser' ||
+      lease.state !== 'active' ||
+      !lease.autoRenew ||
+      busy ||
+      clock.remainingMs > 8000
+    )
+      return;
+    const block = lease.id + ':' + lease.purchasedSeconds;
+    if (automaticBlock.current === block) return;
+    automaticBlock.current = block;
+    void renew();
+  }, [lease, busy, clock.remainingMs, renew]);
 
   const release = useCallback(async (): Promise<void> => {
     const id = attachedIdRef.current;
@@ -463,9 +491,9 @@ export function useLease(leaseId: string | null, options: UseLeaseOptions = {}):
     [applyLease],
   );
 
-  const sendControl = useCallback((controlId: string, value: ControlValue): void => {
+  const sendControl = useCallback((controlId: string, value: ControlValue): number | null => {
     const socket = socketRef.current;
-    if (!socket) return;
+    if (!socket) return null;
     const seq = socket.control(controlId, value);
     const map = seqControl.current;
     map.set(seq, controlId);
@@ -474,6 +502,7 @@ export function useLease(leaseId: string | null, options: UseLeaseOptions = {}):
       const keys = [...map.keys()].slice(0, 256);
       for (const key of keys) map.delete(key);
     }
+    return seq;
   }, []);
 
   const sendCapture = useCallback(async (caption: string): Promise<void> => {
@@ -517,13 +546,14 @@ export function useLease(leaseId: string | null, options: UseLeaseOptions = {}):
     route,
     phase,
     busy,
-    failure: machineSilent && !failure
-      ? {
-          kind: 'machine-silent',
-          message: 'The machine has stopped answering. The lease is ending and nothing more will be charged.',
-          detail: null,
-        }
-      : failure,
+    failure:
+      machineSilent && !failure
+        ? {
+            kind: 'machine-silent',
+            message: 'The machine has stopped answering. The lease is ending and nothing more will be charged.',
+            detail: null,
+          }
+        : failure,
     clock,
     connection,
     video,

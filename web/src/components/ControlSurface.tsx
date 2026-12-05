@@ -1,3 +1,4 @@
+import { SelectionIndicator } from '../lib/interaction';
 import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { clamp, type ControlSpec, type ControlValue } from '@aperture/shared';
 import { Label } from '../design';
@@ -9,6 +10,7 @@ export interface ControlSurfaceProps {
   onChange: (id: string, value: ControlValue) => void;
   /** Round trip of the last acknowledgement, per control, in milliseconds. */
   ackRtt?: Record<string, number>;
+  pending?: Record<string, number>;
   /** The control whose command was acknowledged a moment ago. */
   flashId?: string | null;
   disabled?: boolean;
@@ -23,7 +25,16 @@ export interface ControlSurfaceProps {
  * an enum is a segmented control, an xy is a pad with two keyboard-operable
  * axes, and an action is a button. Nothing here knows what a telescope is.
  */
-export function ControlSurface({ controls, values, onChange, ackRtt, flashId, disabled, className }: ControlSurfaceProps) {
+export function ControlSurface({
+  controls,
+  values,
+  onChange,
+  ackRtt,
+  pending,
+  flashId,
+  disabled,
+  className,
+}: ControlSurfaceProps) {
   const groups = new Map<string, ControlSpec[]>();
   for (const spec of controls) {
     const bucket = groups.get(spec.group);
@@ -47,6 +58,7 @@ export function ControlSurface({ controls, values, onChange, ackRtt, flashId, di
                 onChange={onChange}
                 disabled={disabled || spec.readonly === true}
                 rttMs={ackRtt?.[spec.id]}
+                pending={Boolean(pending?.[spec.id])}
                 flash={flashId === spec.id}
               />
             ))}
@@ -64,10 +76,16 @@ interface ControlProps {
   disabled: boolean;
   rttMs?: number;
   flash: boolean;
+  pending: boolean;
 }
 
-function Control({ spec, value, onChange, disabled, rttMs, flash }: ControlProps) {
-  const classes = ['control', `control--${spec.type}`, spec.critical ? 'control--critical' : '', flash ? 'control--flash' : '']
+function Control({ spec, value, onChange, disabled, rttMs, pending, flash }: ControlProps) {
+  const classes = [
+    'control',
+    `control--${spec.type}`,
+    spec.critical ? 'control--critical' : '',
+    flash ? 'control--flash' : '',
+  ]
     .filter(Boolean)
     .join(' ');
 
@@ -139,7 +157,12 @@ function Control({ spec, value, onChange, disabled, rttMs, flash }: ControlProps
             const options = spec.options ?? [];
             if (options.length === 0) return;
             const index = options.findIndex((option) => option.value === value);
-            const delta = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
+            const delta =
+              event.key === 'ArrowRight' || event.key === 'ArrowDown'
+                ? 1
+                : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+                  ? -1
+                  : 0;
             if (delta === 0) return;
             event.preventDefault();
             const next = options[(index + delta + options.length) % options.length];
@@ -157,6 +180,7 @@ function Control({ spec, value, onChange, disabled, rttMs, flash }: ControlProps
               onClick={() => onChange(spec.id, option.value)}
             >
               {option.label}
+              {value === option.value && <SelectionIndicator group={'control-' + spec.id} />}
             </button>
           ))}
         </div>
@@ -166,7 +190,11 @@ function Control({ spec, value, onChange, disabled, rttMs, flash }: ControlProps
 
       {spec.hint ? <p className="control__hint">{spec.hint}</p> : null}
 
-      {rttMs != null ? (
+      {pending ? (
+        <p className="control__ack t-mono" role="status">
+          Waiting for instrument…
+        </p>
+      ) : rttMs != null ? (
         <p className="control__ack t-mono" aria-live="polite">
           Answered in {Math.round(rttMs)} ms
         </p>

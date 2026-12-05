@@ -1,4 +1,6 @@
+import { WalletHost } from './wallet/WalletHost';
 import { useEffect, useRef } from 'react';
+import { MotionConfig } from 'motion/react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { IrisProvider } from './components/Iris';
 import { PageNote } from './components/PageNote';
@@ -65,6 +67,7 @@ function Shell() {
         </Routes>
       </main>
       {dark ? null : <SiteFooter />}
+      <WalletHost />
     </>
   );
 }
@@ -85,10 +88,12 @@ function SiteFooter() {
 
 export function App() {
   return (
+    <MotionConfig reducedMotion="user" transition={{ duration: .24, ease: [0.22, 1, 0.36, 1] }}>
     <BrowserRouter>
       <IrisProvider>
         <Shell />
       </IrisProvider>
     </BrowserRouter>
+    </MotionConfig>
   );
 }

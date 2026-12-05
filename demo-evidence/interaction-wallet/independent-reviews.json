@@ -1,0 +1,31 @@
+{
+  "tabMotion": {
+    "disposition": "ship",
+    "scope": "Night sky to Robotics, desktop and phone, normal and reduced motion"
+  },
+  "heroMotion": {
+    "disposition": "ship",
+    "scope": "Complete entrance exit and reverse boundary, desktop and phone, normal and reduced motion"
+  },
+  "visualReview": {
+    "widths": [
+      320,
+      390,
+      1440
+    ],
+    "fixed": [
+      "brand and navigation overlap",
+      "selected duration contrast including hover"
+    ],
+    "selectedContrastRatio": 14.95
+  },
+  "clientRetries": {
+    "passed": 4,
+    "cases": [
+      "terminal failure explicit retry",
+      "lost successful response",
+      "reload after lost successful response",
+      "session storage unavailable"
+    ]
+  }
+}
