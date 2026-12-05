@@ -244,6 +244,25 @@ body:has(.hero) .site-header {
   stroke: rgba(190, 220, 255, 0.2);
 }
 
+/* ── The empty hero: the instrument itself, waiting ─────────────────────── */
+
+/* Nothing is listed, so there is no frame to open on. The hero shows the
+   instrument instead: the aperture drawn in the column a machine's card would
+   occupy, opening onto the dark. It is a drawing, not a picture. */
+.hero__iris {
+  position: absolute;
+  right: clamp(24px, 7vw, 140px);
+  top: 50%;
+  width: min(52vmin, 480px);
+  aspect-ratio: 1;
+  transform: translate(0, -50%);
+}
+
+.hero--empty .hero__window .aperture__ring,
+.hero--empty .hero__window .aperture__edge {
+  stroke: rgba(127, 227, 240, 0.34);
+}
+
 .hero__scrim {
   position: absolute;
   inset: 0;
@@ -822,6 +841,19 @@ body:has(.hero) .site-header {
 
   .hero__card {
     max-width: 560px;
+  }
+
+  /* One column: the aperture sits above the words instead of beside them. */
+  .hero--empty .hero__inner {
+    padding-block: clamp(240px, 44vh, 360px) var(--s-6);
+  }
+
+  .hero__iris {
+    left: 50%;
+    right: auto;
+    top: clamp(130px, 24vh, 210px);
+    width: min(46vmin, 280px);
+    transform: translate(-50%, -50%);
   }
 
   .frontier:nth-child(1),

@@ -29,6 +29,10 @@ interface Row {
   no: number;
 }
 
+/** The headline, said the same way whether or not anything is listed. */
+const HERO_TITLE = 'Reality is within reach.';
+const HERO_LEDE = 'Explore distant worlds. Take control of extraordinary machines.';
+
 const KINDS: Array<{ id: 'all' | DeviceKind; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'camera', label: 'Cameras' },
@@ -222,6 +226,23 @@ function useWindow(subjectId: string | null, reduced: boolean): { shownId: strin
   return { shownId, covered };
 }
 
+/**
+ * The empty hero has no frame to swap, so its blades only have to open — once,
+ * on the first paint, the way the window opens on a machine.
+ */
+function useOpensOnce(reduced: boolean): boolean {
+  const [covered, setCovered] = useState(!reduced);
+  useEffect(() => {
+    if (reduced) {
+      setCovered(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setCovered(false), 60);
+    return () => window.clearTimeout(timer);
+  }, [reduced]);
+  return covered;
+}
+
 export function Explore() {
   const { data, error, loading, refresh } = usePoll(() => api.devices(), 4000, 'devices');
   const plates = usePoll(() => api.captures(), 15000, 'captures');
@@ -280,8 +301,12 @@ export function Explore() {
 
   const plate = shown ? latestPlate.get(shown.id) ?? null : null;
 
-  /** With nothing listed there is no window to open, so the page falls back to paper. */
+  /** Whether there is a machine to open a window on. */
   const listed = devices.length > 0;
+  /** The server has answered, and its answer was that nothing is listed yet. */
+  const empty = data !== null && devices.length === 0;
+  /** The empty hero has no frame to swap: its blades only open, once. */
+  const emptyCovered = useOpensOnce(reduced);
 
   /** How many of the four kinds have something listed, said in words. */
   const listedKinds = FRONTIERS.filter((frontier) => (counts.get(frontier.kind) ?? 0) > 0).length;
@@ -313,13 +338,13 @@ export function Explore() {
       stopEntrance();
       stopParallax();
     };
-  }, [listed]);
+  }, [listed, empty]);
 
   useEffect(() => {
     const scope = pageRef.current;
     if (!scope) return;
     return reveals(scope, '.reveal');
-  }, [devices.length]);
+  }, [devices.length, empty]);
 
   const chooseFrontier = (next: DeviceKind): void => {
     setKind(next);
@@ -328,7 +353,46 @@ export function Explore() {
 
   return (
     <div className="page page--index" ref={pageRef}>
-      {listed && shown ? (
+      {empty ? (
+        /* Nothing is listed, so there is no frame to open on. The hero keeps its
+           shape and says so: the aperture over the dark, and what can be listed. */
+        <section
+          className="hero hero--empty"
+          data-room="darkroom"
+          aria-label="Aperture, waiting for its first machine"
+          ref={heroRef}
+        >
+          <div className="hero__frame">
+            <div className="discovery__window hero__window" data-covered={emptyCovered ? 'true' : undefined}>
+              <span className="hero__iris">
+                <Aperture open={emptyCovered ? 0 : 0.42} size="100%" />
+              </span>
+            </div>
+            <span className="hero__scrim" aria-hidden="true" />
+          </div>
+
+          <div className="shell hero__inner">
+            <div className="hero__lead">
+              <p className="hero__eyebrow">
+                <Label as="span">Aperture · nothing listed yet</Label>
+              </p>
+              <h1 className="t-display hero__title">{HERO_TITLE}</h1>
+              <p className="t-lead hero__lede">{HERO_LEDE}</p>
+              <p className="hero__world" data-testid="world-state">
+                {worldState(devices)}
+              </p>
+              <div className="hero__actions">
+                <Button variant="primary" to="/host">
+                  List the first machine
+                </Button>
+                <a className="btn btn--quiet btn--md" href="#frontiers">
+                  See what can be listed
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : listed && shown ? (
         <section className="hero" data-room="darkroom" aria-label="A machine, live" ref={heroRef}>
           <div className="hero__frame">
             <div className="discovery__window hero__window" data-covered={covered ? 'true' : undefined}>
@@ -347,10 +411,8 @@ export function Explore() {
                   Aperture · {devices.length} listed · {online} available
                 </Label>
               </p>
-              <h1 className="t-display hero__title">Reality is within reach.</h1>
-              <p className="t-lead hero__lede">
-                Explore distant worlds. Take control of extraordinary machines.
-              </p>
+              <h1 className="t-display hero__title">{HERO_TITLE}</h1>
+              <p className="t-lead hero__lede">{HERO_LEDE}</p>
               <p className="hero__world" data-testid="world-state">
                 {worldState(devices)}
               </p>
@@ -438,12 +500,12 @@ export function Explore() {
       ) : null}
 
       <div className="shell">
-        {listed ? (
+        {listed || empty ? (
           <section className="frontiers" id="frontiers" aria-labelledby="frontiers-title">
             <header className="section-head frontiers__head reveal">
               <Label as="p">Discovery</Label>
               <h2 className="t-h1 frontiers__title" id="frontiers-title">
-                Choose your next frontier.
+                {empty ? 'Four frontiers, waiting for a machine.' : 'Choose your next frontier.'}
               </h2>
               <p className="t-lead measure">{frontiersLede}</p>
             </header>
