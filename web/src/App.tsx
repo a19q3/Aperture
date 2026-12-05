@@ -4,6 +4,7 @@ import { IrisProvider } from './components/Iris';
 import { PageNote } from './components/PageNote';
 import { SiteHeader } from './components/SiteHeader';
 import { Aperture, Button } from './design';
+import { applySpace, themeColorFor } from './design/space';
 import { Cockpit } from './pages/Cockpit';
 import { DevicePage } from './pages/Device';
 import { Explore } from './pages/Explore';
@@ -11,28 +12,24 @@ import { FieldNotes } from './pages/FieldNotes';
 import { Host } from './pages/Host';
 
 /**
- * The product has two lighting conditions and moving between them is the
- * emotional beat: daylight for reading and deciding, the darkroom while a
- * machine is yours. The room lives on <html> so the whole document — including
- * the browser chrome's theme colour — changes with it.
+ * Two lighting conditions in the product's own stylesheets — daylight for
+ * reading and deciding, the darkroom while a machine is yours — and three
+ * spaces on top of them (design/space.ts). Both live on <html>, so the whole
+ * document, including the browser chrome's theme colour, follows them.
  */
-function useRoom(dark: boolean, opening: boolean): void {
+function useRoom(dark: boolean, pathname: string): void {
   useEffect(() => {
     document.documentElement.dataset.room = dark ? 'darkroom' : 'daylight';
     const theme = document.querySelector('meta[name="theme-color"]');
-    // The index opens in the darkroom even though the document is daylight, so
-    // the browser chrome is told the truth about the first screen.
-    // Scientific Romanticism: the observatory is dark on every page, so the
-    // browser chrome is told the truth on every page.
-    if (theme) theme.setAttribute('content', '#050608');
-  }, [dark, opening]);
+    if (theme) theme.setAttribute('content', themeColorFor(applySpace(pathname)));
+  }, [dark, pathname]);
 }
 
 function Shell() {
   const location = useLocation();
   const dark = location.pathname.startsWith('/cockpit');
   const opening = location.pathname === '/';
-  useRoom(dark, opening);
+  useRoom(dark, location.pathname);
 
   useEffect(() => {
     window.scrollTo(0, 0);
