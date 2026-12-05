@@ -89,7 +89,9 @@ const COLUMNS: TableColumn<Row>[] = [
   {
     key: 'name',
     label: 'Instrument',
-    width: 'minmax(0, 2.4fr)',
+    // A floor, not just a share: below a certain width a flexible track collapses
+    // to nothing and the instrument's name spills over its neighbours.
+    width: 'minmax(150px, 2.4fr)',
     className: 'table__cell--name',
     render: (row) => {
       const { name, model, simulation, place, kind } = row.device.manifest;
@@ -105,9 +107,14 @@ const COLUMNS: TableColumn<Row>[] = [
         <span className="index__name">
           <span className="index__title">{name}</span>
           {line ? <span className="index__model t-small">{line}</span> : null}
-          {/* On a phone the place and kind columns fold into this line. */}
+          {/* On a narrow screen the place and kind columns fold into this line,
+              and lower down the latency joins them. */}
           <span className="index__meta t-small">
             {place.label} · {kind}
+            <span className="index__latency">
+              {' · '}
+              <Latency ms={row.device.stats.medianLatencyMs} />
+            </span>
           </span>
         </span>
       );
@@ -116,7 +123,7 @@ const COLUMNS: TableColumn<Row>[] = [
   {
     key: 'place',
     label: 'Place',
-    width: 'minmax(0, 1.3fr)',
+    width: 'minmax(100px, 1.3fr)',
     className: 'table__cell--place',
     render: (row) => row.device.manifest.place.label,
   },
@@ -149,7 +156,7 @@ const COLUMNS: TableColumn<Row>[] = [
     width: '112px',
     align: 'end',
     mono: true,
-    className: 'table__cell--minor',
+    className: 'table__cell--minor table__cell--frame',
     render: (row) => (row.device.previewUpdatedAt ? formatRelative(row.device.previewUpdatedAt) : '—'),
   },
   {

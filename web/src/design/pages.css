@@ -221,6 +221,10 @@
 }
 
 /* An index is a table; on a narrow screen it scrolls rather than lie. */
+.index.table {
+  overflow-x: auto;
+}
+
 @media (max-width: 900px) {
   .table {
     overflow-x: auto;
@@ -231,12 +235,67 @@
   }
 }
 
-/* On a phone the index is still a table — one instrument per row, a hairline
-   between rows — but its columns fold: the frame, the name, where the machine
-   is, and what it costs. Nothing scrolls sideways. */
+/* The index folds in steps rather than all at once, so the name of the
+   instrument is never squeezed: first the place and the kind move under the
+   name, then the age of the frame goes, and only below that does the table
+   scroll. */
 .index__meta {
   display: none;
 }
+
+/* Latency joins the line under the name only once its own column has gone. */
+.index__latency {
+  display: none;
+}
+
+@media (max-width: 1280px) {
+  .index .table__row {
+    grid-template-columns: 48px 120px minmax(150px, 1fr) 148px 96px 112px 128px;
+  }
+
+  .index .table__cell--place,
+  .index .table__cell--kind {
+    display: none;
+  }
+
+  .index__meta {
+    display: block;
+    color: var(--fg-3);
+  }
+}
+
+@media (max-width: 900px) {
+  .index .table__row {
+    grid-template-columns: 48px 120px minmax(150px, 1fr) 148px 96px 128px;
+  }
+
+  .index .table__cell--frame {
+    display: none;
+  }
+}
+
+/* One more fold before the table has to scroll: the latency joins the line
+   under the name, and the index row gives up the generic 760px floor, so that
+   the status — whether the machine can be leased at all — is never cut off. */
+@media (max-width: 880px) {
+  .index .table__row {
+    min-width: 0;
+    column-gap: var(--s-4);
+    grid-template-columns: 48px 112px minmax(150px, 1fr) 148px 128px;
+  }
+
+  .index .table__cell--latency {
+    display: none;
+  }
+
+  .index__latency {
+    display: inline;
+  }
+}
+
+/* On a phone the index is still a table — one instrument per row, a hairline
+   between rows — but its columns fold: the frame, the name, where the machine
+   is, and what it costs. Nothing scrolls sideways. */
 
 @media (max-width: 720px) {
   .index.table {
@@ -260,8 +319,11 @@
     grid-row: 1 / span 3;
   }
 
+  /* The name keeps its own column. Spanning the third one as well would put
+     it in the same grid area as the frame age below, and a long instrument
+     name would then print on top of it. */
   .index .table__cell--name {
-    grid-column: 2 / span 2;
+    grid-column: 2;
     grid-row: 1 / span 2;
   }
 
@@ -283,19 +345,36 @@
     display: none;
   }
 
-  /* The row's link lives in the number cell: keep it reachable, not visible. */
+  /* The age of the frame stays, above the status, in its own column. */
+  .index .table__cell--frame {
+    display: block;
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    text-align: right;
+  }
+
+  /* The row's link lives in the number cell. The cell is emptied, not moved out
+     of flow: the stretched link resolves against the row, so an absolutely
+     positioned or clipped cell would take the row's whole hit area with it and
+     leave the row untappable. */
   .index .table__cell--no {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    grid-column: 1;
+    grid-row: 1;
+    width: 0;
+    height: 0;
+    opacity: 0;
   }
 
   .index__meta {
     display: block;
     color: var(--fg-3);
+  }
+
+  /* The row already carries the price, the status and the age of the frame;
+     latency would only push the meta line onto a second row. */
+  .index__latency {
+    display: none;
   }
 }
 
