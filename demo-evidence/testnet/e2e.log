@@ -10,20 +10,20 @@
 ✓ the index says what the world is doing — 2 machines are awake. The freshest frame arrived just now.
 ✓ the window steps to the next machine through the aperture — Field Camera → Telescope (simulation)
 ✓ sound is off until it is turned on — aria-pressed=false
-✓ the specimen page opens on the machine’s own frame — http://127.0.0.1:8794/devices/dev_13d9f264ef93294e
+✓ the specimen page opens on the machine’s own frame — http://127.0.0.1:8794/devices/dev_eb1ddee8c3173ab8
 ✓ letting go before the payment leaves cancels the invoice — Let go. The invoice is cancelled and nothing was charged.
 ✓ and the renter has spent nothing — 0 → 0 shannons
-✓ the travelling payment is photographed while it is in flight — 375 ms in flight · 11 frame(s) · idle → holding → paying → locked
-✓ holding the key opens the cockpit — lease_f284cfb5db42a6a6
+✓ the travelling payment is photographed while it is in flight — 340 ms in flight · 7 frame(s) · idle → holding → paying → locked
+✓ holding the key opens the cockpit — lease_bce5290f1bb787e1
 ✓ the live image arrives over WebRTC — 480×270
 ✓ the first-light line is measured, not asserted — You are operating a simulated telescope. <1 ms.
-✓ moving Focus is answered by the machine — 50 → 52 · Answered in 37 ms
+✓ moving Focus is answered by the machine — 50 → 52 · Answered in 23 ms
 ✓ a plate is captured and stored — the strip shows the frame
 ✓ renewal buys a second block without dropping the machine — 120 s purchased · active
 ✓ letting go settles only the time used — settled · settled 1.2000CKB
-✓ and returns the unused seconds — returned 0.7400CKB
-✓ the ledger has the host paid and the plate counted — 46000000 shannons · 1 plate(s)
-✓ the camera lease is live before the host intervenes — lease_53791bb16e29f31c
+✓ and returns the unused seconds — returned 0.6800CKB
+✓ the ledger has the host paid and the plate counted — 52000000 shannons · 1 plate(s)
+✓ the camera lease is live before the host intervenes — lease_9626447b8c94e091
 ✓ the host’s kill switch ends the lease at once — refunded
 ✓ the renter is told what happened to the money — The host ended the lease. The unused time was returned.
 ✓ nothing was settled for the killed lease — 0 shannons
@@ -34,7 +34,8 @@
 ✓ without a renter token the key is locked — the page asks for a token and the press does nothing
 ✓ a token in the link unlocks it — the token field is gone and the press is live
 ✓ an entrance that is walked away from leaves nothing running — left mid-entrance, then settled
+✓ the first paint is the dark hero, shut, claiming nothing — Aperture · Asking the network what is listed.
 ✓ no page errors on the renter side — clean
 ✓ no page errors on the host side — clean
 
-38/38 checks passed → demo-evidence/testnet/e2e.json
+39/39 checks passed → demo-evidence/testnet/e2e.json
