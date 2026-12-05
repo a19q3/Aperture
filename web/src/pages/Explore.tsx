@@ -595,7 +595,6 @@ export function Explore() {
                   rowHref={(row) => '/devices/' + row.device.id}
                   rowLabel={(row) => `${row.device.manifest.name}, ${row.device.manifest.place.label}`}
                   rowTestId={(row) => `row-${row.device.id}`}
-                  onRowEnter={(row) => setSubjectId(row.device.id)}
                   caption="Instruments listed on Aperture"
                 />
               )}
