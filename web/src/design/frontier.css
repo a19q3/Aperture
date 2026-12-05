@@ -378,6 +378,13 @@ body:has(.hero) .site-header {
   grid-column: 6 / span 7;
 }
 
+.frontier {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
 .frontier__card {
   display: flex;
   flex-direction: column;
@@ -478,8 +485,45 @@ body:has(.hero) .site-header {
   max-width: 34ch;
 }
 
-.frontier__count {
+.frontier__foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-4);
   padding-top: 2px;
+}
+
+/* The action, always visible: a panel that does something says so. */
+.frontier__go {
+  font-size: var(--t-13);
+  color: var(--ice);
+  white-space: nowrap;
+  transition: transform var(--dur-state) var(--ease-in);
+}
+
+.frontier__card:hover:not(:disabled) .frontier__go {
+  transform: translateX(4px);
+}
+
+/* Nothing is listed here, so the next step is to list one. */
+.frontier__host {
+  align-self: flex-start;
+  padding-block: 2px;
+  font-size: var(--t-13);
+  color: var(--fg-2);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(190, 220, 255, 0.24);
+  transition:
+    color var(--dur-state) var(--ease-in),
+    border-color var(--dur-state) var(--ease-in);
+}
+
+.frontier__host:hover {
+  color: var(--ice);
+  border-bottom-color: var(--ice);
+}
+
+.frontier__count {
   font-size: var(--t-11);
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -837,7 +881,8 @@ body:has(.hero) .site-header {
   }
 
   .frontier__media .preview__img,
-  .machine__media .preview__img {
+  .machine__media .preview__img,
+  .frontier__go {
     transition: none;
   }
 }

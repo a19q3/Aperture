@@ -471,15 +471,25 @@ export function Explore() {
                         <span className="frontier__kind t-label">{frontier.label}</span>
                         <span className="frontier__title t-h2">{frontier.title}</span>
                         <span className="frontier__blurb t-small">{frontier.blurb}</span>
-                        <span className="frontier__count t-mono">
-                          {machines.length === 0
-                            ? 'Nothing listed yet'
-                            : machines.length === 1
-                              ? '1 machine listed'
-                              : `${machines.length} machines listed`}
+                        <span className="frontier__foot">
+                          <span className="frontier__count t-mono">
+                            {machines.length === 0
+                              ? 'Nothing listed yet'
+                              : machines.length === 1
+                                ? '1 machine listed'
+                                : `${machines.length} machines listed`}
+                          </span>
+                          {/* Every panel says what it does, the way a product page does. */}
+                          {machines.length ? <span className="frontier__go">Show in the index →</span> : null}
                         </span>
                       </span>
                     </button>
+                    {/* A frontier with nothing in it is a dead end unless it offers the next step. */}
+                    {machines.length === 0 ? (
+                      <Link className="frontier__host" to="/host">
+                        List a machine →
+                      </Link>
+                    ) : null}
                   </li>
                 );
               })}
