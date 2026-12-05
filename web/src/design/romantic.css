@@ -1,0 +1,659 @@
+/*
+ * Aperture — Scientific Romanticism.
+ *
+ * An experimental layer, loaded last, on top of the product's own stylesheets.
+ * Nothing here changes behaviour: it re-lights the same markup. The old art
+ * direction's rules (one accent, no gradient, no shadow, radius 0, two rooms)
+ * are deliberately set aside on this branch.
+ *
+ * The idea: one continuous observatory. The window is a lens — a machined
+ * barrel, a knurled ring, glass with depth — and the machine's own light
+ * spills onto the table around it. Paper survives only where a document is
+ * the object: the receipt, and the mount under a plate.
+ */
+
+/* ── Palette and rooms ─────────────────────────────────────────────────── */
+
+:root {
+  --void: #050608;
+  --void-2: #0a0c11;
+  --graphite: #12151b;
+  --steel: #1d2129;
+  --aluminium: #cfd3da;
+  --aluminium-2: #8b909b;
+  --paper: #f3eee4;
+  --bone: #e6dfd1;
+  --ember: #ff5a1f;
+  --amber: #ffb25e;
+  --ice: #a8c8ff;
+  --ink: #0b0d11;
+
+  --bg: var(--void);
+  --bg-2: var(--void-2);
+  --fg: #efe9dd;
+  --fg-2: rgba(239, 233, 221, 0.72);
+  --fg-3: rgba(239, 233, 221, 0.5);
+  --hairline: rgba(239, 233, 221, 0.13);
+  --accent: var(--ember);
+  --rule: rgba(239, 233, 221, 0.13);
+  --signal: var(--ember);
+  --darkroom: var(--void);
+  --darkroom-2: var(--void-2);
+  --darkroom-ink: #efe9dd;
+  --darkroom-rule: rgba(239, 233, 221, 0.13);
+
+  /* Warm light for the small type: labels read as instrument engraving. */
+  --label: rgba(255, 197, 143, 0.8);
+  --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015));
+  --glass-edge: rgba(255, 255, 255, 0.1);
+  --lift: 0 40px 120px rgba(0, 0, 0, 0.65);
+  --radius-sm: 8px;
+  --radius-md: 16px;
+  --radius-lg: 26px;
+
+  --page-max: 1520px;
+  --dur-slow: 900ms;
+  --ease-cine: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-room='darkroom'],
+[data-room='daylight'] {
+  --bg: var(--void);
+  --bg-2: var(--void-2);
+  --fg: #efe9dd;
+  --fg-2: rgba(239, 233, 221, 0.72);
+  --fg-3: rgba(239, 233, 221, 0.5);
+  --hairline: rgba(239, 233, 221, 0.13);
+}
+
+/* ── The room itself ───────────────────────────────────────────────────── */
+
+html,
+body {
+  background: var(--void);
+  color: var(--fg);
+}
+
+/* Two pools of light and one of cold starlight, behind everything. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(90% 60% at 50% -12%, rgba(255, 150, 80, 0.11), transparent 62%),
+    radial-gradient(60% 50% at 6% 100%, rgba(120, 160, 255, 0.07), transparent 60%),
+    radial-gradient(70% 60% at 100% 18%, rgba(255, 255, 255, 0.035), transparent 55%);
+}
+
+/* Grain: the surface the light falls on. */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.9 0"/></filter><rect width="200" height="200" filter="url(%23n)"/></svg>');
+}
+
+::selection,
+[data-room] ::selection {
+  background: var(--ember);
+  color: #1a0a04;
+}
+
+:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 3px;
+}
+
+/* ── Type: a serif with a spine, at the size of a title card ───────────── */
+
+.t-display {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(56px, 8.6vw, 152px);
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+}
+
+.t-h1 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(40px, 5.2vw, 88px);
+  line-height: 0.98;
+  letter-spacing: -0.025em;
+}
+
+.t-h2 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(30px, 3.4vw, 56px);
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+}
+
+.t-lead {
+  font-size: clamp(17px, 1.25vw, 21px);
+  line-height: 1.5;
+  color: var(--fg-2);
+}
+
+.t-label {
+  color: var(--label);
+  letter-spacing: 0.16em;
+}
+
+/* ── Header ────────────────────────────────────────────────────────────── */
+
+.site-header {
+  background: rgba(5, 6, 8, 0.72);
+  backdrop-filter: blur(18px) saturate(1.3);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--fg);
+}
+
+.site-header__word {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  letter-spacing: 0.01em;
+}
+
+.site-footer {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--fg-3);
+}
+
+/* ── Controls: machined, and they press in ─────────────────────────────── */
+
+.btn {
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
+  color: var(--fg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 10px 28px rgba(0, 0, 0, 0.45);
+  transition:
+    transform var(--dur-state) var(--ease-in),
+    box-shadow var(--dur-state) var(--ease-in),
+    background var(--dur-state) var(--ease-in),
+    border-color var(--dur-state) var(--ease-in);
+}
+
+.btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.06));
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+
+.btn--primary {
+  background: linear-gradient(180deg, #ff8244 0%, #f04a16 100%);
+  border-color: rgba(255, 205, 170, 0.55);
+  color: #1c0b04;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 14px 44px rgba(255, 90, 31, 0.38);
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ff9460 0%, #ff5a1f 100%);
+  border-color: rgba(255, 225, 200, 0.7);
+}
+
+.btn--text {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.field__input {
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--fg);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+/* A range is a fader: a milled track and a metal cap you can push. */
+.control__range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  background: transparent;
+  accent-color: var(--ember);
+}
+
+.control__range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07));
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.control__range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07));
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.control__range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 24px;
+  margin-top: -10px;
+  border: 0;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #eef0f4 0%, #8b909b 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 6px 14px rgba(0, 0, 0, 0.65);
+}
+
+.control__range::-moz-range-thumb {
+  width: 14px;
+  height: 24px;
+  border: 0;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #eef0f4 0%, #8b909b 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 6px 14px rgba(0, 0, 0, 0.65);
+}
+
+.segmented,
+.duration {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  padding: 4px;
+}
+
+.segmented__option,
+.duration__option {
+  border-radius: 999px;
+  color: var(--fg-2);
+}
+
+.segmented__option[aria-checked='true'],
+.duration__option[aria-checked='true'] {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06));
+  color: var(--fg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+/* ── The opening: one screen, one machine, at the scale of a title card ─── */
+
+.opening {
+  position: relative;
+  overflow: clip;
+  background: radial-gradient(120% 90% at 50% 0%, #0e1118 0%, #050608 64%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--fg);
+}
+
+.opening__inner {
+  grid-template-columns: minmax(0, 3.6fr) minmax(0, 6.4fr) minmax(0, 3.4fr);
+  column-gap: var(--s-7);
+  min-height: calc(100vh - 64px);
+  padding-block: var(--s-7);
+}
+
+.opening__title {
+  font-size: clamp(40px, 4.4vw, 76px);
+}
+
+.opening__lede {
+  color: var(--fg-2);
+  max-width: 34ch;
+}
+
+.opening__world {
+  color: var(--amber);
+  font-size: clamp(22px, 1.9vw, 30px);
+  text-shadow: 0 0 28px rgba(255, 178, 94, 0.35);
+}
+
+.opening__stage {
+  position: relative;
+  z-index: 1;
+}
+
+.opening__side {
+  gap: var(--s-4);
+  padding: var(--s-5);
+  border-radius: var(--radius-lg);
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), var(--lift);
+  backdrop-filter: blur(22px);
+}
+
+.discovery__quote {
+  color: var(--fg);
+}
+
+@media (max-width: 1100px) {
+  .opening__inner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    row-gap: var(--s-6);
+    align-items: start;
+    min-height: 0;
+    padding-block: var(--s-7);
+  }
+
+  .opening__lead {
+    grid-column: 1 / -1;
+  }
+
+  .opening__stage {
+    grid-column: 1;
+  }
+
+  .opening__side {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 720px) {
+  .opening__inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .opening__lead,
+  .opening__stage,
+  .opening__side {
+    grid-column: 1;
+  }
+
+  .opening__stage {
+    order: -1;
+  }
+
+  .opening__side {
+    padding: var(--s-4);
+  }
+
+  .discovery__window {
+    width: min(calc(100% / 1.12), 520px);
+  }
+}
+
+/* ── The lens ──────────────────────────────────────────────────────────── */
+
+/* The barrel overhangs its column into the gutters, so the window is only
+   held back by the overhang it can afford: 1.168 / 1.06. */
+.discovery__window {
+  width: min(calc(100% / 1.06), 760px, calc(100vh - 180px));
+  filter: drop-shadow(0 60px 120px rgba(0, 0, 0, 0.8));
+  animation: lens-in var(--dur-slow) var(--ease-cine) both;
+}
+
+@keyframes lens-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The barrel: turned aluminium, lit from the upper left. */
+.discovery__window::before {
+  content: '';
+  position: absolute;
+  inset: -6.5%;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 200deg,
+    #23262d 0deg,
+    #7d828c 40deg,
+    #1a1c22 90deg,
+    #a7acb6 150deg,
+    #23262d 200deg,
+    #6a6f79 260deg,
+    #17191e 320deg,
+    #23262d 360deg
+  );
+  -webkit-mask: radial-gradient(circle at 50% 50%, transparent 0 63.5%, #000 64% 100%);
+  mask: radial-gradient(circle at 50% 50%, transparent 0 63.5%, #000 64% 100%);
+  opacity: 0.92;
+}
+
+/* The knurled grip on the outside of the barrel. */
+.discovery__window::after {
+  content: '';
+  position: absolute;
+  inset: -8.4%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0.24) 0deg 0.5deg, rgba(0, 0, 0, 0.55) 0.5deg 1.5deg);
+  -webkit-mask: radial-gradient(circle at 50% 50%, transparent 0 65%, #000 65.5% 67.5%, transparent 68%);
+  mask: radial-gradient(circle at 50% 50%, transparent 0 65%, #000 65.5% 67.5%, transparent 68%);
+  opacity: 0.5;
+}
+
+.discovery__window .preview {
+  background: #000;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    inset 0 0 0 7px rgba(0, 0, 0, 0.6),
+    inset 0 40px 120px rgba(0, 0, 0, 0.55),
+    inset 0 -20px 60px rgba(0, 0, 0, 0.35);
+}
+
+/* The front element: one soft reflection, so the glass has a surface. */
+.discovery__window .preview::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 30%, transparent 55%);
+}
+
+.discovery__window .preview__img {
+  filter: saturate(1.14) contrast(1.06);
+}
+
+/* The machine's own light, thrown on the table around the lens. */
+.preview__spill {
+  position: absolute;
+  inset: -22%;
+  z-index: -1;
+  border-radius: 50%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(90px) saturate(1.6);
+  opacity: 0.34;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.discovery__window .aperture__fill {
+  fill: #07080b;
+}
+
+.discovery__window .aperture__ring {
+  stroke: rgba(255, 255, 255, 0.3);
+}
+
+.discovery__window .aperture__edge {
+  stroke: rgba(255, 255, 255, 0.22);
+}
+
+.dial__bezel {
+  stroke: rgba(239, 233, 221, 0.42);
+}
+
+.dial__mark {
+  stroke: rgba(239, 233, 221, 0.28);
+}
+
+.dial__mark--major {
+  stroke: rgba(239, 233, 221, 0.62);
+}
+
+.dial__hand {
+  stroke: var(--ember);
+  filter: drop-shadow(0 0 6px rgba(255, 90, 31, 0.85));
+}
+
+/* ── The catalogue ─────────────────────────────────────────────────────── */
+
+.table__row {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.table__row--link:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.table .preview {
+  border: 0;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 14px 34px rgba(0, 0, 0, 0.55);
+}
+
+/* ── The specimen ──────────────────────────────────────────────────────── */
+
+.specimen__stage {
+  background: #000;
+}
+
+/* The key is an object, not a panel: dark glass over a machined base. */
+.key {
+  background: linear-gradient(180deg, #15181e 0%, #0b0d11 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-lg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 50px 140px rgba(0, 0, 0, 0.75);
+  color: var(--fg);
+}
+
+.hold__aperture {
+  filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.7));
+}
+
+.hold__aperture .aperture__fill {
+  fill: #0b0d11;
+}
+
+.hold__aperture .aperture__ring {
+  stroke: rgba(255, 255, 255, 0.34);
+}
+
+.hold__aperture.aperture--signal .aperture__ring {
+  filter: drop-shadow(0 0 14px rgba(255, 90, 31, 0.85));
+}
+
+.route__line {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.route__filled {
+  background: linear-gradient(90deg, var(--ember), var(--amber));
+  box-shadow: 0 0 18px rgba(255, 120, 50, 0.6);
+}
+
+/* The marker is the dot, not the cell: the cell carries the name and the
+   amount, and painting it would put a slab of colour under the labels. */
+.route__marker {
+  background: var(--bg);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.route__node--reached .route__marker {
+  background: var(--ember);
+  border-color: var(--amber);
+  box-shadow: 0 0 16px rgba(255, 90, 31, 0.9);
+}
+
+.route__payment {
+  border-radius: 50%;
+  box-shadow: 0 0 12px rgba(255, 90, 31, 0.95);
+}
+
+/* ── The cockpit ───────────────────────────────────────────────────────── */
+
+.stage {
+  background: #000;
+  box-shadow: 0 60px 160px rgba(0, 0, 0, 0.9);
+}
+
+.stage__video {
+  filter: saturate(1.1) contrast(1.04);
+}
+
+.meter__ring {
+  filter: drop-shadow(0 0 24px rgba(255, 90, 31, 0.28));
+}
+
+/* The time left, set as a title rather than a figure. */
+.meter__count {
+  font-family: var(--font-serif);
+  font-size: clamp(32px, 3vw, 46px);
+  letter-spacing: -0.02em;
+}
+
+/* A QR code is a printed thing: it keeps its paper, and stays scannable. */
+.qr {
+  border: 0;
+  border-radius: 6px;
+  background: var(--paper);
+  padding: var(--s-3);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
+}
+
+/* ── The receipt: the one piece of paper in the room ───────────────────── */
+
+.receipt {
+  --bg: var(--paper);
+  --bg-2: var(--bone);
+  --fg: #14110d;
+  --fg-2: rgba(20, 17, 13, 0.72);
+  --fg-3: rgba(20, 17, 13, 0.5);
+  --hairline: rgba(20, 17, 13, 0.16);
+  --label: rgba(120, 60, 20, 0.85);
+  --accent: #c73a10;
+  position: relative;
+  z-index: 1;
+  background: var(--paper);
+  color: var(--fg);
+  border-radius: 6px;
+  box-shadow: 0 50px 140px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+
+/* ── Field notes ───────────────────────────────────────────────────────── */
+
+.plate__frame {
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 40px 100px rgba(0, 0, 0, 0.7);
+}
+
+.plate__caption {
+  font-size: clamp(22px, 1.8vw, 30px);
+  color: var(--fg);
+}
+
+.plate__no,
+.plate__when {
+  color: var(--label);
+}
+
+.plates > .plate:first-child {
+  grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+}
+
+.viewer__sheet {
+  background: rgba(10, 12, 17, 0.92);
+  backdrop-filter: blur(30px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .discovery__window {
+    animation: none;
+  }
+}

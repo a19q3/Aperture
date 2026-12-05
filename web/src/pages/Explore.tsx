@@ -276,7 +276,7 @@ export function Explore() {
             <div className="opening__stage">
               {shown ? (
                 <div className="discovery__window" data-covered={covered ? 'true' : undefined}>
-                  <LivePreview key={shown.id} device={shown} testId={'discovery-' + shown.id} />
+                  <LivePreview key={shown.id} device={shown} testId={'discovery-' + shown.id} spill />
                   <Aperture className="discovery__aperture" open={covered ? 0 : 1} size="100%" />
                   <Dial className="discovery__dial" ticks={60} second={second} />
                 </div>

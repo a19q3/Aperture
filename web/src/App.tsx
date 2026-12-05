@@ -22,7 +22,9 @@ function useRoom(dark: boolean, opening: boolean): void {
     const theme = document.querySelector('meta[name="theme-color"]');
     // The index opens in the darkroom even though the document is daylight, so
     // the browser chrome is told the truth about the first screen.
-    if (theme) theme.setAttribute('content', dark || opening ? '#08080A' : '#F3F1EC');
+    // Scientific Romanticism: the observatory is dark on every page, so the
+    // browser chrome is told the truth on every page.
+    if (theme) theme.setAttribute('content', '#050608');
   }, [dark, opening]);
 }
 
