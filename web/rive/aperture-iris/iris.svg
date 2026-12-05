@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The aperture at rest, shut. Geometry copied from web/src/design/Aperture.tsx:
+     eight complements-of-a-disc, so the opening is the intersection of eight
+     discs and closes without a gap. 46 is HOUSING_R, 60 is ARC_R. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500" viewBox="0 0 100 100">
+  <defs>
+    <clipPath id="housing">
+      <circle cx="50" cy="50" r="46"/>
+    </clipPath>
+  </defs>
+  <g id="iris" clip-path="url(#housing)">
+    <g id="pattern" transform="rotate(22 50 50)">
+      <path id="blade-0" fill-rule="evenodd" fill="#030711" d="M-100 -100H200V200H-100Z M-10.000 -11.500a60 60 0 1 0 120 0a60 60 0 1 0 -120 0Z"/>
+      <path id="blade-1" fill-rule="evenodd" fill="#030711" d="M-100 -100H200V200H-100Z M33.487 6.513a60 60 0 1 0 120 0a60 60 0 1 0 -120 0Z"/>
+      <path id="blade-2" fill-rule="evenodd" fill="#030711" d="M-100 -100H200V200H-100Z M51.500 50.000a60 60 0 1 0 120 0a60 60 0 1 0 -120 0Z"/>
+      <path id="blade-3" fill-rule="evenodd" fill="#030711" d="M-100 -100H200V200H-100Z M33.487 93.487a60 60 0 1 0 120 0a60 60 0 1 0 -120 0Z"/>
+      <path id="blade-4" fill-rule="evenodd" fill="#030711" d="M-100 -100H200V200H-100Z M-10.000 111.500a60 60 0 1 0 120 0a60 60 0 1 0 -120 0Z"/>
+      <path id="blade-5" fill-rule="evenodd" fill="#030711" d="M-100 -100H200V200H-100Z M-53.487 93.487a60 60 0 1 0 120 0a60 60 0 1 0 -120 0Z"/>
+      <path id="blade-6" fill-rule="evenodd" fill="#030711" d="M-100 -100H200V200H-100Z M-71.500 50.000a60 60 0 1 0 120 0a60 60 0 1 0 -120 0Z"/>
+      <path id="blade-7" fill-rule="evenodd" fill="#030711" d="M-100 -100H200V200H-100Z M-53.487 6.513a60 60 0 1 0 120 0a60 60 0 1 0 -120 0Z"/>
+    </g>
+  </g>
+  <circle id="ring" cx="50" cy="50" r="46" fill="none" stroke="#7fe3f0" stroke-opacity="0.55" stroke-width="0.3"/>
+</svg>
