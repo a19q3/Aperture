@@ -1,0 +1,46 @@
+/*
+ * The dial. Marks hang inward from a rail; the hand crosses the rail and
+ * reaches past it. See Dial.tsx for why the radii are what they are, and for
+ * the inset that puts the aperture's ring where the marks expect it.
+ */
+
+.dial {
+  position: absolute;
+  inset: -4%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.dial__bezel {
+  fill: none;
+  stroke: var(--hairline);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.dial__mark {
+  stroke: var(--fg-3);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.dial__mark--major {
+  stroke: var(--fg-2);
+}
+
+/* The one vermilion thing in a dark room. */
+.dial__hand {
+  stroke: var(--accent);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  transform-box: view-box;
+  transform-origin: 50px 50px;
+  transition: transform var(--dur-state) var(--ease-in);
+}
+
+/* Reduced motion: the hand still tells the second, it simply arrives there. */
+@media (prefers-reduced-motion: reduce) {
+  .dial__hand {
+    transition: none;
+  }
+}

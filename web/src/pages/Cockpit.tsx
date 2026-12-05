@@ -86,7 +86,8 @@ export function Cockpit() {
     if (reduced) return;
     setReveal('shut');
     const opening = window.setTimeout(() => setReveal('open'), 60);
-    const done = window.setTimeout(() => setReveal(null), 580);
+    // The blades take 700 ms to part, so the reveal is not removed until they have.
+    const done = window.setTimeout(() => setReveal(null), 820);
     return () => {
       window.clearTimeout(opening);
       window.clearTimeout(done);
@@ -153,6 +154,20 @@ export function Cockpit() {
 
   const controllable = isControllable(current);
   const ended = isEnded(current);
+
+  // A second of purchased time, consumed. The cue is the meter's hand moving
+  // and nothing else; it stops the moment the lease does.
+  const ticked = useRef(0);
+  useEffect(() => {
+    const consumed = Math.floor(clock.consumedSeconds);
+    if (!controllable || ended) {
+      ticked.current = consumed;
+      return;
+    }
+    if (consumed <= ticked.current) return;
+    ticked.current = consumed;
+    cue('tick');
+  }, [clock.consumedSeconds, controllable, ended]);
 
   const stateLine = !current
     ? 'Reading the lease'
@@ -260,6 +275,7 @@ export function Cockpit() {
                 costShannons={clock.costShannons}
                 pricePerSecondShannons={current.pricePerSecondShannons}
                 live={controllable}
+                second={Math.floor(clock.consumedSeconds) % 60}
                 testId="countdown"
                 through={stream ? <StreamVideo stream={stream} className="meter__through" /> : null}
               >

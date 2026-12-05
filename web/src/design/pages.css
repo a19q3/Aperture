@@ -32,6 +32,30 @@
   padding-block: var(--s-7) var(--s-9);
 }
 
+/* The index opens on a full-bleed room, so it starts at the top edge. */
+.page--index {
+  padding-block-start: 0;
+}
+
+.catalogue__head {
+  padding-block-start: var(--s-7);
+}
+
+/*
+ * Lights out. Holding the key takes the room down in three steps and only the
+ * key stays lit. The level is a custom property, so the dimming is one
+ * transition rather than one restarted on every frame of the hold.
+ */
+.lights {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--darkroom);
+  opacity: var(--lights, 0);
+  pointer-events: none;
+  transition: opacity var(--dur-layout) var(--ease-in);
+}
+
 .masthead {
   display: flex;
   flex-direction: column;
@@ -277,9 +301,24 @@
   padding-block: var(--s-6) var(--s-8);
 }
 
+/*
+ * The machine is a window onto somewhere else, so it is shown in the dark: the
+ * stage is its own room and the paper beside it is where the decision is made.
+ * On a wide screen the dark hangs into the page margin so it runs to the edge
+ * of the window.
+ */
 .specimen__stage {
   position: sticky;
   top: var(--s-5);
+  padding: var(--s-5);
+  background: var(--bg);
+}
+
+@media (min-width: 1001px) {
+  .specimen__stage {
+    margin-left: calc(-1 * var(--page-margin));
+    padding-left: var(--page-margin);
+  }
 }
 
 .specimen__caption {
@@ -338,10 +377,20 @@
 
 /* ── The key: duration, route, and the press-and-hold ──────────────────── */
 
+/*
+ * The key is the one thing that stays lit when the room goes dark, so it is an
+ * opaque panel on paper rather than ink over a dimmed page. Press and hold and
+ * everything around it falls away; this is what is left.
+ */
 .key {
+  position: relative;
+  z-index: 41;
   display: flex;
   flex-direction: column;
   gap: var(--s-4);
+  margin-inline: calc(-1 * var(--s-4));
+  padding: var(--s-4);
+  background: var(--paper);
 }
 
 .duration {
@@ -416,7 +465,7 @@
   align-items: center;
   gap: var(--s-3);
   width: 100%;
-  padding: var(--s-6) var(--s-5);
+  padding: var(--s-7) var(--s-5);
   text-align: center;
   border: var(--hair) solid var(--hairline);
   /* A hold must not scroll the page or select the label on a touch screen. */
@@ -486,6 +535,26 @@
   font-size: var(--t-15);
 }
 
+/* The same facts as a list: label left, figure right, a hairline between. */
+.facts--list {
+  display: flex;
+  flex-direction: column;
+}
+
+.facts--list .fact {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding-block: 6px;
+  border-bottom: var(--hair) solid var(--hairline);
+}
+
+.facts--list .fact dd {
+  font-size: var(--t-13);
+  text-align: right;
+}
+
 /* ── Plates ────────────────────────────────────────────────────────────── */
 
 .fieldlog {
@@ -505,6 +574,23 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: var(--s-7) var(--s-6);
+}
+
+/* The newest plate is the frontispiece: it takes the full measure, frame on the
+   left and the record on the right, the way the specimen page is laid out. */
+.plates > .plate:first-child {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  column-gap: var(--s-6);
+  align-items: start;
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+  .plates > .plate:first-child {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--s-3);
+  }
 }
 
 /* ── Plate viewer ──────────────────────────────────────────────────────── */
@@ -939,20 +1025,21 @@
   }
 }
 
+/* The image is the only light in the room, so the stage is a black field with
+   no frame around it: the picture sits in the dark rather than in a box. */
 .stage {
   position: relative;
   display: grid;
   place-items: center;
   min-height: 320px;
+  height: min(calc(100vh - 240px), 720px);
   overflow: hidden;
-  background: var(--bg-2);
-  border: var(--hair) solid var(--hairline);
+  background: #000;
 }
 
 .stage__video {
   width: 100%;
-  height: auto;
-  max-height: calc(100vh - 220px);
+  height: 100%;
   object-fit: contain;
   background: #000;
 }
@@ -974,6 +1061,13 @@
   transform: translate(-50%, -50%);
 }
 
+/* First light is the slowest thing in the product: the blades take 700 ms to
+   part, so the image arrives rather than appears. */
+.stage__reveal .aperture__layer--spring .aperture__blade,
+.stage__reveal .aperture__layer--spring .aperture__blades {
+  transition-duration: 700ms;
+}
+
 /* The lease is over: the machine's aperture, closed, where the image was. */
 .stage__parked {
   display: grid;
@@ -989,30 +1083,85 @@
 
 /* ── The discovery stage: one machine, live, above the index ─────────────── */
 
+/*
+ * The opening. The first screen of the index is a dark room with one machine
+ * in it: the argument on the left, the window in the middle, the record of what
+ * the machine is on the right. Three columns of equal weight around a lens
+ * twice as wide as either of them — the symmetry is the calm, the scale is
+ * the seduction.
+ */
+.opening {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.opening__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 6fr) minmax(0, 3fr);
+  column-gap: var(--gutter);
+  align-items: center;
+  min-height: calc(100vh - 64px);
+  padding-block: var(--s-6);
+}
+
+.opening__lead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.opening__title {
+  margin: 0;
+}
+
+.opening__lede {
+  color: var(--fg-2);
+}
+
 /* The state of the world, said in a sentence. It is the editorial voice rather
    than a figure, so it is set in the serif at the size of a pull quote. */
-.discovery__world {
-  max-width: 60ch;
+.opening__world {
   margin: 0;
-  padding-top: var(--s-4);
   font-family: var(--font-serif);
   font-size: var(--t-32);
   font-style: italic;
   line-height: var(--lh-snug);
 }
 
-.discovery {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: var(--s-7);
-  align-items: center;
-  padding-block: var(--s-5);
-  border-bottom: var(--hair) solid var(--hairline);
-}
-
-.discovery__stage {
+.opening__stage {
   display: grid;
   place-items: center;
+  min-width: 0;
+}
+
+/* Entrance: the room assembles rather than appears. Four voices sixty
+   milliseconds apart, and the record of the machine joins them. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.opening__lead > * {
+  animation: rise var(--dur-aperture) var(--ease-in) both;
+}
+
+.opening__lead > *:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.opening__lead > *:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.opening__lead > *:nth-child(4) {
+  animation-delay: 180ms;
 }
 
 /*
@@ -1023,7 +1172,9 @@
  */
 .discovery__window {
   position: relative;
-  width: min(100%, 440px);
+  /* The dial is 108% of this box, so the window is held back by the same
+     amount: the ring has to fit inside its column, not hang into the next. */
+  width: min(calc(100% / 1.08), 676px, calc(100vh - 200px));
   aspect-ratio: 1 / 1;
 }
 
@@ -1061,11 +1212,23 @@
   line-height: var(--lh-snug);
 }
 
-.discovery__meta {
+.opening__side {
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
   min-width: 0;
+  /* Replays whenever the subject changes: the record belongs to the machine
+     that is showing, and arrives with it. */
+  animation: rise var(--dur-aperture) var(--ease-in) both;
+}
+
+.opening__side .discovery__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.opening__side .discovery__actions .btn--primary {
+  grid-column: 1 / -1;
 }
 
 .discovery__title {
@@ -1085,25 +1248,56 @@
   margin-top: auto;
 }
 
-@media (max-width: 900px) {
-  .discovery {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 1100px) {
+  .opening__inner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     row-gap: var(--s-6);
+    align-items: start;
+    min-height: 0;
+    padding-block: var(--s-7);
+  }
+
+  .opening__lead {
+    grid-column: 1 / -1;
+  }
+
+  .opening__stage {
+    grid-column: 1;
+  }
+
+  .opening__side {
+    grid-column: 2;
   }
 }
 
-/* On a phone the headline is 48px, so the pull quote steps down with it rather
-   than competing: the sentence is the second voice on the page, not the first. */
+/* On a phone the window comes first: the machine is the reason to scroll. */
 @media (max-width: 720px) {
-  .discovery__world {
+  .opening__inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .opening__lead,
+  .opening__stage,
+  .opening__side {
+    grid-column: 1;
+  }
+
+  .opening__stage {
+    order: -1;
+  }
+
+  .opening__world {
     font-size: var(--t-24);
   }
 }
 
+/* A horizon under the stage: the first thing the machine says about itself. */
 .firstlight {
   margin: 0;
+  padding-top: var(--s-3);
   font-size: var(--t-13);
   color: var(--fg-2);
+  border-top: var(--hair) solid var(--hairline);
 }
 
 .fault {

@@ -10,20 +10,20 @@
 ✓ the index says what the world is doing — 2 machines are awake. The freshest frame arrived just now.
 ✓ the window steps to the next machine through the aperture — Field Camera → Telescope (simulation)
 ✓ sound is off until it is turned on — aria-pressed=false
-✓ the specimen page opens on the machine’s own frame — http://127.0.0.1:8790/devices/dev_3ad05737b0f4db0e
+✓ the specimen page opens on the machine’s own frame — http://127.0.0.1:8790/devices/dev_c7cc40222e104343
 ✓ letting go before the payment leaves cancels the invoice — Let go. The invoice is cancelled and nothing was charged.
 ✓ and the renter has spent nothing — 0 → 0 shannons
-✓ the travelling payment is photographed while it is in flight — 348 ms in flight · 10 frame(s) · idle → holding → paying → locked
-✓ holding the key opens the cockpit — lease_7f24b501919b62f4
+✓ the travelling payment is photographed while it is in flight — 339 ms in flight · 10 frame(s) · idle → holding → paying → locked
+✓ holding the key opens the cockpit — lease_0a094659536edca9
 ✓ the live image arrives over WebRTC — 480×270
-✓ the first-light line is measured, not asserted — You are operating a simulated telescope. 1 ms.
-✓ moving Focus is answered by the machine — 50 → 52 · Answered in 28 ms
+✓ the first-light line is measured, not asserted — You are operating a simulated telescope. <1 ms.
+✓ moving Focus is answered by the machine — 50 → 52 · Answered in 27 ms
 ✓ a plate is captured and stored — the strip shows the frame
 ✓ renewal buys a second block without dropping the machine — 120 s purchased · active
 ✓ letting go settles only the time used — settled · settled 1.2000CKB
-✓ and returns the unused seconds — returned 0.9800CKB
-✓ the ledger has the host paid and the plate counted — 22000000 shannons · 1 plate(s)
-✓ the camera lease is live before the host intervenes — lease_9ee4c60d74a02562
+✓ and returns the unused seconds — returned 0.7600CKB
+✓ the ledger has the host paid and the plate counted — 44000000 shannons · 1 plate(s)
+✓ the camera lease is live before the host intervenes — lease_539bbe7850e16d0d
 ✓ the host’s kill switch ends the lease at once — refunded
 ✓ the renter is told what happened to the money — The host ended the lease. The unused time was returned.
 ✓ nothing was settled for the killed lease — 0 shannons

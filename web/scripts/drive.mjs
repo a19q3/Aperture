@@ -177,6 +177,25 @@ const shot = async (page, name, options = {}) => {
   await page
     .waitForSelector('.discovery__window[data-covered="true"]', { state: 'detached', timeout: 5_000 })
     .catch(() => {});
+  // First light is 700 ms of blades parting over the stage, and a frame caught
+  // inside that would show an image nobody sees.
+  await page.waitForSelector('.stage__reveal', { state: 'detached', timeout: 5_000 }).catch(() => {});
+  // Entrance motion is part of the composition, so wait for it to finish. Only
+  // finite animations are waited for: the breathing of unconfirmed money is
+  // infinite, and that is the one thing a frame is supposed to catch.
+  await page
+    .waitForFunction(
+      () =>
+        document
+          .getAnimations()
+          .every(
+            (animation) =>
+              animation.playState !== 'running' || animation.effect?.getComputedTiming().iterations === Infinity,
+          ),
+      null,
+      { timeout: 5_000 },
+    )
+    .catch(() => {});
   const file = path.join(outDir, `e2e-${name}.png`);
   await page.screenshot({ path: file, fullPage: Boolean(options.fullPage) });
   return file;

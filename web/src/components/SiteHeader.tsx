@@ -7,8 +7,11 @@ import { useSound } from '../lib/sound';
 /**
  * The daylight header: the mark, three words of navigation, and the state of
  * the payment network — which is plumbing, so it is one quiet line of mono.
+ *
+ * It takes the room it is given. On the index that is the darkroom, so the first
+ * screen is one unbroken field rather than a bar above a poster.
  */
-export function SiteHeader() {
+export function SiteHeader({ room }: { room?: 'darkroom' }) {
   const { data: network } = usePoll(() => api.network(), 15000, 'network');
   const sound = useSound();
 
@@ -17,11 +20,11 @@ export function SiteHeader() {
     : null;
 
   return (
-    <header className="site-header">
+    <header className="site-header" data-room={room}>
       <div className="shell site-header__inner">
         <Link className="site-header__brand" to="/">
           <Aperture open={0} size={20} />
-          <span>Aperture</span>
+          <span className="site-header__word">Aperture</span>
         </Link>
 
         <nav className="site-header__nav" aria-label="Primary">

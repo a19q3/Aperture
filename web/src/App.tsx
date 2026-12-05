@@ -16,18 +16,21 @@ import { Host } from './pages/Host';
  * machine is yours. The room lives on <html> so the whole document — including
  * the browser chrome's theme colour — changes with it.
  */
-function useRoom(dark: boolean): void {
+function useRoom(dark: boolean, opening: boolean): void {
   useEffect(() => {
     document.documentElement.dataset.room = dark ? 'darkroom' : 'daylight';
     const theme = document.querySelector('meta[name="theme-color"]');
-    if (theme) theme.setAttribute('content', dark ? '#08080A' : '#F3F1EC');
-  }, [dark]);
+    // The index opens in the darkroom even though the document is daylight, so
+    // the browser chrome is told the truth about the first screen.
+    if (theme) theme.setAttribute('content', dark || opening ? '#08080A' : '#F3F1EC');
+  }, [dark, opening]);
 }
 
 function Shell() {
   const location = useLocation();
   const dark = location.pathname.startsWith('/cockpit');
-  useRoom(dark);
+  const opening = location.pathname === '/';
+  useRoom(dark, opening);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -38,7 +41,7 @@ function Shell() {
       <a className="skip" href="#main">
         Skip to content
       </a>
-      {dark ? null : <SiteHeader />}
+      {dark ? null : <SiteHeader room={opening ? 'darkroom' : undefined} />}
       <main id="main">
         <Routes>
           <Route path="/" element={<Explore />} />

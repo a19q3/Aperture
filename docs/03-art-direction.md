@@ -15,16 +15,32 @@ References and what we take from each:
 | [NASA Eyes](https://eyes.nasa.gov/) | Instruments as instruments; data you can steer. |
 | [Are.na](https://www.are.na/) | Editorial composition, index-like browsing, no chrome. |
 | [Bang & Olufsen](https://www.bang-olufsen.com/) | Industrial materials, warm neutrals, tactile controls. |
+| [Porsche](https://www.porsche.com/) | Sensual precision: stance and proportion before ornament; a mark that is also an instrument. |
+| [Interstellar](https://en.wikipedia.org/wiki/Interstellar_(film)) | Cinematic sublimity: a huge object in a black field, and type small enough to make it larger. |
 
-## 1. Two rooms
+## 1. Two rooms, and one dimmer
 
 The product has exactly two lighting conditions, and moving between them *is*
 the emotional beat of the product.
 
-- **Daylight (paper).** Explore, device pages, field notes, Host. Warm archival
+- **Daylight (paper).** The index's catalogue, field notes, Host. Warm archival
   paper, ink-black type, hairline rules. Reading, browsing, deciding.
 - **Darkroom (black).** The cockpit. Near-black, so the live image is the only
   light source. Operating, watching, capturing.
+
+Two places borrow the darkroom without leaving a daylight page, because a machine
+seen in daylight is a photograph and a machine seen in the dark is a window:
+
+- **The index opens in it.** The whole first screen is a dark room with one
+  machine in it, and the paper catalogue sits underneath. The cut from black to
+  paper is the page's one hard edge, and it is deliberate.
+- **The specimen page puts the machine in a dark stage**, beside the paper where
+  the decision is made.
+
+And one moment takes the daylight away. **Lights out:** pressing and holding the
+key dims the whole page in three steps — 35%, then 80%, then 94% — and only
+the key stays lit, because the key is the one thing the renter is holding.
+Letting go brings the room straight back.
 
 When a lease activates, the page irises from paper to darkroom. When it ends,
 it irises back.
@@ -72,10 +88,13 @@ right, never centred, never more than 14 words.
 - Numerals carry the hierarchy. A price is `0.02` in 32px mono with `CKB/s` in
   11px label type beside it.
 - One idea per screen. If a screen needs a sidebar, it needs two screens.
-- The index is the one page that opens on a window, so its headline is the 72px
-  step of the scale rather than the 112px poster headline the other pages keep:
-  at 1440×900 the statement, the sentence about the world and the whole lens with
-  its readouts are on the first screen. A window below the fold is not a window.
+- The index is the one page that opens on a window, so its first screen is a
+  triptych: the argument in three columns on the left, the lens in six in the
+  middle, the machine’s record in three on the right. Its headline is the 48px
+  step of the scale rather than the 112px poster the other pages keep — beside a
+  lens that large, a small sentence is the bigger gesture. At 1440×900 the whole
+  ring, hand included, is on the first screen. A window below the fold is not a
+  window.
 
 ## 5. The aperture
 
@@ -103,6 +122,13 @@ window onto a machine rather than an ornament:
 6. The host console's machine state — closed while nobody is operating the
    machine, open while there is time, closing over the last ten seconds.
 
+Around two of those apertures sits a **dial**: sixty marks hung from a hairline
+rail, and one vermilion hand. On the index the hand walks the seconds, because
+the price is a rate per second and the ring is the price list; in the cockpit’s
+meter the same object keeps only the hand and walks it as the lease is consumed.
+It is engraved around the aperture rather than drawn over it, so the image is
+never touched.
+
 Never decorative: an aperture is drawn only where a machine is being looked
 through, or waited for.
 
@@ -118,14 +144,22 @@ through, or waited for.
 - First light is the aperture opening: the blades are shut over the stage and
   open onto the live image, once, when the machine grants control. The frame
   changes behind shut blades, never in front of open ones.
-- The index's window changes subject the same way — close, swap, open — so a
+- The index’s window changes subject the same way — close, swap, open — so a
   frame is never seen changing.
+- The room assembles rather than appears: the index’s opening rises in four
+  voices sixty milliseconds apart, and the machine’s record rises again with each
+  new subject.
+- Lights out is a transition, not an animation: three fixed levels, one
+  transition each, so nothing is restarted on every frame of the hold.
+- First light is the slowest thing in the product — the blades take 700 ms to
+  part — so the image arrives rather than appears.
 - One motion repeats: money whose outcome is not yet known breathes (420ms in,
   420ms out) until the nodes confirm it, so an unconfirmed figure can never be
   mistaken for a settled one.
 - `prefers-reduced-motion`: the aperture becomes a cross-fade, the payment
-  changes the nodes instead of travelling, the index's window cuts instead of
-  closing, first light does not play at all, and nothing breathes.
+  changes the nodes instead of travelling, the index’s window cuts instead of
+  closing, first light does not play at all, nothing breathes, and the dial’s hand
+  still tells the second but arrives there without travelling.
 
 ## 7. Imagery
 
@@ -150,8 +184,8 @@ story.
 
 ## 9. Sound
 
-Off until the visitor turns it on, and then only five cues, each naming a fact
+Off until the visitor turns it on, and then only six cues, each naming a fact
 the page already shows: a payment reaching the next node, the funds locking, the
-machine answering a control, a plate being taken, and ten seconds of purchased
-time left. No ambience and no music, and no audio files — every cue is
+machine answering a control, a plate being taken, a second of purchased time
+being consumed, and ten seconds of it left. No ambience and no music, and no audio files — every cue is
 synthesised. The toggle sits in the daylight header and says on or off.

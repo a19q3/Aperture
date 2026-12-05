@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { formatCountdown, formatDuration } from '@aperture/shared';
 import { Aperture } from './Aperture';
+import { Dial } from './Dial';
 import { Label } from './Label';
 import { Money } from './Money';
 
@@ -15,6 +16,8 @@ export interface MeterProps {
   pricePerSecondShannons: string;
   /** Vermilion while the lease is live. */
   live?: boolean;
+  /** The second the dial's hand points at: seconds consumed, within the minute. */
+  second?: number;
   /** The live image, visible through the aperture. */
   through?: ReactNode;
   /** Renewal, release, auto-renew: the actions that belong to the meter. */
@@ -37,6 +40,7 @@ export function Meter({
   costShannons,
   pricePerSecondShannons,
   live = true,
+  second,
   through,
   children,
   testId,
@@ -44,15 +48,18 @@ export function Meter({
 }: MeterProps) {
   return (
     <div className={['meter', className].filter(Boolean).join(' ')}>
-      <Aperture
-        className="meter__aperture"
-        open={open}
-        tone={live ? 'signal' : 'ink'}
-        size={88}
-        label={`Lease meter: ${formatDuration(remainingMs / 1000)} of purchased time left`}
-      >
-        {through}
-      </Aperture>
+      <div className="meter__ring">
+        <Aperture
+          className="meter__aperture"
+          open={open}
+          tone={live ? 'signal' : 'ink'}
+          size={88}
+          label={`Lease meter: ${formatDuration(remainingMs / 1000)} of purchased time left`}
+        >
+          {through}
+        </Aperture>
+        <Dial className="meter__dial" second={second} />
+      </div>
 
       <div className="meter__read">
         <div className="meter__line">

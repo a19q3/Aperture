@@ -2,6 +2,8 @@ export { Aperture } from './Aperture';
 export type { ApertureProps } from './Aperture';
 export { Button } from './Button';
 export type { ButtonProps, ButtonVariant } from './Button';
+export { Dial } from './Dial';
+export type { DialProps } from './Dial';
 export { Field } from './Field';
 export type { FieldProps } from './Field';
 export { Label } from './Label';

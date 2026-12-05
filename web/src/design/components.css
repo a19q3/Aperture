@@ -329,6 +329,15 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
+/* The ring the aperture sits in, with the dial's hand outside it. */
+.meter__ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  aspect-ratio: 1 / 1;
+}
+
 .meter__read {
   display: flex;
   flex-direction: column;
@@ -624,7 +633,15 @@
 
 /* ── Site header ──────────────────────────────────────────────────────── */
 
+/* The header takes the room it is given: on the index that is the darkroom, so
+   the first screen is one unbroken field rather than a bar above a poster. */
+/* The header takes the room it is given: on the index that is the darkroom, so
+   the first screen is one unbroken field rather than a bar above a poster. The
+   colour has to be set here, or the brand inherits the page's ink and vanishes
+   against the dark. */
 .site-header {
+  color: var(--fg);
+  background: var(--bg);
   border-bottom: var(--hair) solid var(--hairline);
 }
 
@@ -707,6 +724,12 @@
   }
 }
 
+/* Nothing in the header may wrap: two words set on two lines is not a layout. */
+.site-header__link,
+.site-header__sound {
+  white-space: nowrap;
+}
+
 @media (max-width: 720px) {
   .site-header__inner {
     gap: var(--s-4);
@@ -714,5 +737,22 @@
 
   .site-header__nav {
     gap: var(--s-4);
+  }
+}
+
+/* On a narrow phone the mark carries the brand and the word goes, so the three
+   links and the sound switch keep their measure. The word is taken out of the
+   picture rather than out of the document: the link still has a name. */
+@media (max-width: 480px) {
+  .site-header__word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
   }
 }

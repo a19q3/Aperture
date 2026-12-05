@@ -22,10 +22,10 @@ nodes, the image is WebRTC, the camera is `getUserMedia`.
 | Frame | What happens | What it shows |
 |---|---|---|
 | Host | A simulated telescope and a camera go online from the agent page; the host renames the camera, places it, prices it at 0.02 CKB/s | The host side is a real form, not a fixture |
-| Index | Both machines appear with their own live frames; the window opens on one through the aperture and steps to the next; the telescope says it is a simulation, the camera does not | Availability and honesty of labelling |
+| Index | The first screen is a dark room: one live machine fills a window ringed by sixty ticks and a vermilion second hand, and the paper catalogue lies below it; the window steps to the next machine; the telescope says it is a simulation, the camera does not | Availability, scale, and honesty of labelling |
 | The key | The renter presses "Take control" and lets go before the payment leaves | The invoice is cancelled and nothing is charged |
-| Take control | Press and hold: the invoice is issued, the payment travels renter → relay → host, the funds lock, the aperture closes over the page | Escrow, and a choreographed hand-over |
-| First light | The cockpit opens on a live image; the first-light line reports a measured round trip | WebRTC media and a control channel |
+| Take control | Press and hold: the invoice is issued, the payment travels renter → relay → host, the funds lock, the aperture closes over the page and the room dims until only the key is lit | Escrow, and a choreographed hand-over |
+| First light | The cockpit opens on a live image against black; the first-light line reports a measured round trip | WebRTC media and a control channel |
 | The work | The renter moves Focus; the machine answers and the round trip is shown | Control is acknowledged by the machine, not faked |
 | The record | A plate is captured with the instrument state that produced it | Captures are kept and attributable |
 | Renewal | A second block is bought without dropping the machine | Metered leases extend |
@@ -35,7 +35,9 @@ nodes, the image is WebRTC, the camera is `getUserMedia`.
 
 The last run: **37 of 37 checks passed** (`demo-evidence/e2e.json`,
 `demo-evidence/e2e.log`), with the travelling payment photographed while it was
-in flight. The screenshots are `demo-evidence/e2e-01…14-*.png`.
+in flight. The screenshots are `demo-evidence/e2e-01…14-*.png`: the dark opening
+with its second hand, the specimen, the lights going out over the paying key,
+the black-framed cockpit, the receipt, and the two phone frames.
 
 A second, protocol-level verification plays both ends of the wire with Node
 WebSockets and exercises the parts a browser cannot reach on demand — refusal
@@ -132,9 +134,10 @@ What is verified on testnet:
   measured first light, a plate in the public field notes, renewal, settlement
   with a pro-rata refund, the host's kill switch, the key locked without a
   renter token and live with one, the host page reading this renter's own
-  ledger, the index opening on one live machine and saying what the world is
-  doing, the window stepping to the next machine through the aperture, sound
-  off until it is turned on, the host console's aperture, and no page errors
+  ledger, the index opening in a dark room on one live machine and saying what
+  the world is doing, the window stepping to the next machine through the
+  aperture, the room dimming while the key is held, sound off until it is
+  turned on, the host console's aperture, and no page errors
   on either side.
 
 `demo-evidence/testnet-profile.log` is the earlier probe from before the nodes
@@ -197,9 +200,12 @@ where the lease is enforced.
 **The aperture is the lease.** One eight-blade iris is the brand mark, the
 "Take control" control, the hand-over between the paper room and the darkroom,
 and the lease timer: it opens when the payment locks, closes as the time runs
-out, re-opens on renewal. Taking control is a press and a hold — the invoice is
+out, re-opens on renewal. Around it sits a ring of sixty ticks and one vermilion
+second hand: on the index it keeps real time, in the cockpit it counts the
+seconds you have bought. Taking control is a press and a hold — the invoice is
 issued on the press, the payment leaves after 0.7 s of holding, and letting go
-before the funds lock cancels the invoice.
+before the funds lock cancels the invoice; while the key is held the room dims
+in three steps until only the key is still lit.
 
 **Machines are adapters.** An adapter publishes a manifest — media, controls,
 telemetry, pricing — and implements `start`, `applyControl`, `capture` and
@@ -226,8 +232,8 @@ demo-evidence/  what the two verification scripts wrote
   built now, and how it earns.
 - [`docs/02-storyboard.md`](docs/02-storyboard.md) — every frame of both
   journeys, including the one where it goes wrong.
-- [`docs/03-art-direction.md`](docs/03-art-direction.md) — two rooms, the
-  palette, the type, the aperture, the voice.
+- [`docs/03-art-direction.md`](docs/03-art-direction.md) — two rooms and a
+  dimmer, the palette, the type, the aperture and its dial, the voice.
 - [`docs/04-architecture.md`](docs/04-architecture.md) — the lease state
   machine, the REST and WebSocket contracts, storage, configuration.
 - [`docs/05-fiber-payments.md`](docs/05-fiber-payments.md) — the payment plane,

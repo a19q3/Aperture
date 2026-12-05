@@ -15,8 +15,17 @@ Two journeys: the **renter** (seven frames) and the **host** (four frames).
 
 *Evening. A laptop. Nothing urgent.*
 
-A warm paper-coloured page. One line at the top: **The world is closer than you
-think.** Below it, a table of instruments, like the contents page of a journal.
+The page opens in the dark. Not a poster above a table: a room, with one machine
+in it.
+
+Three columns. On the left, the argument — *The world is closer than you think.*
+— and, in serif italic, what the world is doing right now. In the middle, the
+lens: one machine, live, seen through the aperture, as large as the screen
+allows. Around it a rail of sixty marks and one vermilion hand that walks them
+once a minute — time here is sold by the second, so the ring is the price list.
+On the right, the machine’s record.
+
+Underneath, a table of instruments, like the contents page of a journal.
 
 ```
 01  Field Camera            Shanghai            camera      0.02 CKB/s   41 ms   ● available
@@ -28,23 +37,19 @@ think.** Below it, a table of instruments, like the contents page of a journal.
 Each row has a live preview that refreshes every two seconds: a dim room, a
 strip of sky, a rover's-eye view of sand. Row 02 is a simulation and says so.
 
-Above the table, one sentence in serif italic says what the world is doing
-right now: *Three machines are awake. One is in use right now. The freshest
-frame arrived just now.*
+The machine’s record is the same data as the rows below it, at the size of a
+photograph: price, latency, the age of its frame, when it was last heard from,
+status, and the caption of its most recent plate quoted in the same serif as the
+field log. **Previous** and **Next** walk the index; stepping closes the blades
+over the frame that is showing and opens them on the next one, and the record
+rises again with the new machine.
 
-Then the window. One machine, large and live, seen through the aperture: its
-frame is clipped to the housing ring, and beside it sit its price, its latency,
-the age of its frame, when it was last heard from, and its status — with
-Previous and Next to walk the index. Stepping closes the blades over the frame
-that is showing and opens them on the next one. Underneath, the caption of the
-machine's most recent plate is quoted in the same serif as the field log. It is
-the same data as the rows below it, at the size of a photograph.
+At 1440×900 the whole ring, hand included, is there on arrival — nobody scrolls
+to find the first live image.
 
-The statement is set on one line, so that on a 1440×900 screen the whole circle
-is there on arrival — nobody scrolls to find the first live image.
-
-**Feeling:** curiosity, the way a good bookshop feels. Not a store, not a
-dashboard — an index of things that exist.
+**Feeling:** awe, then curiosity. A dark room with something alive in it, and then
+the calm of a catalogue. Not a store, not a dashboard — an index of things that
+exist.
 
 **System:** `GET /api/devices`, preview frames from the agents.
 
@@ -77,9 +82,14 @@ payment will take — `renter → relay → host` — with the fee, `0.0024 CKB`
 
 They press and **hold**.
 
+The room goes down. The page dims in three steps as the commitment deepens — a
+third of the way at the press, most of the way when the payment leaves, almost
+all of it when the funds lock — and only the key stays lit. Everything else falls
+away, including the machine: the renter is holding one thing.
+
 While they hold, a hairline travels the route: the payment leaves their wallet,
 hops the relay, arrives at the host. A caption counts the hops. If they let go
-early, it stops and nothing is charged.
+early, the lights come straight back, it stops, and nothing is charged.
 
 **Feeling:** anticipation, and the weight of a deliberate act. You do not rent a
 machine by accident.
@@ -93,10 +103,11 @@ invoice), `POST /api/leases/:id/pay`.
 
 *The payment locks.*
 
-The page irises from paper to darkroom. The stage is black, and then the
-machine's own aperture — the same object as the meter — is shut over it and
-opens. Through the blades the live image arrives: a room in Shanghai, slightly
-overexposed, unmistakably *somewhere else*.
+The page irises from paper to darkroom. The stage is a black field with no frame
+around it, and then the machine’s own aperture — the same object as the meter —
+is shut over it and opens, slowly: seven hundred milliseconds, the slowest thing
+in the product. Through the blades the live image arrives: a room in Shanghai,
+slightly overexposed, unmistakably *somewhere else*.
 
 One line appears under the image, set in mono:
 
@@ -145,6 +156,9 @@ A plate is added to the camera's field log: number, image, caption in serif
 italic, timestamp, and the instrument state at that instant — zoom 3.2×, torch
 on, exposure −0.7. It is theirs, and it is also part of the machine's public
 record.
+
+Out in the field notes, the newest plate is the frontispiece: it takes the full
+measure of the page, frame on the left and the record on the right.
 
 **Feeling:** authorship, and membership in a small club of people who have used
 this machine.

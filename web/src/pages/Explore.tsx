@@ -2,20 +2,24 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatRelative, type Capture, type Device, type DeviceKind } from '@aperture/shared';
 import { LivePreview } from '../components/LivePreview';
 import { PageNote } from '../components/PageNote';
-import { Aperture, Button, Label, Latency, Money, Rule, StatusDot, Table, type TableColumn } from '../design';
+import { Aperture, Button, Dial, Label, Latency, Money, Rule, StatusDot, Table, type TableColumn } from '../design';
 import { api } from '../lib/api';
 import { saysSimulation } from '../lib/format';
-import { usePoll, useReducedMotion } from '../lib/hooks';
+import { useInterval, usePoll, useReducedMotion } from '../lib/hooks';
 
 /**
  * Frame 1 — The Index, and the window above it.
  *
- * The table is the contents page of a journal. Above it sits one window: a
- * single machine, large and live, seen through the aperture. Stepping to the
- * next machine closes the blades over the frame that is showing and opens them
- * on the next one, and a line of serif type says what the world is doing right
- * now. Moving through the index moves the window; nothing else on the page
- * moves, and nothing moves for its own sake.
+ * The page opens in the dark. One machine is live inside an aperture large
+ * enough to fill the first screen, ringed by sixty marks and a hand that walks
+ * them: time on a machine is sold by the second, so the ring is the price list.
+ * Stepping to the next machine closes the blades over the frame that is
+ * showing and opens them on the next one, and a line of serif type says what
+ * the world is doing right now.
+ *
+ * Below, on paper, the table is the contents page of a journal. Moving through
+ * the index moves the window; nothing else on the page moves, and nothing
+ * moves for its own sake.
  */
 
 interface Row {
@@ -196,6 +200,10 @@ export function Explore() {
   const [subjectId, setSubjectId] = useState<string | null>(null);
   const reduced = useReducedMotion();
 
+  /** The hand on the window's ring. The price is a rate per second, so the ring tells seconds. */
+  const [second, setSecond] = useState(() => new Date().getSeconds());
+  useInterval(() => setSecond(new Date().getSeconds()), 1000);
+
   const devices = useMemo(() => {
     const list = [...(data ?? [])];
     list.sort((a, b) => {
@@ -244,20 +252,136 @@ export function Explore() {
 
   const plate = shown ? latestPlate.get(shown.id) ?? null : null;
 
-  return (
-    <div className="page">
-      <div className="shell">
-        <header className="masthead masthead--index">
-          <Label as="p">
-            Index of instruments · {devices.length} listed · {online} available
-          </Label>
-          <h1 className="t-display masthead__title">The world is closer than you think.</h1>
-          <p className="t-lead measure">
-            Rent time on a real machine, by the second. Your payment is held until the machine answers.
-          </p>
-        </header>
+  /** With nothing listed there is no window to open, so the page falls back to paper. */
+  const listed = devices.length > 0;
 
-        <Rule weight="ink" />
+  return (
+    <div className="page page--index">
+      {listed ? (
+        <section className="opening" data-room="darkroom" aria-label="A machine, live">
+          <div className="shell opening__inner">
+            <div className="opening__lead">
+              <Label as="p">
+                Index of instruments · {devices.length} listed · {online} available
+              </Label>
+              <h1 className="t-h2 opening__title">The world is closer than you think.</h1>
+              <p className="t-body opening__lede">
+                Rent time on a real machine, by the second. Your payment is held until the machine answers.
+              </p>
+              <p className="opening__world" data-testid="world-state">
+                {worldState(devices)}
+              </p>
+            </div>
+
+            <div className="opening__stage">
+              {shown ? (
+                <div className="discovery__window" data-covered={covered ? 'true' : undefined}>
+                  <LivePreview key={shown.id} device={shown} testId={'discovery-' + shown.id} />
+                  <Aperture className="discovery__aperture" open={covered ? 0 : 1} size="100%" />
+                  <Dial className="discovery__dial" ticks={60} second={second} />
+                </div>
+              ) : null}
+            </div>
+
+            {shown ? (
+              <div className="opening__side" key={shown.id}>
+                <Label as="p">
+                  Now showing · {String(position + 1).padStart(2, '0')} of {String(visible.length).padStart(2, '0')}
+                </Label>
+                <h2 className="t-h2 discovery__title">{shown.manifest.name}</h2>
+                <p className="t-small discovery__line">
+                  {shown.manifest.place.label} · {shown.manifest.kind}
+                  {shown.manifest.simulation && !saysSimulation(shown.manifest.name) ? ' · Simulation' : ''}
+                </p>
+                {plate ? (
+                  <figure className="discovery__plate">
+                    <blockquote className="discovery__quote">
+                      “{plate.caption.trim() || 'Plate ' + plate.plate}”
+                    </blockquote>
+                    <figcaption className="t-label">Last plate · {formatRelative(plate.capturedAt)}</figcaption>
+                  </figure>
+                ) : null}
+
+                <dl className="facts facts--list">
+                  <div className="fact">
+                    <dt>
+                      <Label as="span">Price</Label>
+                    </dt>
+                    <dd>
+                      <Money shannons={shown.pricing.pricePerSecondShannons} unit="CKB/s" size="sm" />
+                    </dd>
+                  </div>
+                  <div className="fact">
+                    <dt>
+                      <Label as="span">Latency</Label>
+                    </dt>
+                    <dd>
+                      <Latency ms={shown.stats.medianLatencyMs} />
+                    </dd>
+                  </div>
+                  <div className="fact">
+                    <dt>
+                      <Label as="span">Frame</Label>
+                    </dt>
+                    <dd className="t-mono">{shown.previewUpdatedAt ? formatRelative(shown.previewUpdatedAt) : '—'}</dd>
+                  </div>
+                  <div className="fact">
+                    <dt>
+                      <Label as="span">Last seen</Label>
+                    </dt>
+                    <dd className="t-mono">{shown.lastSeenAt ? formatRelative(shown.lastSeenAt) : '—'}</dd>
+                  </div>
+                  <div className="fact">
+                    <dt>
+                      <Label as="span">Status</Label>
+                    </dt>
+                    <dd>
+                      <StatusDot status={shown.status} />
+                    </dd>
+                  </div>
+                </dl>
+
+                <div className="discovery__actions">
+                  <Button variant="primary" to={'/devices/' + shown.id} data-testid="discovery-open">
+                    Look at this machine
+                  </Button>
+                  <Button onClick={() => step(-1)} disabled={visible.length < 2} data-testid="discovery-prev">
+                    Previous
+                  </Button>
+                  <Button onClick={() => step(1)} disabled={visible.length < 2} data-testid="discovery-next">
+                    Next
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      <div className="shell">
+        {listed ? (
+          <header className="section-head catalogue__head">
+            <Label as="p">Instruments</Label>
+            <p className="t-lead measure">
+              Every machine listed on Aperture, with what it costs and how far away it is. Take a row, or step the
+              window above.
+            </p>
+          </header>
+        ) : (
+          <>
+            <header className="masthead masthead--index">
+              <Label as="p">
+                Index of instruments · {devices.length} listed · {online} available
+              </Label>
+              <h1 className="t-display masthead__title">The world is closer than you think.</h1>
+              <p className="t-lead measure">
+                Rent time on a real machine, by the second. Your payment is held until the machine answers.
+              </p>
+            </header>
+
+            <Rule weight="ink" />
+          </>
+        )}
 
         {error && !data ? (
           <PageNote label="Index" action={<Button onClick={refresh}>Try again</Button>}>
@@ -278,97 +402,6 @@ export function Explore() {
           </PageNote>
         ) : (
           <>
-            <p className="discovery__world" data-testid="world-state">
-              {worldState(devices)}
-            </p>
-
-            {shown ? (
-              <section className="discovery" aria-label="A machine, live" data-testid="discovery">
-                <div className="discovery__stage">
-                  <div className="discovery__window" data-covered={covered ? 'true' : undefined}>
-                    <LivePreview key={shown.id} device={shown} testId={`discovery-${shown.id}`} />
-                    <Aperture className="discovery__aperture" open={covered ? 0 : 1} size="100%" />
-                  </div>
-                </div>
-
-                <div className="discovery__meta">
-                  <Label as="p">
-                    Now showing · {String(position + 1).padStart(2, '0')} of {String(visible.length).padStart(2, '0')}
-                  </Label>
-                  <h2 className="t-h2 discovery__title">{shown.manifest.name}</h2>
-                  <p className="t-small discovery__line">
-                    {shown.manifest.place.label} · {shown.manifest.kind}
-                    {shown.manifest.simulation && !saysSimulation(shown.manifest.name) ? ' · Simulation' : ''}
-                  </p>
-                  {plate ? (
-                    <figure className="discovery__plate">
-                      <blockquote className="discovery__quote">
-                        “{plate.caption.trim() || `Plate ${plate.plate}`}”
-                      </blockquote>
-                      <figcaption className="t-label">
-                        Last plate · {formatRelative(plate.capturedAt)}
-                      </figcaption>
-                    </figure>
-                  ) : null}
-
-                  <dl className="facts">
-                    <div className="fact">
-                      <dt>
-                        <Label as="span">Price</Label>
-                      </dt>
-                      <dd>
-                        <Money shannons={shown.pricing.pricePerSecondShannons} unit="CKB/s" size="sm" />
-                      </dd>
-                    </div>
-                    <div className="fact">
-                      <dt>
-                        <Label as="span">Latency</Label>
-                      </dt>
-                      <dd>
-                        <Latency ms={shown.stats.medianLatencyMs} />
-                      </dd>
-                    </div>
-                    <div className="fact">
-                      <dt>
-                        <Label as="span">Frame</Label>
-                      </dt>
-                      <dd className="t-mono">
-                        {shown.previewUpdatedAt ? formatRelative(shown.previewUpdatedAt) : '—'}
-                      </dd>
-                    </div>
-                    <div className="fact">
-                      <dt>
-                        <Label as="span">Last seen</Label>
-                      </dt>
-                      <dd className="t-mono">
-                        {shown.lastSeenAt ? formatRelative(shown.lastSeenAt) : '—'}
-                      </dd>
-                    </div>
-                    <div className="fact">
-                      <dt>
-                        <Label as="span">Status</Label>
-                      </dt>
-                      <dd>
-                        <StatusDot status={shown.status} />
-                      </dd>
-                    </div>
-                  </dl>
-
-                  <div className="discovery__actions">
-                    <Button variant="primary" to={`/devices/${shown.id}`} data-testid="discovery-open">
-                      Look at this machine
-                    </Button>
-                    <Button onClick={() => step(-1)} disabled={visible.length < 2} data-testid="discovery-prev">
-                      Previous
-                    </Button>
-                    <Button onClick={() => step(1)} disabled={visible.length < 2} data-testid="discovery-next">
-                      Next
-                    </Button>
-                  </div>
-                </div>
-              </section>
-            ) : null}
-
             <nav className="filter" aria-label="Filter by kind">
               {KINDS.filter((entry) => entry.id === 'all' || (counts.get(entry.id) ?? 0) > 0).map((entry) => (
                 <button
@@ -394,7 +427,7 @@ export function Explore() {
                 columns={COLUMNS}
                 rows={rows}
                 rowKey={(row) => row.device.id}
-                rowHref={(row) => `/devices/${row.device.id}`}
+                rowHref={(row) => '/devices/' + row.device.id}
                 rowLabel={(row) => `${row.device.manifest.name}, ${row.device.manifest.place.label}`}
                 rowTestId={(row) => `row-${row.device.id}`}
                 onRowEnter={(row) => setSubjectId(row.device.id)}

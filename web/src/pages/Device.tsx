@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useParams } from 'react-router-dom';
 import { formatDuration, type Capture, type Lease, type RoutePreview } from '@aperture/shared';
 import { AutoRenew } from '../components/AutoRenew';
@@ -310,6 +310,13 @@ export function DevicePage() {
 
   const { manifest, pricing, stats } = device;
   const canLease = device.status === 'available';
+  /**
+   * The key must not vanish from under a press. The machine stops being available
+   * the moment its invoice exists, so a device poll landing inside the hold would
+   * otherwise take the key away mid-press — and with it the renter's ability to
+   * let go and cancel. While a press is in flight the key stays.
+   */
+  const showKey = canLease || hold !== 'idle';
   const routeMissing = quote.data !== null && quote.data.route === null && shownRoute === null;
   const fieldLog = [...(detail.data?.fieldLog ?? [])].sort((a, b) => b.capturedAt - a.capturedAt);
 
@@ -317,6 +324,9 @@ export function DevicePage() {
   // payment, and is fully open the moment the funds lock.
   const apertureOpen =
     hold === 'idle' ? 0 : hold === 'holding' ? 0.02 + 0.1 * holdProgress : hold === 'paying' ? Math.max(0.12, travel) : 1;
+  // The room goes down as the commitment deepens, and comes back the moment the
+  // press is released. Only the key stays lit.
+  const lights = hold === 'holding' ? 0.35 : hold === 'paying' ? 0.8 : hold === 'locked' ? 0.94 : 0;
   const holdLabel =
     hold === 'holding'
       ? 'Keep holding'
@@ -336,9 +346,11 @@ export function DevicePage() {
 
   return (
     <div className="page">
+      <div className="lights" style={{ '--lights': lights } as CSSProperties} aria-hidden="true" />
+
       <div className="shell">
         <div className="specimen">
-          <section className="specimen__stage" aria-label="Live preview">
+          <section className="specimen__stage" data-room="darkroom" aria-label="Live preview">
             <LivePreview device={device} fit="contain" className="preview--plate" testId="device-preview" />
             <div className="specimen__caption">
               <StatusDot status={device.status} testId="device-status" />
@@ -366,7 +378,7 @@ export function DevicePage() {
               <p className="t-small">Your payment is held until the machine answers.</p>
             </div>
 
-            {canLease ? (
+            {showKey ? (
               <div className="key">
                 <div className="duration" role="radiogroup" aria-label="How long">
                   {durations.map((option) => (
@@ -440,7 +452,7 @@ export function DevicePage() {
                   className="hold"
                   data-phase={hold}
                   data-testid="take-control"
-                  disabled={!canLease || routeMissing || quote.error != null || !token}
+                  disabled={(!canLease && hold === 'idle') || routeMissing || quote.error != null || !token}
                   aria-label="Take control. Press and hold."
                   onPointerDown={(event) => {
                     event.currentTarget.setPointerCapture(event.pointerId);
@@ -466,7 +478,7 @@ export function DevicePage() {
                   <Aperture
                     className="hold__aperture"
                     open={apertureOpen}
-                    size={176}
+                    size={220}
                     tone={hold === 'idle' ? 'ink' : 'signal'}
                     animate={hold === 'idle' || hold === 'locked'}
                     label={`${holdLabel}. ${holdHint}`}

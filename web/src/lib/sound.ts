@@ -4,10 +4,10 @@ import { useSyncExternalStore } from 'react';
  * Sound, off until the visitor turns it on.
  *
  * The art direction allows motion only when it explains something; sound gets
- * the same rule. There are five cues and each one names a fact the page already
+ * the same rule. There are six cues and each one names a fact the page already
  * shows: a payment reaching the next node, the funds locking, the machine
- * answering a control, a plate being taken, and ten seconds of purchased time
- * left. Nothing plays for ambience.
+ * answering a control, a plate being taken, a second of purchased time being
+ * consumed, and ten seconds of it left. Nothing plays for ambience.
  *
  * Every cue is synthesised with WebAudio, so there are no audio files to ship
  * and nothing to preload. The context is created inside the click that turns
@@ -16,7 +16,7 @@ import { useSyncExternalStore } from 'react';
 
 const KEY = 'aperture.sound';
 
-export type Cue = 'hop' | 'lock' | 'ack' | 'shutter' | 'low';
+export type Cue = 'hop' | 'lock' | 'ack' | 'shutter' | 'tick' | 'low';
 
 let enabled = false;
 let context: AudioContext | null = null;
@@ -110,6 +110,11 @@ export function cue(name: Cue): void {
     case 'shutter':
       tone(now, 210, 70, 0.06, 'triangle');
       tone(now + 0.06, 1400, 22, 0.02);
+      break;
+    // A second of purchased time, consumed. Barely there on purpose: it is
+    // heard once a second for as long as the lease runs.
+    case 'tick':
+      tone(now, 2400, 12, 0.012, 'triangle');
       break;
     case 'low':
       tone(now, 440, 180, 0.04);
