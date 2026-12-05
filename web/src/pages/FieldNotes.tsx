@@ -59,7 +59,7 @@ export function FieldNotes() {
           </PageNote>
         ) : (
           <div className="plates">
-            {plates.map((capture) => {
+            {plates.map((capture, index) => {
               const device = byId.get(capture.deviceId);
               return (
                 <Plate
@@ -68,6 +68,7 @@ export function FieldNotes() {
                   imageUrl={api.captureImageUrl(capture.id)}
                   state={formatState(device?.manifest, capture.telemetry, 6)}
                   deviceName={device?.manifest.name ?? shortHash(capture.deviceId, 10, 4)}
+                  priority={index === 0}
                   onOpen={() => setOpenPlate(capture)}
                 />
               );

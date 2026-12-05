@@ -196,6 +196,26 @@ const shot = async (page, name, options = {}) => {
       { timeout: 5_000 },
     )
     .catch(() => {});
+  // A loaded image is not yet a painted one: with lazy loading and async
+  // decoding a plate can report its natural size and still be blank for a
+  // frame or two. Evidence waits for the decode, not for the download.
+  await page
+    .evaluate(
+      () =>
+        Promise.all(
+          [...document.images].map((img) =>
+            img.complete && img.naturalWidth > 0
+              ? Promise.race([
+                  img.decode().catch(() => {}),
+                  new Promise((resolve) => {
+                    setTimeout(resolve, 3_000);
+                  }),
+                ])
+              : null,
+          ),
+        ),
+    )
+    .catch(() => {});
   const file = path.join(outDir, `e2e-${name}.png`);
   await page.screenshot({ path: file, fullPage: Boolean(options.fullPage) });
   return file;
