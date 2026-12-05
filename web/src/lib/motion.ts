@@ -1,0 +1,92 @@
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
+
+/**
+ * Choreography, with two rules the product already keeps.
+ *
+ * One: motion answers to state. Every timeline here is built from what the
+ * server said — a machine's frame, its status — and is thrown away when the
+ * page that owns it goes away.
+ *
+ * Two: a photograph is evidence. `data-motion` on <html> says whether a
+ * choreography is in flight, so a screenshot can wait for it instead of
+ * catching a page mid-entrance.
+ */
+
+let active = 0;
+
+function begin(): void {
+  active += 1;
+  document.documentElement.dataset.motion = 'running';
+}
+
+function end(): void {
+  active = Math.max(0, active - 1);
+  if (active === 0) document.documentElement.dataset.motion = 'settled';
+}
+
+export function reducedMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** Only a tween that has started counts: one waiting on a scroll never does. */
+export function track<T extends gsap.core.Animation>(animation: T): T {
+  let started = false;
+  let finished = false;
+  animation.eventCallback('onStart', () => {
+    if (started) return;
+    started = true;
+    begin();
+  });
+  const done = (): void => {
+    if (!started || finished) return;
+    finished = true;
+    end();
+  };
+  animation.eventCallback('onComplete', done);
+  animation.eventCallback('onInterrupt', done);
+  return animation;
+}
+
+/** A one-shot entrance, built in a context so it reverts as a whole. */
+export function entrance(scope: HTMLElement, build: (timeline: gsap.core.Timeline) => void): () => void {
+  document.documentElement.dataset.motion = 'settled';
+  if (reducedMotion()) return () => {};
+  const context = gsap.context(() => {
+    const timeline = gsap.timeline({ defaults: { ease: 'expo.out', duration: 1.1 } });
+    build(timeline);
+    track(timeline);
+  }, scope);
+  return () => context.revert();
+}
+
+/** Reveal on scroll, once. Nothing is hidden that has not been reached. */
+export function reveals(scope: HTMLElement, selector: string): () => void {
+  if (reducedMotion()) return () => {};
+  const context = gsap.context(() => {
+    for (const element of gsap.utils.toArray<HTMLElement>(selector)) {
+      const tween = gsap.from(element, { opacity: 0, y: 36, duration: 0.9, ease: 'expo.out', paused: true });
+      track(tween);
+      ScrollTrigger.create({ trigger: element, start: 'top 92%', once: true, onEnter: () => tween.play() });
+    }
+  }, scope);
+  return () => context.revert();
+}
+
+/** The hero frame moves a little slower than the page does. */
+export function parallax(scope: HTMLElement, selector: string): () => void {
+  if (reducedMotion()) return () => {};
+  const context = gsap.context(() => {
+    const element = scope.querySelector<HTMLElement>(selector);
+    if (!element) return;
+    gsap.to(element, {
+      yPercent: 10,
+      scale: 1.05,
+      ease: 'none',
+      scrollTrigger: { trigger: scope, start: 'top top', end: 'bottom top', scrub: true },
+    });
+  }, scope);
+  return () => context.revert();
+}

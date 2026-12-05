@@ -180,6 +180,29 @@ const shot = async (page, name, options = {}) => {
   // First light is 700 ms of blades parting over the stage, and a frame caught
   // inside that would show an image nobody sees.
   await page.waitForSelector('.stage__reveal', { state: 'detached', timeout: 5_000 }).catch(() => {});
+  // The index reveals its sections on scroll, so a full-page frame has to be
+  // reached the way a visitor reaches it: down the page, then back to the top.
+  // Without this everything below the fold is still at opacity 0 and the
+  // evidence would show a page nobody sees.
+  if (options.fullPage) {
+    await page
+      .evaluate(async () => {
+        const step = Math.max(320, Math.round(window.innerHeight * 0.8));
+        for (let y = 0; y <= document.documentElement.scrollHeight; y += step) {
+          window.scrollTo(0, y);
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        }
+        window.scrollTo(0, 0);
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      })
+      .catch(() => {});
+  }
+  // A page that is still assembling is not evidence of what a visitor sees, and
+  // motion.ts says so on <html>: the attribute is 'running' while a choreography
+  // is in flight.
+  await page
+    .waitForFunction(() => document.documentElement.dataset.motion !== 'running', null, { timeout: 10_000 })
+    .catch(() => {});
   // Entrance motion is part of the composition, so wait for it to finish. Only
   // finite animations are waited for: the breathing of unconfirmed money is
   // infinite, and that is the one thing a frame is supposed to catch.

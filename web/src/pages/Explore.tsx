@@ -1,25 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { formatRelative, type Capture, type Device, type DeviceKind } from '@aperture/shared';
+import { Horizon } from '../components/Horizon';
 import { LivePreview } from '../components/LivePreview';
 import { PageNote } from '../components/PageNote';
-import { Aperture, Button, Dial, Label, Latency, Money, Rule, StatusDot, Table, type TableColumn } from '../design';
+import { Aperture, Button, Label, Latency, Money, Rule, StatusDot, Table, type TableColumn } from '../design';
 import { api } from '../lib/api';
 import { saysSimulation } from '../lib/format';
-import { useInterval, usePoll, useReducedMotion } from '../lib/hooks';
+import { usePoll, useReducedMotion } from '../lib/hooks';
+import { entrance, parallax, reveals } from '../lib/motion';
 
 /**
- * Frame 1 — The Index, and the window above it.
+ * Frame 1 — The Index, rebuilt from first principles.
  *
- * The page opens in the dark. One machine is live inside an aperture large
- * enough to fill the first screen, ringed by sixty marks and a hand that walks
- * them: time on a machine is sold by the second, so the ring is the price list.
- * Stepping to the next machine closes the blades over the frame that is
- * showing and opens them on the next one, and a line of serif type says what
- * the world is doing right now.
+ * The page opens in the dark on a machine that is live right now: its own
+ * frame, full bleed, behind an aperture that shuts over the world when the
+ * subject changes. Under it, the frontiers a visitor can choose between, the
+ * network as a horizon of real lights, the machines themselves, and only then
+ * the complete index with what everything costs.
  *
- * Below, on paper, the table is the contents page of a journal. Moving through
- * the index moves the window; nothing else on the page moves, and nothing
- * moves for its own sake.
+ * Curiosity first, the price list last. Nothing on the page is invented: every
+ * frame is a machine's own, every number is one the server reported, and a
+ * frontier with no machines says so.
  */
 
 interface Row {
@@ -33,6 +35,34 @@ const KINDS: Array<{ id: 'all' | DeviceKind; label: string }> = [
   { id: 'telescope', label: 'Telescopes' },
   { id: 'robot', label: 'Robots' },
   { id: 'microscope', label: 'Microscopes' },
+];
+
+/** What a kind of machine is for, in the words a visitor would use. */
+const FRONTIERS: Array<{ kind: DeviceKind; title: string; label: string; blurb: string }> = [
+  {
+    kind: 'telescope',
+    title: 'Beyond Earth',
+    label: 'Telescopes',
+    blurb: 'Instruments pointed at the sky, operated by strangers.',
+  },
+  {
+    kind: 'camera',
+    title: 'Remote places',
+    label: 'Cameras',
+    blurb: 'A window onto somewhere you are not.',
+  },
+  {
+    kind: 'robot',
+    title: 'Remote bodies',
+    label: 'Robots',
+    blurb: 'Machines that move where you cannot.',
+  },
+  {
+    kind: 'microscope',
+    title: 'Invisible worlds',
+    label: 'Microscopes',
+    blurb: 'What is too small to see, made large.',
+  },
 ];
 
 /** Machines that can be leased first; the index does not reshuffle otherwise. */
@@ -199,10 +229,8 @@ export function Explore() {
   /** Which machine the window is on. Null means the first of the visible list. */
   const [subjectId, setSubjectId] = useState<string | null>(null);
   const reduced = useReducedMotion();
-
-  /** The hand on the window's ring. The price is a rate per second, so the ring tells seconds. */
-  const [second, setSecond] = useState(() => new Date().getSeconds());
-  useInterval(() => setSecond(new Date().getSeconds()), 1000);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const heroRef = useRef<HTMLElement>(null);
 
   const devices = useMemo(() => {
     const list = [...(data ?? [])];
@@ -255,36 +283,85 @@ export function Explore() {
   /** With nothing listed there is no window to open, so the page falls back to paper. */
   const listed = devices.length > 0;
 
+  /** How many of the four kinds have something listed, said in words. */
+  const listedKinds = FRONTIERS.filter((frontier) => (counts.get(frontier.kind) ?? 0) > 0).length;
+  const frontiersLede =
+    listedKinds === 0
+      ? 'Four kinds of machine. None of them has an instrument listed yet.'
+      : listedKinds === FRONTIERS.length
+        ? 'Four kinds of machine, and every one of them has instruments listed right now.'
+        : 'Four kinds of machine. ' +
+          (listedKinds === 1 ? 'One of them has' : listedKinds + ' of them have') +
+          ' instruments listed right now; the others are waiting for somebody to plug one in.';
+
+  // The hero assembles rather than appears, and its frame drifts a little
+  // slower than the page. Both are thrown away when the page goes away.
+  useEffect(() => {
+    const scope = heroRef.current;
+    if (!scope) return;
+    const stopEntrance = entrance(scope, (timeline) => {
+      timeline
+        .from('.hero__eyebrow', { opacity: 0, y: 14, duration: 0.8 })
+        .from('.hero__title', { opacity: 0, y: 46, duration: 1.3 }, '-=0.55')
+        .from('.hero__lede', { opacity: 0, y: 26, duration: 1 }, '-=0.95')
+        .from('.hero__world', { opacity: 0, y: 20, duration: 0.9 }, '-=0.85')
+        .from('.hero__actions', { opacity: 0, y: 20, duration: 0.9 }, '-=0.8')
+        .from('.hero__card', { opacity: 0, y: 34, duration: 1.1 }, '-=1');
+    });
+    const stopParallax = parallax(scope, '.hero__frame');
+    return () => {
+      stopEntrance();
+      stopParallax();
+    };
+  }, [listed]);
+
+  useEffect(() => {
+    const scope = pageRef.current;
+    if (!scope) return;
+    return reveals(scope, '.reveal');
+  }, [devices.length]);
+
+  const chooseFrontier = (next: DeviceKind): void => {
+    setKind(next);
+    document.getElementById('index')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  };
+
   return (
-    <div className="page page--index">
-      {listed ? (
-        <section className="opening" data-room="darkroom" aria-label="A machine, live">
-          <div className="shell opening__inner">
-            <div className="opening__lead">
-              <Label as="p">
-                Index of instruments · {devices.length} listed · {online} available
-              </Label>
-              <h1 className="t-h2 opening__title">The world is closer than you think.</h1>
-              <p className="t-body opening__lede">
-                Rent time on a real machine, by the second. Your payment is held until the machine answers.
+    <div className="page page--index" ref={pageRef}>
+      {listed && shown ? (
+        <section className="hero" data-room="darkroom" aria-label="A machine, live" ref={heroRef}>
+          <div className="hero__frame">
+            <div className="discovery__window hero__window" data-covered={covered ? 'true' : undefined}>
+              <LivePreview key={shown.id} device={shown} testId={'discovery-' + shown.id} fit="cover" />
+              <Aperture className="discovery__aperture" open={covered ? 0 : 1} size="260vmax" />
+            </div>
+            <span className="hero__scrim" aria-hidden="true" />
+          </div>
+
+          <div className="shell hero__inner">
+            <div className="hero__lead">
+              <p className="hero__eyebrow">
+                <Label as="span">
+                  Aperture · {devices.length} listed · {online} available
+                </Label>
               </p>
-              <p className="opening__world" data-testid="world-state">
+              <h1 className="t-display hero__title">Reality is within reach.</h1>
+              <p className="t-lead hero__lede">
+                Explore distant worlds. Take control of extraordinary machines.
+              </p>
+              <p className="hero__world" data-testid="world-state">
                 {worldState(devices)}
               </p>
-            </div>
-
-            <div className="opening__stage">
-              {shown ? (
-                <div className="discovery__window" data-covered={covered ? 'true' : undefined}>
-                  <LivePreview key={shown.id} device={shown} testId={'discovery-' + shown.id} spill />
-                  <Aperture className="discovery__aperture" open={covered ? 0 : 1} size="100%" />
-                  <Dial className="discovery__dial" ticks={60} second={second} />
-                </div>
-              ) : null}
+              <div className="hero__actions">
+                <a className="btn btn--primary btn--md" href="#frontiers">
+                  Explore machines
+                </a>
+                <Button to="/host">Become a host</Button>
+              </div>
             </div>
 
             {shown ? (
-              <div className="opening__side" key={shown.id}>
+              <aside className="hero__card" key={shown.id}>
                 <Label as="p">
                   Now showing · {String(position + 1).padStart(2, '0')} of {String(visible.length).padStart(2, '0')}
                 </Label>
@@ -352,7 +429,7 @@ export function Explore() {
                     Next
                   </Button>
                 </div>
-              </div>
+              </aside>
             ) : null}
           </div>
         </section>
@@ -360,13 +437,54 @@ export function Explore() {
 
       <div className="shell">
         {listed ? (
-          <header className="section-head catalogue__head">
-            <Label as="p">Instruments</Label>
-            <p className="t-lead measure">
-              Every machine listed on Aperture, with what it costs and how far away it is. Take a row, or step the
-              window above.
-            </p>
-          </header>
+          <section className="frontiers" id="frontiers" aria-labelledby="frontiers-title">
+            <header className="section-head frontiers__head reveal">
+              <Label as="p">Discovery</Label>
+              <h2 className="t-h1 frontiers__title" id="frontiers-title">
+                Choose your next frontier.
+              </h2>
+              <p className="t-lead measure">{frontiersLede}</p>
+            </header>
+
+            <ul className="frontiers__list">
+              {FRONTIERS.map((frontier) => {
+                const machines = devices.filter((device) => device.manifest.kind === frontier.kind);
+                const first = machines[0];
+                return (
+                  <li className="frontier reveal" key={frontier.kind} data-empty={machines.length ? undefined : 'true'}>
+                    <button
+                      type="button"
+                      className="frontier__card"
+                      onClick={() => chooseFrontier(frontier.kind)}
+                      disabled={machines.length === 0}
+                    >
+                      <span className="frontier__media">
+                        {first ? (
+                          <LivePreview device={first} fit="cover" intervalMs={4000} />
+                        ) : (
+                          <span className="frontier__plate" aria-hidden="true">
+                            <Aperture open={0.32} size={132} />
+                          </span>
+                        )}
+                      </span>
+                      <span className="frontier__body">
+                        <span className="frontier__kind t-label">{frontier.label}</span>
+                        <span className="frontier__title t-h2">{frontier.title}</span>
+                        <span className="frontier__blurb t-small">{frontier.blurb}</span>
+                        <span className="frontier__count t-mono">
+                          {machines.length === 0
+                            ? 'Nothing listed yet'
+                            : machines.length === 1
+                              ? '1 machine listed'
+                              : `${machines.length} machines listed`}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         ) : (
           <>
             <header className="masthead masthead--index">
@@ -402,38 +520,86 @@ export function Explore() {
           </PageNote>
         ) : (
           <>
-            <nav className="filter" aria-label="Filter by kind">
-              {KINDS.filter((entry) => entry.id === 'all' || (counts.get(entry.id) ?? 0) > 0).map((entry) => (
-                <button
-                  key={entry.id}
-                  type="button"
-                  className="filter__item"
-                  aria-pressed={kind === entry.id}
-                  onClick={() => setKind(entry.id)}
-                >
-                  {entry.label}
-                  <span className="filter__count t-mono">
-                    {entry.id === 'all' ? devices.length : (counts.get(entry.id) ?? 0)}
-                  </span>
-                </button>
-              ))}
-            </nav>
+            {listed ? <Horizon devices={devices} /> : null}
 
-            {rows.length === 0 ? (
-              <PageNote label="Index">Nothing of that kind is listed.</PageNote>
-            ) : (
-              <Table
-                className="index"
-                columns={COLUMNS}
-                rows={rows}
-                rowKey={(row) => row.device.id}
-                rowHref={(row) => '/devices/' + row.device.id}
-                rowLabel={(row) => `${row.device.manifest.name}, ${row.device.manifest.place.label}`}
-                rowTestId={(row) => `row-${row.device.id}`}
-                onRowEnter={(row) => setSubjectId(row.device.id)}
-                caption="Instruments listed on Aperture"
-              />
-            )}
+            <section className="featured" aria-labelledby="featured-title">
+              <header className="section-head featured__head reveal">
+                <Label as="p">Featured machines</Label>
+                <h2 className="t-h1" id="featured-title">
+                  Look closer.
+                </h2>
+                <p className="t-lead measure">
+                  Every machine on Aperture, with the frame it is sending right now and what it costs to take it.
+                </p>
+              </header>
+
+              <ul className="featured__list">
+                {devices.map((device) => (
+                  <li className="machine reveal" key={device.id}>
+                    <Link className="machine__card" to={'/devices/' + device.id}>
+                      <span className="machine__media">
+                        <LivePreview device={device} fit="cover" intervalMs={4000} />
+                      </span>
+                      <span className="machine__body">
+                        <span className="machine__kind t-label">
+                          {device.manifest.kind}
+                          {device.manifest.simulation && !saysSimulation(device.manifest.name) ? ' · Simulation' : ''}
+                        </span>
+                        <span className="machine__name t-h2">{device.manifest.name}</span>
+                        <span className="machine__place t-small">{device.manifest.place.label}</span>
+                        <span className="machine__facts">
+                          <Money shannons={device.pricing.pricePerSecondShannons} unit="CKB/s" size="sm" />
+                          <Latency ms={device.stats.medianLatencyMs} />
+                          <StatusDot status={device.status} />
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section className="catalogue" id="index" aria-labelledby="index-title">
+              <header className="section-head catalogue__head reveal">
+                <Label as="p">The complete index</Label>
+                <h2 className="t-h1" id="index-title">
+                  Every machine, with what it costs.
+                </h2>
+              </header>
+
+              <nav className="filter" aria-label="Filter by kind">
+                {KINDS.filter((entry) => entry.id === 'all' || (counts.get(entry.id) ?? 0) > 0).map((entry) => (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    className="filter__item"
+                    aria-pressed={kind === entry.id}
+                    onClick={() => setKind(entry.id)}
+                  >
+                    {entry.label}
+                    <span className="filter__count t-mono">
+                      {entry.id === 'all' ? devices.length : (counts.get(entry.id) ?? 0)}
+                    </span>
+                  </button>
+                ))}
+              </nav>
+
+              {rows.length === 0 ? (
+                <PageNote label="Index">Nothing of that kind is listed.</PageNote>
+              ) : (
+                <Table
+                  className="index"
+                  columns={COLUMNS}
+                  rows={rows}
+                  rowKey={(row) => row.device.id}
+                  rowHref={(row) => '/devices/' + row.device.id}
+                  rowLabel={(row) => `${row.device.manifest.name}, ${row.device.manifest.place.label}`}
+                  rowTestId={(row) => `row-${row.device.id}`}
+                  onRowEnter={(row) => setSubjectId(row.device.id)}
+                  caption="Instruments listed on Aperture"
+                />
+              )}
+            </section>
           </>
         )}
       </div>

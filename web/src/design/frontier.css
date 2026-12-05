@@ -1,0 +1,843 @@
+/*
+ * Aperture — Frontier.
+ *
+ * The observatory's index, rebuilt. This layer sits after romantic.css inside
+ * the same <style data-space="observatory"> element (see space.ts), so it wins
+ * the cascade for the index without touching the control room or the archive.
+ *
+ * The palette moves off black, beige and orange: a deep navy room, ice cyan as
+ * the one accent, and ember kept exactly where it means something — a lease
+ * that is live and yours, the payment route, an error.
+ *
+ * Nothing here invents a picture or a number. The hero is a machine's own
+ * frame; a frontier with no machines draws an aperture and says so.
+ */
+
+/* ── Palette ───────────────────────────────────────────────────────────── */
+
+:root {
+  --void: #030711;
+  --void-2: #07101f;
+  --graphite: #0c1a30;
+  --steel: #152742;
+  --deep: #0a1c38;
+  --ice: #7fe3f0;
+  --ice-2: #c4f3f9;
+  --ember: #ff5a1f;
+  --amber: #ffb25e;
+
+  --bg: var(--void);
+  --bg-2: var(--void-2);
+  --fg: #eaf2fb;
+  --fg-2: rgba(234, 242, 251, 0.72);
+  --fg-3: rgba(234, 242, 251, 0.5);
+  --hairline: rgba(190, 220, 255, 0.14);
+  --rule: rgba(190, 220, 255, 0.14);
+  --darkroom: var(--void);
+  --darkroom-2: var(--void-2);
+  --darkroom-ink: #eaf2fb;
+  --darkroom-rule: rgba(190, 220, 255, 0.14);
+
+  /* Ice is the brand's accent. Ember stays the signal. */
+  --accent: var(--ice);
+  --signal: var(--ember);
+  --label: rgba(150, 222, 240, 0.82);
+  --glass: linear-gradient(180deg, rgba(140, 200, 255, 0.09), rgba(140, 200, 255, 0.02));
+  --glass-edge: rgba(160, 210, 255, 0.16);
+}
+
+[data-room='darkroom'],
+[data-room='daylight'] {
+  --bg: var(--void);
+  --bg-2: var(--void-2);
+  --fg: #eaf2fb;
+  --fg-2: rgba(234, 242, 251, 0.72);
+  --fg-3: rgba(234, 242, 251, 0.5);
+  --hairline: rgba(190, 220, 255, 0.14);
+}
+
+html,
+body {
+  background: var(--void);
+  color: var(--fg);
+}
+
+/* Cold light from above the limb, and a deep blue from the floor. */
+body::before {
+  background:
+    radial-gradient(110% 72% at 50% -18%, rgba(58, 148, 210, 0.24), transparent 62%),
+    radial-gradient(70% 60% at 4% 100%, rgba(38, 88, 190, 0.18), transparent 60%),
+    radial-gradient(80% 60% at 100% 18%, rgba(127, 227, 240, 0.07), transparent 55%);
+}
+
+::selection,
+[data-room] ::selection {
+  background: var(--ice);
+  color: #021018;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: 3px;
+}
+
+/* ── Signal: ember still means what it meant ───────────────────────────── */
+
+.field__error {
+  color: var(--signal);
+}
+
+.status--live .status__dot {
+  background: var(--signal);
+  border-color: var(--signal);
+}
+
+.status--live .status__text {
+  color: var(--signal);
+}
+
+.aperture--signal {
+  --aperture-stroke-color: var(--signal);
+}
+
+.route__filled {
+  background: linear-gradient(90deg, var(--ember), var(--amber));
+  box-shadow: 0 0 18px rgba(255, 120, 50, 0.6);
+}
+
+.route__node--reached .route__marker {
+  background: var(--ember);
+  border-color: var(--amber);
+  box-shadow: 0 0 16px rgba(255, 90, 31, 0.9);
+}
+
+.route__payment {
+  background: var(--ember);
+  box-shadow: 0 0 12px rgba(255, 90, 31, 0.95);
+}
+
+/* ── Header: over the hero, not above it ───────────────────────────────── */
+
+.site-header {
+  background: rgba(3, 7, 17, 0.62);
+  border-bottom-color: rgba(190, 220, 255, 0.1);
+  color: var(--fg);
+}
+
+/* The index opens on a full-bleed frame, so the header floats over it and
+   dissolves into the picture. :has() is progressive: without it the header
+   simply stays a bar. */
+body:has(.hero) .site-header {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 30;
+  background: linear-gradient(180deg, rgba(3, 7, 17, 0.9) 0%, rgba(3, 7, 17, 0.55) 62%, rgba(3, 7, 17, 0) 100%);
+  border-bottom-color: transparent;
+  backdrop-filter: none;
+}
+
+/* ── Controls ──────────────────────────────────────────────────────────── */
+
+.btn {
+  border-color: rgba(160, 210, 255, 0.24);
+  background: linear-gradient(180deg, rgba(140, 200, 255, 0.13), rgba(140, 200, 255, 0.03));
+  color: var(--fg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+
+.btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(140, 200, 255, 0.22), rgba(140, 200, 255, 0.07));
+  border-color: rgba(160, 210, 255, 0.44);
+}
+
+.btn--primary {
+  background: var(--ice);
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #021018;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 14px 36px rgba(0, 0, 0, 0.6);
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--ice-2);
+  border-color: rgba(255, 255, 255, 0.6);
+}
+
+.btn--text {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* ── The hero: one machine, full bleed ─────────────────────────────────── */
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  min-height: 100svh;
+  overflow: clip;
+  background: var(--void);
+  border-bottom: 1px solid rgba(190, 220, 255, 0.12);
+  color: var(--fg);
+}
+
+.hero__frame {
+  position: absolute;
+  inset: -7% 0;
+  z-index: 0;
+}
+
+/* The window is the whole frame here: no barrel, no circle, no glass. */
+.hero__window {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  filter: none;
+  animation: none;
+}
+
+.hero__window::before,
+.hero__window::after {
+  content: none;
+}
+
+.hero__window .preview {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  background: #000;
+  border: 0;
+  border-radius: 0;
+  clip-path: none;
+  box-shadow: none;
+}
+
+.hero__window .preview::after {
+  display: none;
+}
+
+.hero__window .preview__img {
+  filter: saturate(1.12) contrast(1.05);
+}
+
+/* The blades are drawn at 260vmax so that when they close they close over
+   the whole frame, not over a circle in the middle of it. */
+.hero__window .discovery__aperture {
+  position: absolute;
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: 260vmax;
+  height: 260vmax;
+  transform: translate(-50%, -50%);
+}
+
+.hero__window .aperture__fill {
+  fill: var(--void);
+}
+
+.hero__window .aperture__ring,
+.hero__window .aperture__edge {
+  stroke: rgba(190, 220, 255, 0.2);
+}
+
+.hero__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(3, 7, 17, 0.62) 0%, rgba(3, 7, 17, 0) 26%, rgba(3, 7, 17, 0.3) 54%, rgba(3, 7, 17, 0.94) 100%),
+    linear-gradient(90deg, rgba(3, 7, 17, 0.88) 0%, rgba(3, 7, 17, 0.5) 40%, rgba(3, 7, 17, 0) 74%);
+}
+
+.hero__inner {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(320px, 0.82fr);
+  column-gap: var(--s-8);
+  align-items: end;
+  padding-block: clamp(104px, 17vh, 210px) clamp(40px, 7vh, 84px);
+}
+
+.hero__lead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.hero__eyebrow {
+  margin: 0;
+}
+
+.hero__title {
+  margin: 0;
+  max-width: 10ch;
+  text-wrap: balance;
+}
+
+.hero__lede {
+  margin: 0;
+  max-width: 30ch;
+  font-size: clamp(18px, 1.5vw, 24px);
+  color: var(--fg-2);
+}
+
+/* What the world is doing, in the typeface of an instrument. */
+.hero__world {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--t-13);
+  letter-spacing: 0.02em;
+  color: var(--ice);
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  padding-top: var(--s-2);
+}
+
+.hero__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+  padding: var(--s-5);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, rgba(10, 24, 46, 0.74), rgba(4, 10, 22, 0.86));
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 44px 120px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(26px) saturate(1.2);
+  animation: hero-card-in var(--dur-aperture) var(--ease-in) both;
+}
+
+@keyframes hero-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.hero__card .discovery__title {
+  font-size: clamp(26px, 2.2vw, 36px);
+}
+
+.hero__card .discovery__quote {
+  font-size: var(--t-18);
+  color: var(--fg);
+}
+
+.hero__card .discovery__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.hero__card .discovery__actions .btn--primary {
+  grid-column: 1 / -1;
+}
+
+/* ── Frontiers: four kinds of machine, in two uneven rows ──────────────── */
+
+.frontiers {
+  padding-block: var(--s-9) var(--s-8);
+}
+
+.frontiers__list {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--s-6) var(--s-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.frontier:nth-child(1) {
+  grid-column: 1 / span 7;
+}
+
+.frontier:nth-child(2) {
+  grid-column: 8 / span 5;
+}
+
+.frontier:nth-child(3) {
+  grid-column: 1 / span 5;
+}
+
+.frontier:nth-child(4) {
+  grid-column: 6 / span 7;
+}
+
+.frontier__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.frontier__card:disabled {
+  cursor: not-allowed;
+}
+
+.frontier__media {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: #000;
+  box-shadow: 0 0 0 1px rgba(160, 210, 255, 0.14), 0 34px 90px rgba(0, 0, 0, 0.62);
+  transition: box-shadow var(--dur-state) var(--ease-in);
+}
+
+.frontier__media .preview {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border: 0;
+}
+
+.frontier__media .preview__img {
+  transition: transform 900ms var(--ease-cine);
+}
+
+.frontier__card:hover:not(:disabled) .frontier__media {
+  box-shadow: 0 0 0 1px rgba(127, 227, 240, 0.55), 0 34px 90px rgba(0, 0, 0, 0.62);
+}
+
+.frontier__card:hover:not(:disabled) .preview__img {
+  transform: scale(1.05);
+}
+
+/* Nothing is listed for this kind, so nothing is shown: a drawn aperture on
+   a dark plate, and the count says why. */
+.frontier__plate {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(90% 90% at 50% 40%, rgba(20, 44, 82, 0.9), rgba(3, 7, 17, 0.96) 70%);
+}
+
+.frontier__plate .aperture__fill {
+  fill: rgba(3, 7, 17, 0.9);
+}
+
+.frontier__plate .aperture__ring {
+  stroke: rgba(127, 227, 240, 0.5);
+}
+
+.frontier__plate .aperture__edge {
+  stroke: rgba(127, 227, 240, 0.28);
+}
+
+/* An empty frontier is a smaller plate: nothing is listed, so nothing is
+   given the size of a machine. */
+.frontier[data-empty='true'] .frontier__media {
+  aspect-ratio: 21 / 9;
+  box-shadow: 0 0 0 1px rgba(160, 210, 255, 0.08);
+}
+
+.frontier[data-empty='true'] .frontier__body {
+  opacity: 0.6;
+}
+
+.frontier__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-inline: 2px;
+}
+
+.frontier__title {
+  font-size: clamp(24px, 2.1vw, 34px);
+}
+
+.frontier__blurb {
+  color: var(--fg-2);
+  max-width: 34ch;
+}
+
+.frontier__count {
+  padding-top: 2px;
+  font-size: var(--t-11);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ice);
+}
+
+.frontier[data-empty='true'] .frontier__count {
+  color: var(--fg-3);
+}
+
+/* ── The network, as a horizon ─────────────────────────────────────────── */
+
+.horizon {
+  position: relative;
+  padding-block: var(--s-9) 0;
+  overflow: clip;
+  border-top: 1px solid rgba(190, 220, 255, 0.1);
+}
+
+.horizon__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding-bottom: var(--s-6);
+}
+
+.horizon__title {
+  margin: 0;
+  max-width: 16ch;
+}
+
+.horizon__field {
+  position: relative;
+  width: 100%;
+  height: min(36vw, 500px);
+}
+
+/* A circle of radius 90vw whose top sits at 62% of the field: the same two
+   numbers Horizon.tsx places its lights with. */
+.horizon__limb {
+  position: absolute;
+  left: 50%;
+  top: calc(62% + 90vw);
+  width: 180vw;
+  height: 180vw;
+  margin: -90vw 0 0 -90vw;
+  border-radius: 50%;
+  border-top: 1px solid rgba(127, 227, 240, 0.55);
+  background: radial-gradient(circle at 50% 0%, rgba(127, 227, 240, 0.16), rgba(3, 7, 17, 0) 44%);
+  box-shadow: 0 -24px 120px rgba(127, 227, 240, 0.16);
+}
+
+.horizon__field::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 10%;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(3, 7, 17, 0), var(--void));
+}
+
+.horizon__nodes {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.horizon__node {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.horizon__link {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  width: 1px;
+  height: 1px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.horizon__light {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ice);
+  box-shadow: 0 0 0 4px rgba(127, 227, 240, 0.16), 0 0 26px rgba(127, 227, 240, 0.9);
+  animation: horizon-pulse 3.4s ease-in-out infinite;
+}
+
+@keyframes horizon-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 4px rgba(127, 227, 240, 0.16), 0 0 26px rgba(127, 227, 240, 0.9);
+  }
+  50% {
+    box-shadow: 0 0 0 9px rgba(127, 227, 240, 0.06), 0 0 40px rgba(127, 227, 240, 1);
+  }
+}
+
+/* In use by somebody: warm, and it does not breathe. */
+.horizon__node[data-status='leased'] .horizon__light {
+  background: var(--amber);
+  box-shadow: 0 0 0 4px rgba(255, 178, 94, 0.16), 0 0 22px rgba(255, 178, 94, 0.8);
+  animation: none;
+}
+
+.horizon__node[data-status='offline'] .horizon__light,
+.horizon__node[data-status='starting'] .horizon__light {
+  background: transparent;
+  border: 1px solid var(--fg-3);
+  box-shadow: none;
+  animation: none;
+}
+
+.horizon__label {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.horizon__name {
+  font-size: var(--t-15);
+  color: var(--fg);
+}
+
+.horizon__meta {
+  font-size: var(--t-11);
+  color: var(--fg-3);
+}
+
+/* A label never leaves the field: on the left half it opens to the right, on
+   the right half to the left. Above and below alternate so neighbours miss. */
+.horizon__node[data-edge='start'] .horizon__label {
+  left: 18px;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.horizon__node[data-edge='end'] .horizon__label {
+  right: 18px;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.horizon__node[data-side='above'] .horizon__label {
+  bottom: 8px;
+}
+
+.horizon__node[data-side='below'] .horizon__label {
+  top: 8px;
+}
+
+.horizon__link:hover .horizon__name {
+  color: var(--ice);
+}
+
+/* ── Featured machines ─────────────────────────────────────────────────── */
+
+.featured {
+  padding-block: var(--s-9) var(--s-8);
+  border-top: 1px solid rgba(190, 220, 255, 0.1);
+}
+
+.featured__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: var(--s-7) var(--s-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.machine__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  color: inherit;
+  text-decoration: none;
+}
+
+.machine__media {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: #000;
+  box-shadow: 0 0 0 1px rgba(160, 210, 255, 0.14), 0 30px 80px rgba(0, 0, 0, 0.6);
+  transition: box-shadow var(--dur-state) var(--ease-in);
+}
+
+.machine__media .preview {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border: 0;
+}
+
+.machine__media .preview__img {
+  transition: transform 900ms var(--ease-cine);
+}
+
+.machine__card:hover .machine__media {
+  box-shadow: 0 0 0 1px rgba(127, 227, 240, 0.55), 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+
+.machine__card:hover .preview__img {
+  transform: scale(1.05);
+}
+
+.machine__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-inline: 2px;
+}
+
+.machine__name {
+  font-size: clamp(24px, 2.1vw, 34px);
+}
+
+.machine__place {
+  color: var(--fg-2);
+}
+
+.machine__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-4);
+  padding-top: var(--s-2);
+  font-size: var(--t-13);
+  color: var(--fg-2);
+}
+
+/* ── The complete index ────────────────────────────────────────────────── */
+
+.catalogue {
+  padding-block: var(--s-8) 0;
+  border-top: 1px solid rgba(190, 220, 255, 0.1);
+}
+
+.catalogue__head {
+  padding-block-start: 0;
+}
+
+.filter__item[aria-pressed='true'] {
+  color: var(--fg);
+  border-bottom-color: var(--ice);
+}
+
+.table__row {
+  border-color: rgba(190, 220, 255, 0.1);
+}
+
+.table__row--link:hover {
+  background: rgba(127, 227, 240, 0.05);
+}
+
+.table .preview {
+  border: 0;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgba(160, 210, 255, 0.12), 0 14px 34px rgba(0, 0, 0, 0.55);
+}
+
+/* ── Narrower screens ──────────────────────────────────────────────────── */
+
+@media (max-width: 1100px) {
+  .hero {
+    min-height: 0;
+  }
+
+  .hero__inner {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--s-6);
+    padding-block: clamp(96px, 14vh, 160px) var(--s-6);
+  }
+
+  /* One column: the words sit on the frame itself, so the scrim has to
+     darken all of it rather than the reading side. */
+  .hero__scrim {
+    background: linear-gradient(180deg, rgba(3, 7, 17, 0.82) 0%, rgba(3, 7, 17, 0.6) 46%, rgba(3, 7, 17, 0.92) 100%);
+  }
+
+  .hero__card {
+    max-width: 560px;
+  }
+
+  .frontier:nth-child(1),
+  .frontier:nth-child(2),
+  .frontier:nth-child(3),
+  .frontier:nth-child(4) {
+    grid-column: span 6;
+  }
+}
+
+@media (max-width: 720px) {
+  .hero__inner {
+    padding-block: 88px var(--s-5);
+  }
+
+  .hero__title {
+    max-width: 12ch;
+  }
+
+  .hero__card {
+    padding: var(--s-4);
+  }
+
+  .frontiers__list {
+    gap: var(--s-6);
+  }
+
+  .frontier:nth-child(1),
+  .frontier:nth-child(2),
+  .frontier:nth-child(3),
+  .frontier:nth-child(4) {
+    grid-column: 1 / -1;
+  }
+
+  .featured__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .horizon__meta {
+    display: none;
+  }
+
+  .horizon__name {
+    font-size: var(--t-13);
+  }
+}
+
+/* ── Less motion ───────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__card {
+    animation: none;
+  }
+
+  .horizon__light {
+    animation: none;
+  }
+
+  .frontier__media .preview__img,
+  .machine__media .preview__img {
+    transition: none;
+  }
+}

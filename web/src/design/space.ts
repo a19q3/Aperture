@@ -1,3 +1,4 @@
+import frontier from './frontier.css?inline';
 import romantic from './romantic.css?inline';
 
 /**
@@ -32,7 +33,9 @@ export function applySpace(pathname: string): Space {
     if (!sheet) {
       sheet = document.createElement('style');
       sheet.dataset.space = 'observatory';
-      sheet.textContent = romantic;
+      // Frontier is the index's own layer and comes last, so it wins the
+      // cascade for the observatory without reaching the other two spaces.
+      sheet.textContent = `${romantic}\n${frontier}`;
       document.head.append(sheet);
     }
   } else if (sheet) {
