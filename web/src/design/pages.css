@@ -130,6 +130,14 @@
   object-fit: cover;
 }
 
+/* A simulated instrument burns the word SIMULATION into the lower-left corner of
+   every frame it sends. A crop that eats that corner turns the label into half a
+   word, so a simulated frame is cropped from the top and the right instead: the
+   corner stays whole however the box is shaped. */
+.preview[data-stamp='keep'] .preview__img {
+  object-position: left bottom;
+}
+
 .preview--broken .preview__img {
   display: none;
 }

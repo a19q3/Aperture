@@ -16,6 +16,12 @@ export interface LivePreviewProps {
   spill?: boolean;
   className?: string;
   testId?: string;
+  /**
+   * A simulated frame carries its SIMULATION stamp in the lower-left corner.
+   * 'keep' crops the frame so that corner survives; 'crop' lets the box crop it
+   * away, for the one place that names the machine in text beside the frame.
+   */
+  stamp?: 'keep' | 'crop';
 }
 
 /**
@@ -23,7 +29,7 @@ export interface LivePreviewProps {
  * is available. A leased machine's preview is frozen: the operator's view is
  * the live one, and showing a stale frame as if it were current would be a lie.
  */
-export function LivePreview({ device, intervalMs = 2000, fit = 'cover', className, testId, spill }: LivePreviewProps) {
+export function LivePreview({ device, intervalMs = 2000, fit = 'cover', className, testId, spill, stamp = 'keep' }: LivePreviewProps) {
   const available = device.status === 'available';
   const [tick, setTick] = useState(() => Date.now());
   const [broken, setBroken] = useState(false);
@@ -35,7 +41,11 @@ export function LivePreview({ device, intervalMs = 2000, fit = 'cover', classNam
   return (
     <>
       {spill ? <span className="preview__spill" style={{ backgroundImage: `url(${src})` }} aria-hidden="true" /> : null}
-      <span className={['preview', broken ? 'preview--broken' : '', className].filter(Boolean).join(' ')} data-fit={fit}>
+      <span
+        className={['preview', broken ? 'preview--broken' : '', className].filter(Boolean).join(' ')}
+        data-fit={fit}
+        data-stamp={device.manifest.simulation && stamp === 'keep' ? 'keep' : undefined}
+      >
       <img
         className="preview__img"
         src={src}

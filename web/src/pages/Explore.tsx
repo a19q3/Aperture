@@ -332,7 +332,9 @@ export function Explore() {
         <section className="hero" data-room="darkroom" aria-label="A machine, live" ref={heroRef}>
           <div className="hero__frame">
             <div className="discovery__window hero__window" data-covered={covered ? 'true' : undefined}>
-              <LivePreview key={shown.id} device={shown} testId={'discovery-' + shown.id} fit="cover" />
+              {/* The hero crops for composition. The card beside it names the machine, so the
+                  frame's own stamp is not the only label here. */}
+              <LivePreview key={shown.id} device={shown} testId={'discovery-' + shown.id} fit="cover" stamp="crop" />
               <Aperture className="discovery__aperture" open={covered ? 0 : 1} size="260vmax" />
             </div>
             <span className="hero__scrim" aria-hidden="true" />
