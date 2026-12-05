@@ -1,3 +1,4 @@
+import { describeCameraSource } from '@aperture/shared';
 import type {
   Capture,
   CreateLeaseRequest,
@@ -117,6 +118,10 @@ function asLease(body: unknown): Lease {
   return (inner && typeof inner === 'object' ? inner : body) as Lease;
 }
 
+function readDevice(device: Device): Device {
+  return { ...device, manifest: describeCameraSource(device.manifest) };
+}
+
 export interface DeviceDetail {
   device: Device;
   fieldLog: Capture[];
@@ -149,7 +154,7 @@ export const api = {
   network: () => request<NetworkStatus>('/api/network'),
 
   async devices(): Promise<Device[]> {
-    return asList<Device>(await request<unknown>('/api/devices'), 'devices');
+    return asList<Device>(await request<unknown>('/api/devices'), 'devices').map(readDevice);
   },
 
   async device(id: string): Promise<DeviceDetail> {
@@ -157,10 +162,10 @@ export const api = {
     const record = asRecord(body);
     const inner = record?.['device'];
     if (inner && typeof inner === 'object') {
-      return { device: inner as Device, fieldLog: pickArray<Capture>(record, 'fieldLog', 'captures') };
+      return { device: readDevice(inner as Device), fieldLog: pickArray<Capture>(record, 'fieldLog', 'captures') };
     }
     // A bare device with its log attached.
-    return { device: body as Device, fieldLog: pickArray<Capture>(record, 'fieldLog', 'captures') };
+    return { device: readDevice(body as Device), fieldLog: pickArray<Capture>(record, 'fieldLog', 'captures') };
   },
 
   /** Cache-busted so a 2 s refresh really asks for a new frame. */
@@ -242,8 +247,8 @@ export const api = {
     };
   },
 
-  async captures(): Promise<Capture[]> {
-    return asList<Capture>(await request<unknown>('/api/captures'), 'captures');
+  async captures(leaseId?: string): Promise<Capture[]> {
+    return asList<Capture>(await request<unknown>(leaseId ? '/api/captures?leaseId=' + encodeURIComponent(leaseId) : '/api/captures'), 'captures');
   },
 
   captureImageUrl(id: string): string {

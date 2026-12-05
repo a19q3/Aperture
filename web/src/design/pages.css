@@ -354,16 +354,8 @@
     text-align: right;
   }
 
-  /* The row's link lives in the number cell. The cell is emptied, not moved out
-     of flow: the stretched link resolves against the row, so an absolutely
-     positioned or clipped cell would take the row's whole hit area with it and
-     leave the row untappable. */
   .index .table__cell--no {
-    grid-column: 1;
-    grid-row: 1;
-    width: 0;
-    height: 0;
-    opacity: 0;
+    display: none;
   }
 
   .index__meta {

@@ -4,6 +4,7 @@ import { formatDuration, formatRelative, shortHash, type LedgerSummary, type Net
 import { PageNote } from '../components/PageNote';
 import { Button, Label, Money, Rule, Table, type TableColumn } from '../design';
 import { api } from '../lib/api';
+import { setRenterToken, useRenterToken } from '../lib/auth';
 import { usePoll } from '../lib/hooks';
 
 /**
@@ -86,23 +87,28 @@ const RECENT_COLUMNS: TableColumn<LedgerRecent>[] = [
 ];
 
 export function Host() {
-  const ledger = usePoll(() => api.ledger(), 10000, 'ledger');
+  const token = useRenterToken();
+  const [access, setAccess] = useState('');
+  const ledger = usePoll(() => token ? api.ledger() : Promise.resolve(null), token ? 10000 : null, token ?? '');
   const network = usePoll(() => api.network(), 15000, 'network');
   const health = usePoll(() => api.health(), 60000, 'health');
 
   // A phone cannot open "localhost", so the QR prefers an address the server
   // says it is reachable on, and falls back to the page's own origin.
   const agentUrl = useMemo(() => {
-    const lan = health.data?.lanUrls?.find((url) => !url.includes('localhost') && !url.includes('127.0.0.1'));
-    if (lan) return lan;
-    return `${window.location.origin.replace(/\/+$/, '')}/agent/`;
+    const candidates = [new URL('/agent/', window.location.href).href, ...(health.data?.lanUrls ?? [])];
+    return candidates.find(value => {
+      const url = new URL(value);
+      return url.protocol === 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    }) ?? null;
   }, [health.data]);
 
   const [qr, setQr] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
+    if (!agentUrl) { setQr(null); return; }
     void QRCode.toDataURL(agentUrl, {
-      margin: 0,
+      margin: 4,
       width: 200,
       color: { dark: '#0C0C0E', light: '#F3F1EC' },
     })
@@ -170,10 +176,9 @@ export function Host() {
       <div className="shell">
         <header className="masthead">
           <Label as="p">Host</Label>
-          <h1 className="t-display masthead__title">Put your machine to work.</h1>
+          <h1 className="t-display masthead__title">Host workshop</h1>
           <p className="t-lead measure">
-            A camera on a shelf is an instrument nobody is using. List it, set a price per second, and let strangers
-            operate it while you sleep.
+            Connect an instrument, set its rate and choose which controls to share.
           </p>
         </header>
 
@@ -193,15 +198,14 @@ export function Host() {
           <aside className="host__open">
             <Label as="p">Open the agent</Label>
             {qr ? <img className="qr" src={qr} alt={`QR code for ${agentUrl}`} width={200} height={200} /> : null}
-            <p className="host__url t-mono" data-testid="agent-url">
+            {agentUrl && <p className="host__url t-mono" data-testid="agent-url">
               {agentUrl}
-            </p>
-            <Button variant="primary" to="/agent/" data-testid="open-agent">
-              Open the agent here
-            </Button>
+            </p>}
+            <a className="btn btn--primary" href="/agent/" data-testid="open-agent">
+              Set up this device ↗
+            </a>
             <p className="t-small">
-              A phone needs a secure origin to use its camera: serve this page over HTTPS on your network, or open it
-              on the machine itself.
+              {agentUrl ? 'Scan on the machine you want to connect.' : 'For another device, open the workshop at an HTTPS address reachable from that device.'}
             </p>
           </aside>
         </section>
@@ -219,7 +223,15 @@ export function Host() {
             </p>
           </header>
 
-          {ledger.error && !summary ? (
+          {!token || (ledger.error && /token|unauth|forbidden/i.test(ledger.error)) ? (
+            <form className="ledger-access" onSubmit={event => {
+              event.preventDefault();
+              if (access.trim()) { setRenterToken(access); setAccess(''); ledger.refresh(); }
+            }}>
+              <label>Access your ledger<input className="field__input" type="password" autoComplete="off" value={access} onChange={e => setAccess(e.target.value)} placeholder="Renter access token" /></label>
+              <Button type="submit" disabled={!access.trim()}>Open ledger</Button>
+            </form>
+          ) : ledger.error && !summary ? (
             <PageNote label="Ledger" action={<Button onClick={ledger.refresh}>Try again</Button>}>
               The ledger could not be read. {ledger.error}
             </PageNote>
@@ -290,7 +302,7 @@ export function Host() {
           )}
         </section>
 
-        <section className="network" aria-labelledby="network-title">
+        <details className="network"><summary>Payment network diagnostics</summary>
           <Rule weight="ink" />
           <header className="section-head">
             <h2 id="network-title" className="t-h3">
@@ -331,7 +343,7 @@ export function Host() {
               />
             </>
           )}
-        </section>
+        </details>
       </div>
     </div>
   );

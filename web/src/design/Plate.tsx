@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { formatStamp } from '@aperture/shared';
 import type { Capture } from '@aperture/shared';
 
@@ -74,7 +75,7 @@ export function Plate({ capture, imageUrl, state, deviceName, onOpen, compact, p
 
         <p className="plate__by">
           {capture.author}
-          {deviceName ? ` · ${deviceName}` : ''}
+          {deviceName ? <> · <Link to={'/devices/'+capture.deviceId}>{deviceName} ↗</Link></> : null}
         </p>
       </figcaption>
     </figure>

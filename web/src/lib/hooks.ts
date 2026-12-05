@@ -77,6 +77,7 @@ export function usePoll<T>(load: () => Promise<T>, intervalMs: number | null, ke
   const refresh = useCallback(() => setNonce((n) => n + 1), []);
 
   useEffect(() => {
+    let nextPoll: number | undefined;
     const mine = ++token.current;
     let cancelled = false;
     setLoading(true);
@@ -95,13 +96,13 @@ export function usePoll<T>(load: () => Promise<T>, intervalMs: number | null, ke
       .finally(() => {
         if (cancelled || mine !== token.current) return;
         setLoading(false);
+        if (intervalMs !== null) nextPoll = window.setTimeout(refresh, intervalMs);
       });
     return () => {
       cancelled = true;
+      window.clearTimeout(nextPoll);
     };
-  }, [key, nonce]);
-
-  useInterval(refresh, intervalMs);
+  }, [key, nonce, intervalMs, refresh]);
 
   return { data, error, loading, updatedAt, refresh };
 }

@@ -174,7 +174,7 @@ export function App() {
     <div className="console">
       <header className="head">
         <div className="wordmark">
-          Aperture <span>Host</span>
+          <a href="/">Aperture</a> <span>Host workshop</span>
         </div>
         <div className="status" data-testid="agent-status" data-phase={phase}>
           <Aperture
@@ -187,12 +187,25 @@ export function App() {
         </div>
       </header>
 
+      {snapshot?.lease && (
+        <div className="actions">
+          <button
+            type="button"
+            className="danger"
+            data-testid="agent-kill"
+            onClick={() => void pullThePlug()}
+            disabled={busy}
+          >
+            Stop the machine and refund the renter
+          </button>
+        </div>
+      )}
+
       {!adapterId ? (
         <section className="block">
-          <h1 className="title">Put a machine online.</h1>
+          <h1 className="title">Connect an instrument</h1>
           <p className="lede">
-            A machine earns for every second a renter controls it. The payment is held in a Fiber HTLC and only
-            settles when the machine delivers.
+            Choose a camera or simulator. You can review the listing, price and controls before going online.
           </p>
           <div className="choices">
             {ADAPTER_CHOICES.map((entry) => (
@@ -211,11 +224,14 @@ export function App() {
             <h1 className="title">{snapshot?.manifest?.model ?? choice?.label}</h1>
             <p className="lede">{choice?.blurb}</p>
             {snapshot && snapshot.probeNotes.length > 0 && (
-              <ul className="notes">
+              <details className="hardware-details">
+                <summary>Instrument diagnostics</summary>
+                <ul className="notes">
                 {snapshot.probeNotes.map((note) => (
                   <li key={note}>{note}</li>
                 ))}
-              </ul>
+                </ul>
+              </details>
             )}
           </section>
 
@@ -331,19 +347,6 @@ export function App() {
                 </dl>
               </div>
 
-              {snapshot.lease && (
-                <div className="actions">
-                  <button
-                    type="button"
-                    className="danger"
-                    data-testid="agent-kill"
-                    onClick={() => void pullThePlug()}
-                    disabled={busy}
-                  >
-                    Stop the machine and refund the renter
-                  </button>
-                </div>
-              )}
               {snapshot.message && <p className="note">{snapshot.message}</p>}
             </section>
           )}

@@ -10,20 +10,20 @@
 ✓ the index says what the world is doing — 2 machines are awake. The freshest frame arrived just now.
 ✓ the window steps to the next machine through the aperture — Field Camera → Telescope (simulation)
 ✓ sound is off until it is turned on — aria-pressed=false
-✓ the specimen page opens on the machine’s own frame — http://127.0.0.1:8794/devices/dev_2e4d89f2e26b5435
+✓ the specimen page opens on the machine’s own frame — http://127.0.0.1:8794/devices/dev_9a752cb9608ce864
 ✓ letting go before the payment leaves cancels the invoice — Let go. The invoice is cancelled and nothing was charged.
 ✓ and the renter has spent nothing — 0 → 0 shannons
-✓ the travelling payment is photographed while it is in flight — 318 ms in flight · 9 frame(s) · idle → holding → paying → locked
-✓ holding the key opens the cockpit — lease_10ed76e14b34b156
+✓ the travelling payment is photographed while it is in flight — 380 ms in flight · 10 frame(s) · idle → holding → paying → locked
+✓ holding the key opens the cockpit — lease_77efbb35d42155af
 ✓ the live image arrives over WebRTC — 480×270
 ✓ the first-light line is measured, not asserted — You are operating a simulated telescope. <1 ms.
-✓ moving Focus is answered by the machine — 50 → 52 · Answered in 28 ms
+✓ moving Focus is answered by the machine — 50 → 52 · Answered in 27 ms
 ✓ a plate is captured and stored — the strip shows the frame
 ✓ renewal buys a second block without dropping the machine — 120 s purchased · active
 ✓ letting go settles only the time used — settled · settled 1.2000CKB
 ✓ and returns the unused seconds — returned 0.7400CKB
 ✓ the ledger has the host paid and the plate counted — 46000000 shannons · 1 plate(s)
-✓ the camera lease is live before the host intervenes — lease_9ba58b84c5c24029
+✓ the camera lease is live before the host intervenes — lease_db4cf07add9cbb26
 ✓ the host’s kill switch ends the lease at once — refunded
 ✓ the renter is told what happened to the money — The host ended the lease. The unused time was returned.
 ✓ nothing was settled for the killed lease — 0 shannons

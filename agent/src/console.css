@@ -5,11 +5,11 @@
  */
 
 :root {
-  --paper: #f3f1ec;
-  --ink: #0c0c0e;
+  --paper: #f1f2ed;
+  --ink: #15191a;
   --ink-soft: #55555b;
   --signal: #e5431a;
-  --darkroom: #08080a;
+  --darkroom: #121719;
   --rule: rgba(12, 12, 14, 0.16);
   /* The aperture reads the room the way the marketplace's components do. */
   --bg: var(--paper);
@@ -348,3 +348,21 @@ button {
     font-size: 28px;
   }
 }
+
+.console { max-width: 1100px; }
+.wordmark { font-size: 22px; letter-spacing: -.04em; }
+.wordmark a { color: inherit; text-decoration: none; }
+.title { font-size: clamp(38px, 5vw, 66px); letter-spacing: -.05em; }
+.choices { border-left: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.choice { padding: 20px 16px; border-right: 0; border-bottom: 1px solid var(--rule); }
+.choice__kind { color: #526256; }
+.choice:hover .choice__kind, .choice:focus-visible .choice__kind { color: inherit; }
+@media (max-width: 620px) {
+  .console { padding: 16px 18px 32px; }
+  .choices { grid-template-columns: 1fr; }
+  .choice { grid-template-columns: 1fr auto; align-items: baseline; padding-inline: 0; }
+  .choice__blurb { grid-column: 1 / -1; }
+  .status { max-width: 45%; }
+}
+.hardware-details { margin-top: 12px; }
+.hardware-details summary { cursor: pointer; padding-block: 12px; }

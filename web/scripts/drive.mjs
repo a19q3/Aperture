@@ -43,6 +43,8 @@ const withToken = (route) => `${base}${route}${route.includes('?') ? '&' : '?'}t
 
 const results = [];
 const facts = {};
+let recordedPage;
+let recordingStarted;
 const check = (label, ok, detail = '') => {
   results.push({ label, ok: Boolean(ok), detail: String(detail) });
   console.log(`${ok ? '✓' : '✗'} ${label}${detail ? ` — ${detail}` : ''}`);
@@ -58,6 +60,7 @@ const browser = await chromium.launch({
   args: [
     '--use-fake-ui-for-media-stream',
     '--use-fake-device-for-media-stream',
+    ...(arg('camera-file', '') ? ['--use-file-for-fake-video-capture=' + path.resolve(arg('camera-file', ''))] : []),
     '--autoplay-policy=no-user-gesture-required',
     // Two browsers on one machine without an mDNS responder: Chromium hides
     // local addresses behind `.local` names that nothing here can resolve.
@@ -239,6 +242,9 @@ const shot = async (page, name, options = {}) => {
         ),
     )
     .catch(() => {});
+  if (page === recordedPage) {
+    facts.recording[name] = (Date.now() - recordingStarted) / 1000;
+  }
   const file = path.join(outDir, `e2e-${name}.png`);
   await page.screenshot({ path: file, fullPage: Boolean(options.fullPage) });
   return file;
@@ -280,6 +286,9 @@ try {
   await hostTelescope.goto(`${base}/agent/?adapter=telescope&autostart=1`, { waitUntil: 'domcontentloaded' });
   await hostTelescope.waitForSelector('[data-testid="agent-status"][data-phase="online"]', { timeout: 40_000 });
   check('a simulated telescope goes online from the agent page', true, 'adapter=telescope');
+  await hostTelescope.getByLabel('Name').fill('Orion field telescope');
+  await hostTelescope.getByLabel('Place').fill('Local observatory');
+  await hostTelescope.getByRole('button', {name:'Save listing'}).click();
   const hostAperture = await hostTelescope.locator('[data-testid="agent-status"] .aperture').count();
   check('the host console shows the machine’s aperture', hostAperture === 1, `${hostAperture} aperture in the status`);
 
@@ -290,19 +299,19 @@ try {
   check('a camera goes online from the agent page', true, 'adapter=phone');
 
   // Frame H2 — set the price. The listing is edited through the real form.
-  await hostPhone.getByLabel('Name').fill('Field Camera');
+  await hostPhone.getByLabel('Name').fill('Recorded demo camera');
   await hostPhone.getByLabel('Place').fill('Shanghai');
   await hostPhone.getByLabel('Price per second (CKB)').fill('0.02');
-  await hostPhone.getByLabel('Notes for renters').fill('A real camera on a desk, pointed at the window.');
+  await hostPhone.getByLabel('Notes for renters').fill('Recorded fixture played through a browser camera for the end-to-end demonstration.');
   await hostPhone.getByRole('button', { name: 'Save listing' }).click();
   await hostPhone.waitForTimeout(1200);
 
   let devices = (await api('/api/devices')).devices;
-  const telescope = devices.find((device) => device.manifest.kind === 'telescope');
-  const camera = devices.find((device) => device.manifest.kind === 'camera');
+  const telescope = devices.find((device) => device.manifest.kind === 'telescope' && device.status === 'available');
+  const camera = devices.find((device) => device.manifest.kind === 'camera' && device.status === 'available' && device.manifest.name === 'Recorded demo camera');
   check('the index lists both machines', Boolean(telescope && camera), `${devices.length} listed`);
   check('the telescope is labelled a simulation', telescope?.manifest.simulation === true, telescope?.manifest.name);
-  check('the camera is not', camera?.manifest.simulation === false, `${camera?.manifest.name} · ${camera?.manifest.place.label}`);
+  check('the browser test camera is identified as a simulated input', camera?.manifest.simulation === true && camera.manifest.media.width > 0, `${camera?.manifest.name} · ${camera?.manifest.place.label}`);
   check('the host set the camera price', camera?.pricing.pricePerSecondShannons === '2000000', `${camera?.pricing.pricePerSecondShannons} shannons/s`);
   facts.devices = devices.map((device) => ({
     id: device.id,
@@ -315,7 +324,18 @@ try {
 
   /* ── The renter: Frame 1, the index ────────────────────────────────────── */
 
-  const renter = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const recordDir = arg('record-dir', '');
+  const width = Number(arg('width', '1440'));
+  const height = Number(arg('height', width < 600 ? '844' : '900'));
+  const renter = await browser.newPage({
+    viewport: { width, height },
+    ...(recordDir ? { recordVideo: { dir: recordDir, size: { width, height } } } : {}),
+  });
+  if (recordDir) {
+    recordedPage = renter;
+    recordingStarted = Date.now();
+    facts.recording = {};
+  }
   watch(renter, 'renter');
   // The link carries the renter token the server printed at boot; the app keeps
   // it and takes it out of the address bar.
@@ -328,40 +348,73 @@ try {
   );
   check('the index shows a live frame from every machine', true, `${devices.length} previews decoded`);
 
-  const discovery = await renter.evaluate(() => {
-    const image = document.querySelector('[data-testid^="discovery-"]');
-    return {
-      present: Boolean(image),
-      decoded: Boolean(image && image.naturalWidth > 0),
-      name: document.querySelector('.discovery__title')?.textContent ?? '',
-    };
+  const opticalStage = renter.locator('.optical-stage');
+  await renter.waitForFunction(() => document.querySelector('.optical-stage canvas')?.style.opacity === '1');
+  async function opticalFrame(fraction) {
+    await renter.locator('.optical-track').evaluate((rail, t) => {
+      window.scrollTo(0, rail.offsetTop + (rail.offsetHeight - rail.firstElementChild.clientHeight) * t);
+    }, fraction);
+    await renter.waitForFunction(t => Math.abs(Number(document.querySelector('.optical-stage').dataset.progress) - t) < .004, fraction);
+    await renter.waitForFunction(() => document.querySelector('.optical-stage').dataset.frameReady === 'true');
+    return opticalStage.locator('canvas').evaluate(canvas => canvas.toDataURL('image/jpeg', .12));
+  }
+  const irisMiddle = await opticalFrame(.45);
+  const irisOpen = await opticalFrame(.8);
+  const irisBack = await opticalFrame(.45);
+  check('native scrolling opens the iris and reverses to the same photographed frame', irisMiddle !== irisOpen && irisMiddle === irisBack);
+  await renter.getByRole('button', {name: /Show frame A/}).click();
+  const focusCompare = renter.getByRole('slider', {name:'Compare recorded focus frames'});
+  await focusCompare.focus(); await renter.keyboard.press('Home');
+  check('both recorded focus endpoints are keyboard accessible', await focusCompare.inputValue() === '0');
+  await renter.locator('.study-side .ink-action').click();
+  await renter.getByRole('button', {name: /See current host preview/}).waitFor();
+  check('the registered study follows the visitor into the real instrument listing', await renter.locator('.focus-frame').count() === 1);
+  await renter.getByRole('link', {name:'← Focus study'}).click();
+  const cover = renter.locator('.edition__photo');
+  await cover.evaluate(img => img.decode());
+  await renter.getByRole('button', { name: 'Play field film' , exact: false }).click();
+  await renter.waitForFunction(() => document.querySelector('dialog video')?.currentTime > 0);
+  check('the editorial field film plays separately from device feeds', await renter.getByRole('dialog', {name: 'Editorial film'}).isVisible());
+  await renter.keyboard.press('Escape');
+  const opener = renter.getByRole('button', { name: /Play field film/ });
+  check('closing the film returns keyboard focus', await opener.evaluate(el => el === document.activeElement));
+  const fieldNavigation = renter.getByRole('tablist', { name: 'Choose a field of exploration' });
+  await fieldNavigation.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  const fieldGeometry = () => fieldNavigation.evaluate(async el => {
+    await new Promise(requestAnimationFrame);
+    return [scrollY, ...Array.from(el.children).flatMap(tab => {
+      const { x, y, width } = tab.getBoundingClientRect();
+      return [x, y, width];
+    })];
   });
-  check('the index opens on one machine, live', discovery.present && discovery.decoded, discovery.name);
-
-  const world = (await renter.getByTestId('world-state').textContent()) ?? '';
-  check('the index says what the world is doing', /awake/i.test(world), world);
-
-  // Stepping the window closes the aperture over the frame that is showing and
-  // opens it on the next machine, so the subject changes behind the blades.
-  const before = await renter.evaluate(() => ({
-    name: document.querySelector('.discovery__title')?.textContent ?? '',
-    frame: document.querySelector('[data-testid^="discovery-"]')?.getAttribute('data-testid') ?? '',
-  }));
-  await renter.getByTestId('discovery-next').click();
-  await renter.waitForFunction(
-    (previous) => (document.querySelector('.discovery__title')?.textContent ?? '') !== previous,
-    before.name,
-    { timeout: 8000 },
-  );
-  const after = await renter.evaluate(() => ({
-    name: document.querySelector('.discovery__title')?.textContent ?? '',
-    frame: document.querySelector('[data-testid^="discovery-"]')?.getAttribute('data-testid') ?? '',
-  }));
-  check(
-    'the window steps to the next machine through the aperture',
-    after.name !== before.name && after.frame !== before.frame,
-    `${before.name} → ${after.name}`,
-  );
+  const initialFieldGeometry = await fieldGeometry();
+  await fieldNavigation.getByRole('tab', { name: 'Deep ocean' }).click();
+  await renter.locator('.field-instrument__link').filter({ hasText: camera.manifest.name }).waitFor();
+  check('the selected field offers the matching available instrument',
+    (await renter.locator('.field-instrument__link').getAttribute('href')) === '/devices/' + camera.id);
+  await fieldNavigation.getByRole('tab', { name: 'Microscopy' }).click();
+  await cover.evaluate(img => img.decode());
+  check('field changes keep all four tabs and the viewport stationary',
+    JSON.stringify(await fieldGeometry()) === JSON.stringify(initialFieldGeometry));
+  await renter.getByRole('button', { name: 'Watch telescope demo' }).waitFor();
+  check('fields without instruments offer a recorded session', await renter.locator('.field-instrument__empty').isVisible());
+  await renter.getByRole('button', { name: 'Watch telescope demo' }).click();
+  await renter.waitForFunction(() => document.querySelector('dialog video')?.currentTime > 0);
+  const chapter = renter.getByRole('button', {name:'Receipt',exact:true});
+  await chapter.click();
+  check('the recorded walkthrough plays and seeks to a chapter', await renter.locator('dialog video').evaluate(v => v.currentTime > 5));
+  await renter.keyboard.press('Escape');
+  await fieldNavigation.getByRole('tab', { name: 'Night sky' }).click();
+  await renter.getByRole('button', {name:'All', exact:true}).click();
+  await renter.getByTestId('row-' + camera.id).waitFor();
+  const world = await renter.getByTestId('world-state').innerText();
+  check('the directory reports actual availability', world.startsWith(devices.filter(d => d.status === 'available').length + ' available'), world);
+  await renter.getByRole('button', {name: 'Telescopes', exact:true}).click();
+  await renter.getByTestId('row-' + camera.id).waitFor({state: 'detached'});
+  check('category selection exposes the matching machine', await renter.getByTestId('row-' + telescope.id).isVisible()
+    && !(await renter.getByTestId('row-' + camera.id).count()));
+  await renter.getByRole('button', {name:'All', exact:true}).click();
+  await renter.getByTestId('row-' + camera.id).waitFor();
 
   const soundPressed = await renter.getByTestId('sound-toggle').getAttribute('aria-pressed');
   check('sound is off until it is turned on', soundPressed === 'false', `aria-pressed=${soundPressed}`);
@@ -382,6 +435,13 @@ try {
     return Boolean(img && img.naturalWidth > 0);
   });
   check('the specimen page opens on the machine’s own frame', true, renter.url());
+  const chosen = renter.getByRole('radio', {checked: true});
+  const firstDuration = await chosen.innerText();
+  await chosen.focus();
+  await renter.keyboard.press('ArrowRight');
+  check('arrow keys select a new rental duration', (await chosen.innerText()) !== firstDuration);
+  await renter.keyboard.press('ArrowLeft');
+  await renter.waitForFunction(() => !document.querySelector('[data-testid="take-control"]')?.disabled);
   await shot(renter, '02-specimen');
 
   /* ── Frame 3, the key: letting go early costs nothing ──────────────────── */
@@ -559,6 +619,8 @@ try {
     return Boolean(img && img.naturalWidth > 0);
   });
   check('a plate is captured and stored', true, 'the strip shows the frame');
+  const stageBox = await renter.locator('.stage').boundingBox();
+  check('capturing a plate keeps the instrument image in view', stageBox && stageBox.y >= 0 && stageBox.y + stageBox.height <= height);
   await shot(renter, '06-capture');
 
   /* ── Frame 5: renewal ──────────────────────────────────────────────────── */
@@ -587,8 +649,23 @@ try {
   const ended = await api(`/api/leases/${leaseId}`);
   check('letting go settles only the time used', ended.lease.state === 'settled' && /[1-9]/.test(settled), `${ended.lease.state} · settled ${settled.trim()}`);
   check('and returns the unused seconds', /[1-9]/.test(returned), `returned ${returned.trim()}`);
+  const net = ended.lease.payments.reduce((sum, payment) => {
+    if (payment.status !== 'settled') return sum;
+    const amount = BigInt(payment.amountShannons);
+    return payment.blockSeconds ? sum + amount + BigInt(payment.feeShannons ?? '0') : sum - amount;
+  }, 0n);
+  const displayed = await renter.getByTestId('receipt-paid').innerText();
+  check('the receipt total matches settled blocks plus renter fees less confirmed refunds',
+    displayed.includes((Number(net) / 1e8).toFixed(4)), displayed);
   facts.receipt = { settled: settled.trim(), returned: returned.trim(), consumedSeconds: ended.lease.consumedSeconds };
+  const receiptFigure = await renter.getByTestId('receipt-settled').boundingBox();
+  check('the end-of-session settlement is visible without scrolling', receiptFigure && receiptFigure.y >= 0 && receiptFigure.y < height);
   await shot(renter, '08-receipt');
+
+  await renter.reload();
+  await renter.waitForFunction(() => document.querySelector('.session-plate img')?.naturalWidth > 0);
+  check('the saved plate and its receipt survive reloading the ended session',
+    await renter.getByTestId('receipt').isVisible() && await renter.locator('.session-plate .plate__caption').textContent() === 'first light, simulated');
 
   const ledger = await api('/api/ledger');
   check('the ledger has the host paid and the plate counted', BigInt(ledger.hostEarnedShannons) > 0n && ledger.captures >= 1, `${ledger.hostEarnedShannons} shannons · ${ledger.captures} plate(s)`);
@@ -604,7 +681,7 @@ try {
   /* ── Frame H4, the kill switch ─────────────────────────────────────────── */
 
   await renter.getByTestId('receipt-done').click();
-  await renter.waitForURL(`${base}/`, { timeout: 15_000 });
+  await renter.waitForURL(`${base}/#index`, { timeout: 15_000 });
   await renter.waitForSelector(`[data-testid="row-${camera.id}"]`, { timeout: 20_000 });
   await renter.locator(`[data-testid="row-${camera.id}"] a`).click();
   await renter.waitForURL(/\/devices\//);
@@ -645,11 +722,17 @@ try {
 
   await renter.goto(`${base}/host`, { waitUntil: 'domcontentloaded' });
   await renter.waitForSelector('[data-testid="host-earned"]', { timeout: 15_000 });
-  await renter.waitForSelector('.qr', { timeout: 15_000 });
-  check('the host page shows the earnings and a way in', true, (await renter.getByTestId('agent-url').textContent()) ?? '');
+  await renter.getByTestId('open-agent').waitFor();
+  check('the host page shows the earnings and a way in', true, await renter.getByTestId('open-agent').getAttribute('href'));
   const hostLedger = await api('/api/ledger');
   check('the ledger the host page reads is this renter’s own', hostLedger.scope === 'renter', `scope ${hostLedger.scope}`);
   await shot(renter, '12-host', { fullPage: true });
+
+  if (recordDir) {
+    const videoFile = renter.video();
+    await renter.close();
+    await videoFile.saveAs(path.join(recordDir, 'walkthrough.webm'));
+  }
 
   /* ── A phone-sized look at the two rooms ───────────────────────────────── */
 
@@ -717,29 +800,30 @@ try {
     const interrupted = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     watch(interrupted, 'renter');
     await interrupted.goto(withToken('/'), { waitUntil: 'commit' });
-    const began = await interrupted
-      .waitForFunction(() => document.documentElement.dataset.motion === 'running', null, { timeout: 5_000 })
-      .then(
-        () => true,
-        () => false,
-      );
-    await interrupted.getByRole('link', { name: 'Field notes', exact: true }).click();
+    const routeStage = interrupted.locator('.optical-stage');
+    await routeStage.evaluate(stage => {
+      const rail = stage.parentElement;
+      window.scrollTo(0, rail.offsetTop + (rail.offsetHeight - stage.clientHeight) * 0.4);
+    });
+    await interrupted.waitForFunction(() => {
+      const stage = document.querySelector('.optical-stage');
+      return stage?.dataset.frameReady === 'true' && Math.abs(Number(stage.dataset.progress) - 0.4) < 0.004;
+    });
+    const previousStage = await routeStage.elementHandle();
+    await interrupted.getByRole('link', { name: 'Field notes', exact: true }).evaluate(link => link.click());
     await interrupted.waitForURL(/\/captures/, { timeout: 15_000 });
-    const settled = await interrupted
-      .waitForFunction(() => document.documentElement.dataset.motion !== 'running', null, { timeout: 15_000 })
-      .then(
-        () => true,
-        () => false,
-      );
-    check(
-      'an entrance that is walked away from leaves nothing running',
-      began && settled,
-      began
-        ? settled
-          ? 'left mid-entrance, then settled'
-          : 'still running after leaving'
-        : 'the entrance never started',
-    );
+    await interrupted.waitForFunction(stage =>
+      !stage.isConnected && stage.querySelector('canvas').style.opacity === '0', previousStage);
+    check('an entrance that is walked away from leaves nothing running', await previousStage.evaluate(async stage => {
+      const changes = [];
+      const observer = new MutationObserver(records => changes.push(...records));
+      observer.observe(stage, { attributes: true, subtree: true });
+      window.dispatchEvent(new Event('scroll'));
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      observer.disconnect();
+      return !stage.isConnected && !document.querySelector('.optical-stage') && changes.length === 0;
+    }));
     await interrupted.close();
   }
 
@@ -751,27 +835,16 @@ try {
     await slow.route(
       (url) => url.pathname === '/api/devices',
       async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await new Promise((resolve) => setTimeout(resolve, 5100));
         await route.continue();
       },
     );
     await slow.goto(withToken('/'), { waitUntil: 'commit' });
-    await slow.waitForSelector('.hero', { timeout: 10_000 });
-    const first = await slow.evaluate(() => {
-      const hero = document.querySelector('.hero');
-      return {
-        masthead: Boolean(document.querySelector('.masthead')),
-        covered: document.querySelector('.discovery__window')?.getAttribute('data-covered') ?? null,
-        eyebrow: document.querySelector('.hero__eyebrow')?.textContent?.trim() ?? '',
-        world: document.querySelector('.hero__world')?.textContent?.trim() ?? '',
-        claims: /\d+ listed/.test(hero?.textContent ?? ''),
-      };
-    });
-    check(
-      'the first paint is the dark hero, shut, claiming nothing',
-      !first.masthead && first.covered === 'true' && !first.claims,
-      `${first.eyebrow} · ${first.world}`,
-    );
+    await slow.waitForSelector('.edition');
+    check('editorial opens before the network responds without claiming availability',
+      await slow.locator('.edition__photo').isVisible() && !(await slow.getByTestId('world-state').count()));
+    await slow.getByTestId('row-' + telescope.id).waitFor({timeout: 12000});
+    check('a directory response slower than its polling interval still renders', await slow.getByTestId('world-state').isVisible());
     await slow.close();
   }
 

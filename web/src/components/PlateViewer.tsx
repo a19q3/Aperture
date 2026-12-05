@@ -15,30 +15,27 @@ export interface PlateViewerProps {
  * is uncropped and the frame is the only chrome.
  */
 export function PlateViewer({ capture, imageUrl, deviceName, state, onClose }: PlateViewerProps) {
-  const opener = useRef<HTMLElement | null>(null);
-
+  const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
+    const trigger = document.activeElement;
+    const element = dialog.current;
+    element?.showModal();
     return () => {
-      window.removeEventListener('keydown', onKey);
-      opener.current?.focus();
+      element?.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
-  }, [onClose]);
+  }, []);
 
   const caption = capture.caption.trim();
 
   return (
-    <div className="viewer" role="dialog" aria-modal="true" aria-label={`Plate ${capture.plate}`} onClick={onClose}>
+    <dialog ref={dialog} className="viewer" onCancel={onClose} aria-label={`Plate ${capture.plate}`} onClick={onClose}>
       <div className="viewer__sheet" onClick={(event) => event.stopPropagation()}>
         <div className="viewer__head">
           <Label as="span">
             Plate {String(capture.plate).padStart(2, '0')} · {deviceName}
           </Label>
-          <Button variant="text" size="sm" onClick={onClose} autoFocus>
+          <Button variant="text" size="sm" onClick={onClose}>
             Close
           </Button>
         </div>
@@ -69,9 +66,10 @@ export function PlateViewer({ capture, imageUrl, deviceName, state, onClose }: P
               </dl>
             </>
           ) : null}
+          <Button to={'/devices/'+capture.deviceId}>Use this instrument again →</Button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 

@@ -27,14 +27,13 @@ export function FieldNotes() {
   const opened = openPlate ? (byId.get(openPlate.deviceId) ?? null) : null;
 
   return (
-    <div className="page">
+    <div className="page archive-page">
       <div className="shell">
-        <header className="masthead">
-          <Label as="p">Field notes · {plates.length} plates</Label>
-          <h1 className="t-display masthead__title">What people saw.</h1>
+        <header className="observing-title">
+          <Label as="p">Observation archive</Label>
+          <h1 className="t-display masthead__title">Field notes</h1>
           <p className="t-lead measure">
-            Every plate taken with a machine on Aperture. The frame belongs to the machine, the caption to whoever was
-            operating it, and both are kept.
+            {captures.data ? plates.length + (plates.length === 1 ? ' observation' : ' observations') + ' · ' : ''}Frames saved by operators, with the instrument settings at the moment of capture.
           </p>
         </header>
 

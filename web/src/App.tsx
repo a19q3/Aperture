@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { IrisProvider } from './components/Iris';
 import { PageNote } from './components/PageNote';
@@ -30,10 +30,14 @@ function Shell() {
   const dark = location.pathname.startsWith('/cockpit');
   const opening = location.pathname === '/';
   useRoom(dark, location.pathname);
+  const previousPath = useRef<string | null>(null);
 
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [location.pathname]);
+    const anchor = location.hash && document.getElementById(location.hash.slice(1));
+    if (anchor) anchor.scrollIntoView();
+    else if (previousPath.current !== location.pathname) window.scrollTo(0, 0);
+    previousPath.current = location.pathname;
+  }, [location.pathname, location.hash]);
 
   return (
     <>

@@ -110,7 +110,7 @@ export abstract class CanvasSimAdapter implements DeviceAdapter {
 
   async preview(): Promise<Blob> {
     this.paint(0, performance.now());
-    return encodeJpeg(this.canvas, { maxWidth: 480, quality: 0.6 });
+    return encodeJpeg(this.canvas, { maxWidth: 960, quality: 0.83 });
   }
 
   /** Frames produced since the last start(), for the host's own diagnostics. */

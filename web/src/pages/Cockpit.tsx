@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { formatDuration, formatLatency, shortHash, type Capture, type ControlValue, type Lease } from '@aperture/shared';
 import { AutoRenew } from '../components/AutoRenew';
 import { ControlSurface } from '../components/ControlSurface';
 import { useIris } from '../components/Iris';
 import { PlateViewer } from '../components/PlateViewer';
+import { FrameCaption } from '../components/FocusStudy';
 import { StreamVideo } from '../components/StreamVideo';
 import { Aperture, Button, Field, Label, Latency, Meter, Money, Plate, RouteDiagram, Shannons } from '../design';
 import { api } from '../lib/api';
 import { describeEnd, isControllable, isEnded } from '../lib/copy';
 import { formatState, initialControlValue, realPlace, saysSimulation, telemetryRows } from '../lib/format';
-import { useQueryFlag, useReducedMotion } from '../lib/hooks';
+import { usePoll, useQueryFlag, useReducedMotion } from '../lib/hooks';
 import { cue } from '../lib/sound';
 import { useLease } from '../lib/useLease';
 
@@ -67,7 +68,24 @@ export function Cockpit() {
   const [flashId, setFlashId] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
   const [openPlate, setOpenPlate] = useState<Capture | null>(null);
+  const [proofFrame, setProofFrame] = useState<Capture | null>(null);
+  const newestCapture = captures[0];
+  useEffect(() => {
+    if (!newestCapture || current?.state !== 'active' || reduced) return;
+    let active = true;
+    let timer: number | undefined;
+    const image = new Image();
+    image.onload = () => {
+      if (!active) return;
+      setProofFrame(newestCapture);
+      timer = window.setTimeout(() => setProofFrame(null), 540);
+    };
+    image.src = api.captureImageUrl(newestCapture.id);
+    return () => { active = false; window.clearTimeout(timer); setProofFrame(null); };
+  }, [newestCapture, current?.state, reduced]);
   const [reveal, setReveal] = useState<'shut' | 'open' | null>(null);
+  const [paintedStream, setPaintedStream] = useState<MediaStream | null>(null);
+  const firstFrame = Boolean(stream && stream === paintedStream && video === 'connected');
   const wasLive = useRef(false);
   const plateCount = useRef(0);
   const warned = useRef(false);
@@ -76,7 +94,7 @@ export function Cockpit() {
   // onto the live image, once per connection. It is the same object as the
   // meter and the mark, arriving — not a fade over a picture that was there.
   useEffect(() => {
-    if (video !== 'connected') {
+    if (!firstFrame) {
       wasLive.current = false;
       setReveal(null);
       return;
@@ -92,7 +110,7 @@ export function Cockpit() {
       window.clearTimeout(opening);
       window.clearTimeout(done);
     };
-  }, [video, reduced]);
+  }, [firstFrame, reduced]);
 
   // A plate was just taken.
   useEffect(() => {
@@ -155,6 +173,9 @@ export function Cockpit() {
   const controllable = isControllable(current);
   const ended = isEnded(current);
 
+  const saved = usePoll(() => ended ? api.captures(leaseId) : Promise.resolve([]), null, ended ? leaseId : '');
+  const latest = [...captures, ...(saved.data ?? [])].filter(frame => frame.leaseId === leaseId)
+    .sort((a,b) => b.capturedAt-a.capturedAt)[0];
   // A second of purchased time, consumed. The cue is the meter's hand moving
   // and nothing else; it stops the moment the lease does.
   const ticked = useRef(0);
@@ -174,9 +195,9 @@ export function Cockpit() {
     : ended
       ? 'Lease ended'
       : current.state === 'active'
-        ? video === 'connected'
+        ? firstFrame
           ? 'Live'
-          : 'Granting the machine'
+          : 'Control granted · metering · awaiting frame'
         : current.state === 'escrowed'
           ? 'Funds locked · granting'
           : 'Awaiting payment';
@@ -193,14 +214,15 @@ export function Cockpit() {
     ? (BigInt(current.pricePerSecondShannons || '0') * BigInt(lastBlock) * 10n).toString()
     : '0';
   const readout = telemetryRows(manifest, telemetry);
+  const starWidth = readout.find(row => row.id === 'fwhm');
 
   return (
-    <div className="cockpit">
+    <div className="cockpit" data-room={ended ? 'daylight' : 'darkroom'} data-ended={ended || undefined} data-operating={controllable || undefined}>
       <header className="cockpit__bar">
-        <span className="cockpit__brand">
+        <Link to="/" className="cockpit__brand">
           <Aperture open={0} size={18} />
           Aperture
-        </span>
+        </Link>
         <span className="cockpit__device t-label">
           {manifest ? `${manifest.name}${place ? ` · ${place}` : ''}${simulationTag}` : '—'}
         </span>
@@ -214,6 +236,8 @@ export function Cockpit() {
         </span>
       </header>
 
+      <header className="observing-title cockpit-title"><p className="optical-label">{ended ? 'Field notes' : 'Control room'} <span>/</span> {manifest?.kind ?? 'Instrument'}</p>
+        <h1>{ended && latest ? latest.caption || 'Your observation' : manifest?.name ?? 'Instrument session'}</h1></header>
       <div className="cockpit__body">
         <section className="cockpit__stage" aria-label="Live image">
           <div className="stage" data-video={video} data-ended={ended ? 'true' : undefined}>
@@ -221,27 +245,46 @@ export function Cockpit() {
               // The image is gone because the machine is. A closed aperture says
               // that better than a black rectangle holding the last frame.
               <div className="stage__parked" data-testid="parked">
-                <Aperture open={0} size={72} tone="ink" />
+                <Aperture open={0} size={28} tone="ink" />
                 <p className="t-label">The machine is parked</p>
               </div>
             ) : (
               <>
-                <StreamVideo stream={stream} className="stage__video" testId="live-video" label="Live image from the machine" />
-                {!stream ? (
+                <StreamVideo stream={stream} className="stage__video" testId="live-video" onFirstFrame={setPaintedStream} label="Live image from the machine" />
+                {!firstFrame ? (
                   <p className="stage__wait t-label">
-                    {current?.state === 'active' ? 'Waiting for the image' : current ? 'The machine is not granted yet' : 'Connecting'}
+                    {current?.state === 'active' ? 'Control granted. Time is running. Waiting for the first frame.' : current ? 'The machine is not granted yet' : 'Connecting'}
                   </p>
                 ) : null}
+                {proofFrame && <div className="proof-frame" aria-hidden="true">
+                  <img src={api.captureImageUrl(proofFrame.id)} alt="" /><span>Plate {String(proofFrame.plate).padStart(2,'0')} saved</span>
+                </div>}
                 {reveal ? <Aperture className="stage__reveal" open={reveal === 'open' ? 1 : 0} size="260%" /> : null}
               </>
             )}
           </div>
 
-          {video === 'connected' && controllable ? (
+          {!ended && manifest && <FrameCaption name={manifest.name} source={(manifest.simulation ? 'Simulation · ' : '') + (firstFrame ? 'Device stream' : 'Awaiting device frame')}/>}
+          {firstFrame && controllable ? (
             <p className="firstlight t-mono" data-testid="first-light">
               {firstLight}
             </p>
           ) : null}
+
+          <span className="sr-only" role="status">{!ended && newestCapture ? 'Plate '+newestCapture.plate+' saved to Field notes.' : ''}</span>
+          {!ended && captures.length > 0 && (
+            <section className="frame-history" aria-label="Captured frames">
+              <h2>Captured frames</h2>
+              <ol>{captures.map(capture => (
+                <li key={capture.id}>
+                  <button onClick={() => setOpenPlate(capture)} aria-label={'Inspect plate ' + capture.plate}>
+                    <img src={api.captureImageUrl(capture.id)} alt="" />
+                    Plate {capture.plate}
+                  </button>
+                </li>
+              ))}</ol>
+            </section>
+          )}
 
           {failure ? (
             <div className="fault" role="alert" data-testid="cockpit-fault">
@@ -261,12 +304,21 @@ export function Cockpit() {
             </div>
           ) : null}
 
-          {current && ended ? <Receipt lease={current} onDone={() => iris.transition('/', 'paper')} /> : null}
+          {ended && latest && <div className="session-plate">
+            <Plate capture={latest} imageUrl={api.captureImageUrl(latest.id)} priority
+              deviceName={manifest?.name} state={formatState(manifest, latest.telemetry, 4)}
+              onOpen={() => setOpenPlate(latest)} />
+          </div>}
+          {ended && saved.error && !latest && <p role="status">Saved plates could not be read. <button onClick={saved.refresh}>Retry</button></p>}
         </section>
 
-        <aside className="cockpit__side">
+        {current && ended && <Receipt lease={current} onDone={() => iris.transition('/#index', 'paper')} />}
+        {!ended && <aside className="cockpit__side">
+          <nav className="cockpit__jump" aria-label="Cockpit panels">
+            <a href="#lease-meter">Time &amp; cost</a><a href={manifest?.controls.some(c => c.id === 'focus') ? '#controls' : '#other-controls'}>Controls</a><a href="#capture">Capture</a>
+          </nav>
           {current ? (
-            <section className="panel panel--meter" aria-label="Lease meter">
+            <section id="lease-meter" className="panel panel--meter" aria-label="Lease meter">
               <Meter
                 open={clock.open}
                 remainingMs={clock.remainingMs}
@@ -294,7 +346,7 @@ export function Cockpit() {
                   data-testid="release"
                   size="sm"
                 >
-                  Let go
+                  End session
                 </Button>
               </Meter>
 
@@ -309,39 +361,14 @@ export function Cockpit() {
             </section>
           ) : null}
 
-          <section className="panel" aria-label="Controls">
-            <Label as="h2">Controls</Label>
-            {manifest ? (
-              <ControlSurface
-                controls={manifest.controls}
-                values={controlValues}
-                onChange={onControl}
-                ackRtt={ackRtt}
-                flashId={flashId}
-                disabled={!controllable}
-              />
-            ) : (
-              <p className="t-small">The instrument is not described yet.</p>
-            )}
+          <section id="controls" className="panel primary-optics" aria-label="Controls">
+            {manifest?.controls.some(c => c.id === 'focus') && <>
+              <ControlSurface controls={manifest.controls.filter(c => c.id === 'focus')} values={controlValues} onChange={onControl}
+                ackRtt={ackRtt} flashId={flashId} disabled={!controllable} />
+              {starWidth && <p className="focus-reading">Star width <strong>{starWidth.value}</strong></p>}
+            </>}
           </section>
-
-          <section className="panel" aria-label="Instrument readout">
-            <Label as="h2">Instrument</Label>
-            {readout.length === 0 ? (
-              <p className="t-small">The machine has not reported anything yet.</p>
-            ) : (
-              <dl className="readout">
-                {readout.map((row) => (
-                  <div className="readout__row" key={row.id}>
-                    <dt>{row.label}</dt>
-                    <dd className="t-mono">{row.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-          </section>
-
-          <section className="panel" aria-label="Capture">
+          <section id="capture" className="panel" aria-label="Capture">
             <Label as="h2">Capture</Label>
             <form
               className="capture"
@@ -382,10 +409,42 @@ export function Cockpit() {
                 ))}
               </div>
             ) : (
-              <p className="t-small">A plate keeps the frame, the caption and the instrument state at that instant.</p>
+              <p className="t-small">Your saved frame, caption and instrument settings appear in public Field notes.</p>
             )}
           </section>
-        </aside>
+          <section id="other-controls" className="panel" aria-label="Other instrument controls">
+            <Label as="h2">Other controls</Label>
+            {manifest ? (
+              <ControlSurface
+                controls={manifest.controls.filter(control => control.id !== 'focus' && control.id !== 'capture')}
+                values={controlValues}
+                onChange={onControl}
+                ackRtt={ackRtt}
+                flashId={flashId}
+                disabled={!controllable}
+              />
+            ) : (
+              <p className="t-small">The instrument is not described yet.</p>
+            )}
+          </section>
+
+          <section className="panel" aria-label="Instrument readout">
+            <Label as="h2">Instrument</Label>
+            {readout.length === 0 ? (
+              <p className="t-small">The machine has not reported anything yet.</p>
+            ) : (
+              <dl className="readout">
+                {readout.map((row) => (
+                  <div className="readout__row" key={row.id}>
+                    <dt>{row.label}</dt>
+                    <dd className="t-mono">{row.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </section>
+
+        </aside>}
       </div>
 
       {openPlate ? (
@@ -444,6 +503,8 @@ function Receipt({ lease, onDone }: { lease: Lease; onDone: () => void }) {
   const refunds = lease.payments.filter((payment) => payment.blockSeconds === 0);
   const settled = BigInt(lease.settledShannons || '0');
   const returned = sumShannons(refunds, (payment) => payment.status === 'settled');
+  const rental = settled - returned;
+  const renterFees = blocks.reduce((total, block) => block.status === 'settled' ? total + BigInt(block.feeShannons ?? '0') : total, 0n);
   const neverCharged = sumShannons(blocks, (payment) => payment.status === 'cancelled' || payment.status === 'failed');
   // Money whose fate is not known yet. It is neither charged nor returned, and
   // the receipt says so rather than picking an answer.
@@ -471,15 +532,19 @@ function Receipt({ lease, onDone }: { lease: Lease; onDone: () => void }) {
       <Label as="p">Receipt</Label>
       <p className="t-h4 receipt__headline">{describeEnd(lease)}</p>
 
+      <div className="receipt__total">
+        <p>Total paid including fees</p>
+        {settling ? <strong>Awaiting confirmation</strong> : <span data-testid="receipt-paid"><Money shannons={rental + renterFees} size="lg" /></span>}
+      </div>
       <dl className="receipt__rows">
         <div className="receipt__row">
           <dt>Time used</dt>
           <dd className="t-mono">{formatDuration(lease.consumedSeconds)}</dd>
         </div>
         <div className="receipt__row">
-          <dt>Settled to the host</dt>
+          <dt>Rental after refunds</dt>
           <dd data-testid="receipt-settled">
-            {settling ? <span className="t-mono receipt__pending">settling…</span> : <Money shannons={settled} />}
+            {settling ? <span className="t-mono receipt__pending">settling…</span> : <Money shannons={rental} />}
           </dd>
         </div>
         {unconfirmed > 0n ? (
@@ -514,21 +579,7 @@ function Receipt({ lease, onDone }: { lease: Lease; onDone: () => void }) {
             </dd>
           </div>
         ) : null}
-        <div className="receipt__row">
-          <dt>Payment</dt>
-          <dd className="t-mono">{shortHash(paid?.paymentHash ?? null, 12, 8)}</dd>
-        </div>
       </dl>
-
-      {refundHops && refundHops.length > 1 ? (
-        <RouteDiagram
-          className="receipt__route"
-          mode="refund"
-          hops={refundHops}
-          progress={pendingRefund ? refundTravel : 1}
-          showAmounts={false}
-        />
-      ) : null}
 
       {settling ? (
         <p className="receipt__note receipt__note--pending t-small" data-testid="receipt-pending-note">
@@ -539,8 +590,27 @@ function Receipt({ lease, onDone }: { lease: Lease; onDone: () => void }) {
       {refundNote ? <p className="receipt__note t-small">{refundNote}</p> : null}
 
       <details className="receipt__raw">
-        <summary className="t-label">Check the arithmetic</summary>
+        <summary className="t-label">Payment details</summary>
         <dl className="receipt__rows">
+          <div className="receipt__row">
+            <dt>Payment</dt>
+            <dd className="t-mono">{shortHash(paid?.paymentHash ?? null, 12, 8)}</dd>
+          </div>
+        </dl>
+        {refundHops && refundHops.length > 1 ? (
+          <RouteDiagram
+            className="receipt__route"
+            mode="refund"
+            hops={refundHops}
+            progress={pendingRefund ? refundTravel : 1}
+            showAmounts={false}
+          />
+        ) : null}
+        <dl className="receipt__rows">
+          <div className="receipt__row">
+            <dt>Renter routing fees</dt>
+            <dd><Money shannons={renterFees} /></dd>
+          </div>
           <div className="receipt__row">
             <dt>Rate</dt>
             <dd>
@@ -564,6 +634,7 @@ function Receipt({ lease, onDone }: { lease: Lease; onDone: () => void }) {
         <Button variant="primary" onClick={onDone} data-testid="receipt-done">
           Back to the index
         </Button>
+        <Button to={'/devices/'+lease.deviceId}>Use this instrument again</Button>
         <Button to="/captures">Field notes</Button>
       </div>
     </section>

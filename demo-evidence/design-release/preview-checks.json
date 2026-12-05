@@ -1,0 +1,58 @@
+{
+  "320": {
+    "viewport": 320,
+    "page": 320,
+    "lcp": 108,
+    "cls": 0.015128805607316984,
+    "videoRequests": 0,
+    "focus": "Deep ocean",
+    "nextFocus": "Browse cameras↓",
+    "media": {
+      "duration": 28.72,
+      "width": 1280,
+      "source": "/media/recorded-demo.mp4"
+    }
+  },
+  "390": {
+    "viewport": 390,
+    "page": 390,
+    "lcp": 88,
+    "cls": 0.015130031594496749,
+    "videoRequests": 0,
+    "focus": "Deep ocean",
+    "nextFocus": "Browse cameras↓",
+    "media": {
+      "duration": 28.72,
+      "width": 1280,
+      "source": "/media/recorded-demo.mp4"
+    }
+  },
+  "820": {
+    "viewport": 820,
+    "page": 820,
+    "lcp": 108,
+    "cls": 0.01301789123663806,
+    "videoRequests": 0,
+    "focus": "Deep ocean",
+    "nextFocus": "Browse cameras↓",
+    "media": {
+      "duration": 28.72,
+      "width": 1280,
+      "source": "/media/recorded-demo.mp4"
+    }
+  },
+  "1440": {
+    "viewport": 1440,
+    "page": 1440,
+    "lcp": 104,
+    "cls": 0.008230597685721023,
+    "videoRequests": 0,
+    "focus": "Deep ocean",
+    "nextFocus": "Browse cameras↓",
+    "media": {
+      "duration": 28.72,
+      "width": 1280,
+      "source": "/media/recorded-demo.mp4"
+    }
+  }
+}

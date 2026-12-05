@@ -1,1040 +1,253 @@
-/*
- * Aperture — Frontier.
- *
- * The observatory's index, rebuilt. This layer sits after romantic.css inside
- * the same <style data-space="observatory"> element (see space.ts), so it wins
- * the cascade for the index without touching the control room or the archive.
- *
- * The palette moves off black, beige and orange: a deep navy room, ice cyan as
- * the one accent, and ember kept exactly where it means something — a lease
- * that is live and yours, the payment route, an error.
- *
- * Nothing here invents a picture or a number. The hero is a machine's own
- * frame, ungraded, seen through an aperture; a frontier with no machines
- * draws an aperture and says so.
- */
-
-/* ── Palette ───────────────────────────────────────────────────────────── */
-
+/* The field photograph opens the edition. Paper holds the catalogue and archive,
+   green-black holds moving images, and every workshop action uses the same ink. */
 :root {
-  --void: #030711;
-  --void-2: #07101f;
-  --graphite: #0c1a30;
-  --steel: #152742;
-  --deep: #0a1c38;
-  --ice: #7fe3f0;
-  --ice-2: #c4f3f9;
-  --ember: #ff5a1f;
-  --amber: #ffb25e;
-
-  --bg: var(--void);
-  --bg-2: var(--void-2);
-  --fg: #eaf2fb;
-  --fg-2: rgba(234, 242, 251, 0.72);
-  --fg-3: rgba(234, 242, 251, 0.5);
-  --hairline: rgba(190, 220, 255, 0.14);
-  --rule: rgba(190, 220, 255, 0.14);
-  --darkroom: var(--void);
-  --darkroom-2: var(--void-2);
-  --darkroom-ink: #eaf2fb;
-  --darkroom-rule: rgba(190, 220, 255, 0.14);
-
-  /* Ice is the brand's accent. Ember stays the signal. */
-  --accent: var(--ice);
-  --signal: var(--ember);
-  --label: rgba(150, 222, 240, 0.82);
-  --glass: linear-gradient(180deg, rgba(140, 200, 255, 0.09), rgba(140, 200, 255, 0.02));
-  --glass-edge: rgba(160, 210, 255, 0.16);
-}
-
-[data-room='darkroom'],
-[data-room='daylight'] {
-  --bg: var(--void);
-  --bg-2: var(--void-2);
-  --fg: #eaf2fb;
-  --fg-2: rgba(234, 242, 251, 0.72);
-  --fg-3: rgba(234, 242, 251, 0.5);
-  --hairline: rgba(190, 220, 255, 0.14);
-}
-
-html,
-body {
-  background: var(--void);
-  color: var(--fg);
-}
-
-/* Cold light from above the limb, and a deep blue from the floor. */
-body::before {
-  background:
-    radial-gradient(110% 72% at 50% -18%, rgba(58, 148, 210, 0.24), transparent 62%),
-    radial-gradient(70% 60% at 4% 100%, rgba(38, 88, 190, 0.18), transparent 60%),
-    radial-gradient(80% 60% at 100% 18%, rgba(127, 227, 240, 0.07), transparent 55%);
-}
-
-::selection,
-[data-room] ::selection {
-  background: var(--ice);
-  color: #021018;
-}
-
-:focus-visible {
-  outline: 2px solid var(--ice);
-  outline-offset: 3px;
-}
-
-/* ── Signal: ember still means what it meant ───────────────────────────── */
-
-.field__error {
-  color: var(--signal);
-}
-
-.status--live .status__dot {
-  background: var(--signal);
-  border-color: var(--signal);
-}
-
-.status--live .status__text {
-  color: var(--signal);
-}
-
-.aperture--signal {
-  --aperture-stroke-color: var(--signal);
-}
-
-.route__filled {
-  background: linear-gradient(90deg, var(--ember), var(--amber));
-  box-shadow: 0 0 18px rgba(255, 120, 50, 0.6);
-}
-
-.route__node--reached .route__marker {
-  background: var(--ember);
-  border-color: var(--amber);
-  box-shadow: 0 0 16px rgba(255, 90, 31, 0.9);
-}
-
-.route__payment {
-  background: var(--ember);
-  box-shadow: 0 0 12px rgba(255, 90, 31, 0.95);
-}
-
-/* ── Header: over the hero, not above it ───────────────────────────────── */
-
-.site-header {
-  background: rgba(3, 7, 17, 0.62);
-  border-bottom-color: rgba(190, 220, 255, 0.1);
-  color: var(--fg);
-}
-
-/* The index opens on a full-bleed frame, so the header floats over it and
-   dissolves into the picture. :has() is progressive: without it the header
-   simply stays a bar. */
-body:has(.hero) .site-header {
-  position: absolute;
-  inset: 0 0 auto 0;
-  z-index: 30;
-  background: linear-gradient(180deg, rgba(3, 7, 17, 0.9) 0%, rgba(3, 7, 17, 0.55) 62%, rgba(3, 7, 17, 0) 100%);
-  border-bottom-color: transparent;
-  backdrop-filter: none;
-}
-
-/* ── Controls ──────────────────────────────────────────────────────────── */
-
-.btn {
-  border-color: rgba(160, 210, 255, 0.24);
-  background: linear-gradient(180deg, rgba(140, 200, 255, 0.13), rgba(140, 200, 255, 0.03));
-  color: var(--fg);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 12px 30px rgba(0, 0, 0, 0.5);
-}
-
-.btn:hover:not(:disabled) {
-  background: linear-gradient(180deg, rgba(140, 200, 255, 0.22), rgba(140, 200, 255, 0.07));
-  border-color: rgba(160, 210, 255, 0.44);
-}
-
-.btn--primary {
-  background: var(--ice);
-  border-color: rgba(255, 255, 255, 0.4);
-  color: #021018;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 14px 36px rgba(0, 0, 0, 0.6);
-}
-
-.btn--primary:hover:not(:disabled) {
-  background: var(--ice-2);
-  border-color: rgba(255, 255, 255, 0.6);
-}
-
-.btn--text {
-  background: none;
-  border-color: transparent;
-  box-shadow: none;
-}
-
-/* ── The hero: one machine, full bleed ─────────────────────────────────── */
-
-.hero {
-  /* Where the aperture sits, and how big it is. The frame is seen through
-     a circle of glass at a fixed place in the first screen, so nothing
-     about the picture moves when the answer arrives. */
-  --win: clamp(380px, 62vmin, 760px);
-  --win-x: 61%;
-  --win-y: 42svh;
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: flex-end;
-  min-height: 100svh;
-  overflow: clip;
-  background: var(--void);
-  border-bottom: 1px solid rgba(190, 220, 255, 0.12);
-  color: var(--fg);
-}
-
-/* Pinned to the first screen, not to the hero's height: the hero grows by a
-   card when the machines answer, and the picture must not move with it. */
-.hero__frame {
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 100svh;
-  z-index: 0;
-}
-
-/* The window is an aperture, not a backdrop. A machine's frame is whatever
-   that machine happens to be looking at: a nebula, a street, a test
-   pattern. Blown up to the whole viewport it turns the page into whatever
-   the machine sees, and a loud frame becomes a loud page. So the frame is
-   shown at instrument size, inside a rim, in a room that stays dark. */
-.hero__window {
-  position: absolute;
-  left: var(--win-x);
-  top: var(--win-y);
-  width: var(--win);
-  height: var(--win);
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  overflow: hidden;
-  border: 1px solid rgba(190, 220, 255, 0.22);
-  background: #000;
-  box-shadow: 0 70px 160px rgba(0, 0, 0, 0.72), 0 0 180px rgba(127, 227, 240, 0.1);
-  filter: none;
-  animation: none;
-}
-
-.hero__window::before,
-.hero__window::after {
-  content: none;
-}
-
-.hero__window .preview {
-  width: 100%;
-  height: 100%;
-  aspect-ratio: auto;
-  background: #000;
-  border: 0;
-  border-radius: 0;
-  clip-path: none;
-  box-shadow: none;
-}
-
-.hero__window .preview::after {
-  display: none;
-}
-
-/* No grade. The frame is what the machine saw; the page does not get to
-   improve it. */
-.hero__window .preview__img {
-  filter: none;
-}
-
-/* The blades are drawn a little larger than the window, so that when they
-   close they close over all of it and leave no pinhole. */
-.hero__window .aperture {
-  position: absolute;
-  inset: auto;
-  left: 50%;
-  top: 50%;
-  width: calc(var(--win) * 1.1);
-  height: calc(var(--win) * 1.1);
-  transform: translate(-50%, -50%);
-}
-
-.hero__window .aperture__fill {
-  fill: var(--void);
-}
-
-.hero__window .aperture__ring,
-.hero__window .aperture__edge {
-  stroke: rgba(190, 220, 255, 0.2);
-}
-
-/* ── The empty hero: the instrument itself, waiting ─────────────────────── */
-
-/* Nothing is listed, so there is no frame to open on. The hero shows the
-   instrument instead: the aperture drawn in the column a machine's card would
-   occupy, opening onto the dark. It is a drawing, not a picture. */
-.hero__iris {
-  position: absolute;
-  inset: 0;
-}
-
-.hero--empty .hero__window .aperture__ring,
-.hero--empty .hero__window .aperture__edge {
-  stroke: rgba(127, 227, 240, 0.34);
-}
-
-/* The room, not a veil. The words no longer sit on the frame, so there is
-   nothing to darken: what is left is the light the instrument throws on
-   the dark around it, and a floor. It is drawn behind the window. */
-.hero__scrim {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at var(--win-x) var(--win-y), rgba(127, 227, 240, 0.14) 0%, rgba(127, 227, 240, 0.05) calc(var(--win) * 0.6), rgba(3, 7, 17, 0) calc(var(--win) * 1.2)),
-    radial-gradient(130% 80% at 50% 118%, rgba(22, 52, 96, 0.62) 0%, rgba(3, 7, 17, 0) 62%),
-    linear-gradient(180deg, rgba(3, 7, 17, 0.72) 0%, rgba(3, 7, 17, 0) 22%);
-}
-
-.hero__inner {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  grid-template-columns: minmax(0, 1.18fr) minmax(320px, 0.82fr);
-  column-gap: var(--s-8);
-  align-items: end;
-  padding-block: clamp(104px, 17vh, 210px) clamp(40px, 7vh, 84px);
-}
-
-.hero__lead {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-4);
-  min-width: 0;
-}
-
-.hero__eyebrow {
-  margin: 0;
-}
-
-.hero__title {
-  margin: 0;
-  max-width: 10ch;
-  text-wrap: balance;
-}
-
-.hero__lede {
-  margin: 0;
-  max-width: 30ch;
-  font-size: clamp(18px, 1.5vw, 24px);
-  color: var(--fg-2);
-}
-
-/* What the world is doing, in the typeface of an instrument. */
-.hero__world {
-  margin: 0;
-  /* Two lines, whether the sentence needs one or two: the words of the hero do
-     not move when the answer arrives. */
-  min-height: 2lh;
-  font-family: var(--font-mono);
-  font-size: var(--t-13);
-  letter-spacing: 0.02em;
-  color: var(--ice);
-}
-
-.hero__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-3);
-  padding-top: var(--s-2);
-}
-
-.hero__card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-  min-width: 0;
-  /* Docked against the window's lower right, not centred on it: the frame
-     is the subject and the card is what you read about it. */
-  width: 100%;
-  max-width: 420px;
-  justify-self: end;
-  padding: var(--s-5);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, rgba(10, 24, 46, 0.74), rgba(4, 10, 22, 0.86));
-  border: 1px solid var(--glass-edge);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 44px 120px rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(26px) saturate(1.2);
-  animation: hero-card-in var(--dur-aperture) var(--ease-in) both;
-}
-
-@keyframes hero-card-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.hero__card .discovery__title {
-  font-size: clamp(26px, 2.2vw, 36px);
-}
-
-.hero__card .discovery__quote {
-  font-size: var(--t-18);
-  color: var(--fg);
-}
-
-.hero__card .discovery__actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-
-.hero__card .discovery__actions .btn--primary {
-  grid-column: 1 / -1;
-}
-
-/* ── Frontiers: four kinds of machine, in two uneven rows ──────────────── */
-
-.frontiers {
-  padding-block: var(--s-9) var(--s-8);
-}
-
-.frontiers__list {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: var(--s-6) var(--s-5);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.frontier:nth-child(1) {
-  grid-column: 1 / span 7;
-}
-
-.frontier:nth-child(2) {
-  grid-column: 8 / span 5;
-}
-
-.frontier:nth-child(3) {
-  grid-column: 1 / span 5;
-}
-
-.frontier:nth-child(4) {
-  grid-column: 6 / span 7;
-}
-
-.frontier {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-  min-width: 0;
-}
-
-.frontier__card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-4);
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-
-.frontier__card:disabled {
-  cursor: not-allowed;
-}
-
-.frontier__media {
-  position: relative;
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  border-radius: var(--radius-md);
-  background: #000;
-  box-shadow: 0 0 0 1px rgba(160, 210, 255, 0.14), 0 34px 90px rgba(0, 0, 0, 0.62);
-  transition: box-shadow var(--dur-state) var(--ease-in);
-}
-
-.frontier__media .preview {
-  width: 100%;
-  height: 100%;
-  aspect-ratio: auto;
-  border: 0;
-}
-
-.frontier__media .preview__img {
-  transition: transform 900ms var(--ease-cine);
-}
-
-.frontier__card:hover:not(:disabled) .frontier__media {
-  box-shadow: 0 0 0 1px rgba(127, 227, 240, 0.55), 0 34px 90px rgba(0, 0, 0, 0.62);
-}
-
-.frontier__card:hover:not(:disabled) .preview__img {
-  transform: scale(1.05);
-}
-
-/* Nothing is listed for this kind, so nothing is shown: a drawn aperture on
-   a dark plate, and the count says why. */
-.frontier__plate {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  background:
-    radial-gradient(90% 90% at 50% 40%, rgba(20, 44, 82, 0.9), rgba(3, 7, 17, 0.96) 70%);
-}
-
-.frontier__plate .aperture__fill {
-  fill: rgba(3, 7, 17, 0.9);
-}
-
-.frontier__plate .aperture__ring {
-  stroke: rgba(127, 227, 240, 0.5);
-}
-
-.frontier__plate .aperture__edge {
-  stroke: rgba(127, 227, 240, 0.28);
-}
-
-/* The other three kinds draw their own instrument in the same hand: one
-   hairline, the room's ice, nothing filled in. */
-.frontier__motif {
-  width: 132px;
-  height: 132px;
-  color: var(--ice);
-  opacity: 0.82;
-}
-
-.frontier__motif circle,
-.frontier__motif path {
-  stroke-width: 1px;
-  vector-effect: non-scaling-stroke;
-}
-
-/* An empty frontier is a smaller plate: nothing is listed, so nothing is
-   given the size of a machine. */
-.frontier[data-empty='true'] .frontier__media {
-  aspect-ratio: 21 / 9;
-  box-shadow: 0 0 0 1px rgba(160, 210, 255, 0.08);
-}
-
-.frontier[data-empty='true'] .frontier__body {
-  opacity: 0.6;
-}
-
-.frontier__body {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-inline: 2px;
-}
-
-.frontier__title {
-  font-size: clamp(24px, 2.1vw, 34px);
-}
-
-.frontier__blurb {
-  color: var(--fg-2);
-  max-width: 34ch;
-}
-
-.frontier__foot {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--s-4);
-  padding-top: 2px;
-}
-
-/* The action, always visible: a panel that does something says so. */
-.frontier__go {
-  font-size: var(--t-13);
-  color: var(--ice);
-  white-space: nowrap;
-  transition: transform var(--dur-state) var(--ease-in);
-}
-
-.frontier__card:hover:not(:disabled) .frontier__go {
-  transform: translateX(4px);
-}
-
-/* Nothing is listed here, so the next step is to list one. */
-.frontier__host {
-  align-self: flex-start;
-  padding-block: 2px;
-  font-size: var(--t-13);
-  color: var(--fg-2);
-  text-decoration: none;
-  border-bottom: 1px solid rgba(190, 220, 255, 0.24);
-  transition:
-    color var(--dur-state) var(--ease-in),
-    border-color var(--dur-state) var(--ease-in);
-}
-
-.frontier__host:hover {
-  color: var(--ice);
-  border-bottom-color: var(--ice);
-}
-
-.frontier__count {
-  font-size: var(--t-11);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ice);
-}
-
-.frontier[data-empty='true'] .frontier__count {
-  color: var(--fg-3);
-}
-
-/* ── The network, as a horizon ─────────────────────────────────────────── */
-
-.horizon {
-  position: relative;
-  padding-block: var(--s-9) 0;
-  overflow: clip;
-  border-top: 1px solid rgba(190, 220, 255, 0.1);
-}
-
-.horizon__head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-  padding-bottom: var(--s-6);
-}
-
-.horizon__title {
-  margin: 0;
-  max-width: 16ch;
-}
-
-.horizon__readout {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-3) var(--s-7);
-  margin: var(--s-2) 0 0;
-  padding: 0;
-}
-
-.horizon__readout > div {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s-2);
-}
-
-.horizon__readout dt {
-  font-size: var(--t-11);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--fg-3);
-}
-
-.horizon__readout dd {
-  margin: 0;
-  font-size: var(--t-18);
-  color: var(--ice);
-}
-
-/* Tall enough for a label under the lowest light: the arc drops 9.1vw at the
-   edges, and a label under it needs about 53px more than the light does. */
-.horizon__field {
-  position: relative;
-  width: 100%;
-  height: max(min(30vw, 420px), calc(118px + 21vw));
-}
-
-/* A circle of radius 90vw whose top sits at 56% of the field: the same two
-   numbers Horizon.tsx places its lights with. */
-.horizon__limb {
-  position: absolute;
-  left: 50%;
-  top: calc(56% + 90vw);
-  width: 180vw;
-  height: 180vw;
-  margin: -90vw 0 0 -90vw;
-  border-radius: 50%;
-  border-top: 1px solid rgba(127, 227, 240, 0.55);
-  background: radial-gradient(circle at 50% 0%, rgba(127, 227, 240, 0.16), rgba(3, 7, 17, 0) 44%);
-  box-shadow: 0 -24px 120px rgba(127, 227, 240, 0.16);
-  /* The air over the limb breathes. It is atmosphere, not traffic: nothing
-     moves along the horizon that the server did not report. */
-  animation: horizon-breathe 9s ease-in-out infinite;
-}
-
-@keyframes horizon-breathe {
-  0%,
-  100% {
-    box-shadow: 0 -24px 120px rgba(127, 227, 240, 0.16);
-  }
-  50% {
-    box-shadow: 0 -34px 170px rgba(127, 227, 240, 0.3);
-  }
-}
-
-.horizon__field::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 6%;
-  pointer-events: none;
-  background: linear-gradient(180deg, rgba(3, 7, 17, 0), var(--void));
-}
-
-.horizon__nodes {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.horizon__node {
-  position: absolute;
-  width: 0;
-  height: 0;
-}
-
-/* Each light throws a column into the dark above it, so a machine can be
-   found from across the room. The column says nothing the light does not
-   already say: it takes the light's own colour, and a machine that is not
-   awake throws almost nothing. */
-.horizon__node::before {
-  content: '';
-  position: absolute;
-  left: -14px;
-  bottom: 2px;
-  width: 28px;
-  height: clamp(120px, 16vw, 240px);
-  pointer-events: none;
-  background: linear-gradient(180deg, rgba(127, 227, 240, 0) 0%, rgba(127, 227, 240, 0.3) 100%);
-  filter: blur(5px);
-}
-
-.horizon__node[data-status='leased']::before {
-  background: linear-gradient(180deg, rgba(255, 178, 94, 0) 0%, rgba(255, 178, 94, 0.2) 100%);
-}
-
-.horizon__node[data-status='offline']::before,
-.horizon__node[data-status='starting']::before {
-  background: linear-gradient(180deg, rgba(190, 220, 255, 0) 0%, rgba(190, 220, 255, 0.07) 100%);
-}
-
-.horizon__link {
-  position: absolute;
-  left: 0;
-  top: 0;
-  display: block;
-  width: 1px;
-  height: 1px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.horizon__light {
-  position: absolute;
-  left: -5px;
-  top: -5px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--ice);
-  box-shadow: 0 0 0 4px rgba(127, 227, 240, 0.16), 0 0 26px rgba(127, 227, 240, 0.9);
-  animation: horizon-pulse 3.4s ease-in-out infinite;
-}
-
-@keyframes horizon-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 4px rgba(127, 227, 240, 0.16), 0 0 26px rgba(127, 227, 240, 0.9);
-  }
-  50% {
-    box-shadow: 0 0 0 9px rgba(127, 227, 240, 0.06), 0 0 40px rgba(127, 227, 240, 1);
-  }
-}
-
-/* In use by somebody: warm, and it does not breathe. */
-.horizon__node[data-status='leased'] .horizon__light {
-  background: var(--amber);
-  box-shadow: 0 0 0 4px rgba(255, 178, 94, 0.16), 0 0 22px rgba(255, 178, 94, 0.8);
-  animation: none;
-}
-
-.horizon__node[data-status='offline'] .horizon__light,
-.horizon__node[data-status='starting'] .horizon__light {
-  background: transparent;
-  border: 1px solid var(--fg-3);
-  box-shadow: none;
-  animation: none;
-}
-
-.horizon__label {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  white-space: nowrap;
-}
-
-.horizon__name {
-  font-size: var(--t-15);
-  color: var(--fg);
-}
-
-.horizon__meta {
-  font-size: var(--t-11);
-  color: var(--fg-3);
-}
-
-/* A label never leaves the field: on the left half it opens to the right, on
-   the right half to the left. Above and below alternate so neighbours miss. */
-.horizon__node[data-edge='start'] .horizon__label {
-  left: 18px;
-  align-items: flex-start;
-  text-align: left;
-}
-
-.horizon__node[data-edge='end'] .horizon__label {
-  right: 18px;
-  align-items: flex-end;
-  text-align: right;
-}
-
-.horizon__node[data-side='above'] .horizon__label {
-  bottom: 8px;
-}
-
-.horizon__node[data-side='below'] .horizon__label {
-  top: 8px;
-}
-
-.horizon__link:hover .horizon__name {
-  color: var(--ice);
-}
-
-/* ── Featured machines ─────────────────────────────────────────────────── */
-
-.featured {
-  padding-block: var(--s-9) var(--s-8);
-  border-top: 1px solid rgba(190, 220, 255, 0.1);
-}
-
-.featured__list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-  gap: var(--s-7) var(--s-5);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.machine__card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-4);
-  color: inherit;
-  text-decoration: none;
-}
-
-.machine__media {
-  position: relative;
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  border-radius: var(--radius-md);
-  background: #000;
-  box-shadow: 0 0 0 1px rgba(160, 210, 255, 0.14), 0 30px 80px rgba(0, 0, 0, 0.6);
-  transition: box-shadow var(--dur-state) var(--ease-in);
-}
-
-.machine__media .preview {
-  width: 100%;
-  height: 100%;
-  aspect-ratio: auto;
-  border: 0;
-}
-
-.machine__media .preview__img {
-  transition: transform 900ms var(--ease-cine);
-}
-
-.machine__card:hover .machine__media {
-  box-shadow: 0 0 0 1px rgba(127, 227, 240, 0.55), 0 30px 80px rgba(0, 0, 0, 0.6);
-}
-
-.machine__card:hover .preview__img {
-  transform: scale(1.05);
-}
-
-.machine__body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-inline: 2px;
-}
-
-.machine__name {
-  font-size: clamp(24px, 2.1vw, 34px);
-}
-
-.machine__place {
-  color: var(--fg-2);
-}
-
-.machine__facts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-4);
-  padding-top: var(--s-2);
-  font-size: var(--t-13);
-  color: var(--fg-2);
-}
-
-/* ── The complete index ────────────────────────────────────────────────── */
-
-.catalogue {
-  padding-block: var(--s-8) 0;
-  border-top: 1px solid rgba(190, 220, 255, 0.1);
-}
-
-.catalogue__head {
-  padding-block-start: 0;
-}
-
-.filter__item[aria-pressed='true'] {
-  color: var(--fg);
-  border-bottom-color: var(--ice);
-}
-
-.table__row {
-  border-color: rgba(190, 220, 255, 0.1);
-}
-
-.table__row--link:hover {
-  background: rgba(127, 227, 240, 0.05);
-}
-
-.table .preview {
-  border: 0;
-  border-radius: 6px;
-  box-shadow: 0 0 0 1px rgba(160, 210, 255, 0.12), 0 14px 34px rgba(0, 0, 0, 0.55);
-}
-
-/* ── Narrower screens ──────────────────────────────────────────────────── */
-
-@media (max-width: 1100px) {
-  /* The card stacks under the words here, so the hero grows by a whole card the
-     moment the answer arrives. The frame is therefore pinned to the first
-     screen instead of to the hero's height, and the hero is never shorter than
-     a screen: the picture does not move under the visitor, and the footer stays
-     below the fold whether or not the machines have answered. */
-  .hero {
-    /* One column: the aperture sits above the words instead of beside them, so
-       the words start below its lower rim. */
-    --win: min(68vw, 32svh);
-    --win-x: 50%;
-    --win-y: 25svh;
-    min-height: 100svh;
-    /* From the top, not from the bottom: the words stay where they are while
-       the card arrives under them. */
-    align-items: flex-start;
-  }
-
-  .hero__frame {
-    inset: 0 0 auto 0;
-    height: 100svh;
-  }
-
-  .hero__inner {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: var(--s-6);
-    padding-block: calc(var(--win-y) + var(--win) * 0.5 + clamp(64px, 9vh, 104px)) var(--s-6);
-  }
-
-  .hero__card {
-    max-width: 560px;
-    justify-self: stretch;
-  }
-
-  .frontier:nth-child(1),
-  .frontier:nth-child(2),
-  .frontier:nth-child(3),
-  .frontier:nth-child(4) {
-    grid-column: span 6;
-  }
-}
-
+  --paper: #f1f2ed;
+  --paper-2: #e7e6dc;
+  --ink: #15191a;
+  --ink-2: #48554c;
+  --ink-3: #606a60;
+  --darkroom: #121719;
+  --darkroom-2: #202628;
+  --darkroom-ink: #f6f3e8;
+  --darkroom-ink-3: #abb8ad;
+  --page-margin: clamp(18px, 4vw, 72px);
+}
+:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.site-header__word { font-size: 22px; letter-spacing: -.045em; }
+.site-header__link, .site-header__sound { display: inline-flex; align-items: center; min-height: 44px; }
+.btn, .filter__item, .duration__option { min-height: 44px; }
+/* A field selection changes both the editorial image and the instrument beside it. */
+.edition { display: flex; flex-direction: column; color: var(--darkroom-ink); background: var(--darkroom); }
+.edition__frame { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: space-between; min-height: clamp(440px, 62svh, 790px); overflow: hidden; }
+.edition__photo, .edition__matte { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
+.edition__photo { object-fit: cover; object-position: 50% 56%; }
+.edition__matte { z-index: -1; background: linear-gradient(180deg, rgb(3 7 9 / 50%), transparent 28%, transparent 42%, rgb(4 8 10 / 78%)); }
+.edition__top, .edition__body, .edition__rail { padding-inline: max(var(--page-margin), calc((100vw - 1440px)/2 + var(--page-margin))); }
+.edition__top, .edition__body { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+.edition__top { padding-top: 16px; align-items: flex-start; }
+.edition__credit { align-self: flex-start; padding: 5px 10px; background: rgb(7 10 13 / 78%); display: grid; align-content: center; min-height: 44px; gap: 3px; font: 12px/1.3 var(--font-mono); color: white; }
+.edition__credit span { font-size: 11px; }
+.edition__play { display: flex; align-items: center; gap: 10px; min-height: 44px; border: 1px solid #adb4b7; padding: 0 16px; background: #141a20; color: white; font-size: 14px; }
+.edition__play small { font: 11px var(--font-mono); }
+.edition__body { padding-block: 44px; }
+.edition__copy { min-width: 0; }
+.edition h1 { margin: 0; font: 500 clamp(62px, 8vw, 126px)/.93 var(--font-sans); letter-spacing: -.07em; color: #fff; }
+.edition__copy p { max-width: 44ch; margin: 16px 0 0; font-size: clamp(16px, 1.25vw, 20px); line-height: 1.45; color: #f4f4f3; }
+.field-instrument { flex: 0 1 330px; min-width: 260px; background: #12181b; border: 1px solid #626b6c; }
+.field-instrument__status { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px 14px; border-bottom: 1px solid #42494a; color: #c6ccca; font: 12px var(--font-mono); }
+.field-instrument__link { display: grid; grid-template-columns: 70px 1fr auto; align-items: center; gap: 14px; min-height: 74px; padding: 8px 14px; }
+.field-instrument__link .preview { aspect-ratio: 7/5; }
+.field-instrument__link strong { display: block; font: 500 18px/1.1 var(--font-sans); margin-bottom: 5px; }
+.field-instrument__link .money { font-size: 13px; color: #cad2d0; }
+.field-instrument__link:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.field-instrument__arrow { color: #ffb18c; font-size: 20px; }
+.field-instrument__empty { margin: 0; padding: 10px 14px 0; font: 12px var(--font-mono); color: #c0c7c7; }
+.field-instrument__demo { display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 4px 14px; min-height: 46px; }
+.edition__rail { order: 2; display: flex; align-items: stretch; justify-content: space-between; gap: 24px; background: #131719; }
+.field-selector { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); flex: 1; }
+.field-selector button { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 8px 14px; border-bottom: 3px solid transparent; color: #b7bdbd; font-size: 15px; }
+.field-selector button[aria-selected='true'] { border-color: #ffad81; background: #202527; color: #fff; }
+.field-selector button:hover { color: #fff; }
+.field-selector img { width: clamp(42px, 4vw, 70px); aspect-ratio: 1.55; object-fit: cover; }
+.edition__browse { display: inline-flex; align-items: center; gap: 18px; align-self: center; min-height: 44px; color: white; font-size: 14px; }
+.directory__head h2, .guide h2, .masthead__title, .specimen__title { font-family: var(--font-sans); font-weight: 500; }
+.guide__demo { min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
+.directory, .guide { padding-block: clamp(38px, 5vw, 78px); }
+.directory__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
+.directory__head h2, .guide h2 { margin: 0; font-size: clamp(38px, 4vw, 68px); line-height: 1.05; letter-spacing: -.035em; }
+.directory__status { margin: 0; font: 13px/1.5 var(--font-mono); color: var(--fg-2); }
+.guide { border-top: 1px solid var(--hairline); }
+.guide ol { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 32px; padding: 0; margin: 32px 0 0; list-style: none; }
+.guide li { border-top: 1px solid var(--hairline); }
+.guide h3 { font: 500 19px var(--font-sans); }
+.guide p { max-width: 38ch; color: var(--fg-2); }
+.screening { padding: 0; width: min(90vw, 1000px); max-height: 94svh; border: 1px solid #657469; background: #132019; color: #f5f3e9; }
+.screening::backdrop { background: rgb(8 14 11 / 86%); }
+.screening header { display: flex; align-items: center; justify-content: space-between; padding: 6px 18px; }
+.screening h2 { font: 400 24px var(--font-serif); margin: 0; }
+.screening button { color: inherit; min-height: 44px; }
+.screening video { width: 100%; max-height: 64svh; display: block; background: black; }
+.screening p { margin: 14px 18px; font-size: 13px; }
+.device-page { padding-block-start: 0; }
+.specimen__side { gap: 14px; }
+.specimen__title { font-size: clamp(38px, 4.4vw, 66px); }
+.specimen__stage { margin: 0; padding: 14px; color: var(--fg); }
+.specimen__description { max-width: 52ch; }
+.key { padding: 16px; gap: 12px; border: 1px solid var(--hairline); }
+.key__total { justify-content: space-between; }
+.key__dot { display: none; }
+.hold {
+  display: grid; grid-template-columns: auto 1fr; gap: 0 14px; align-content: center; text-align: left;
+  padding: 8px 16px; background: var(--ink); color: var(--paper); border: 0;
+}
+.hold__aperture { grid-row: span 2; --bg: var(--ink); --fg: var(--paper); }
+.hold__label { font-size: 20px; }
+.hold__hint { color: #d3d9d2; }
+.hold:disabled { background: var(--paper-2); color: var(--ink-2); }
+.hold:disabled .hold__hint { color: var(--ink-2); }
+.payment-details summary, .network summary, .receipt__raw summary { padding-block: 12px; cursor: pointer; font-size: 14px; }
+.network summary { border-top: 1px solid var(--hairline); }
+.cockpit__jump { display: none; }
+.cockpit__stage { padding: 20px; }
+.cockpit .btn[data-testid='release'] { border: 1px solid var(--fg-2); }
+.masthead__title { max-width: none; font-size: clamp(52px, 6vw, 90px); }
+[data-space='workshop'] .masthead__title { font: 500 clamp(38px, 4.5vw, 68px)/1.05 var(--font-sans); }
+[data-space='archive'] .plates { padding-block: 30px; }
+[data-space='archive'] .plate__caption { font-size: clamp(22px, 2.6vw, 44px); line-height: 1.15; }
+@media (max-width: 1000px) {
+  .cockpit__jump { display: flex; position: sticky; top: 0; z-index: 5; background: var(--darkroom); border-bottom: 1px solid var(--hairline); }
+  .cockpit__jump a { flex: 1; padding: 14px 5px; text-align: center; font-size: 14px; }
+  .cockpit .panel { scroll-margin-top: 48px; }
+  .cockpit .stage { min-height: 0; height: min(39svh, 58vw); }
+  .cockpit__stage { padding: 12px var(--page-margin); }
+  .host__open { grid-row: 1; }
+  .specimen { gap: 18px; padding-block: 20px; }
+  .specimen__stage .preview { max-height: 28svh; aspect-ratio: 16 / 7; }
+  .specimen__stage .preview__img { width: 100%; height: 100%; object-fit: contain; }
+  .specimen__side { gap: 10px; }
+}
+@media (max-width: 700px) {
+  .guide ol { grid-template-columns: 1fr; gap: 12px; }
+  .directory .filter { gap: 4px 14px; }
+  .directory__status { font-size: 12px; }
+  .screening { width: calc(100% - 20px); }
+  .specimen__head { gap: 5px; }
+  .price { gap: 4px; }
+  .specimen__stage { padding: 8px; }
+  .key { padding: 12px; }
+}
+.viewer[open] { box-sizing: border-box; width: 100vw; max-width: none; height: 100dvh; max-height: none; color: var(--fg); border: 0; }
+.directory__recovery { margin-top: 20px; color: var(--fg-2); }
+.directory__recovery button { min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
+.recovery-actions, .ledger-access { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+.ledger-access { margin-top: 16px; }
+.ledger-access input { margin-top: 6px; }
+.index .table__link::after { z-index: 1; }
+.index__frame-label { display: none; }
+.site-header__brand { min-height: 44px; min-width: 44px; }
+@media (max-width: 600px) {
+  .index__frame-label { display: inline; }
+  .site-header__inner, .site-header__nav { gap: 8px; }
+  .site-header__sound { font: 12px var(--font-sans); text-transform: none; letter-spacing: 0; }
+}
+.preview--archived { display: grid; place-items: center; padding: 8px; min-height: 52px; background: var(--bg-2); color: var(--fg-2); text-align: center; font: 12px/1.45 var(--font-mono); }
+.specimen__stage .preview--archived { min-height: 140px; }
 @media (max-width: 720px) {
-  .hero__inner {
-    padding-block-end: var(--s-5);
+  .index .table__row { grid-template-columns: clamp(56px, 18vw, 96px) minmax(0, 1fr) minmax(60px, 22%); gap: 6px 10px; }
+  .index .table__cell--frame { white-space: normal; font-size: 11px; }
+}
+.reservation-bar { display: grid; gap: 10px; }
+.reservation-bar__unlock { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 1000px) {
+  .device-page:has(.reservation-bar) { padding-bottom: 140px; }
+  .reservation-bar {
+    position: fixed; inset: auto 0 0; z-index: 42; padding: 10px var(--page-margin) max(10px, env(safe-area-inset-bottom));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 12px; align-items: center;
+    background: var(--paper); border-top: 1px solid var(--hairline);
   }
-
-  .hero__title {
-    max-width: 12ch;
+  .reservation-bar .key__total { display: grid; gap: 3px; margin: 0; font-size: 12px; }
+  .reservation-bar .hold { display: flex; gap: 2px; padding: 8px; align-items: center; justify-content: center; min-height: 52px; }
+  .reservation-bar .hold__aperture { display: none; }
+  .reservation-bar .hold__label { font-size: 16px; }
+  .reservation-bar .hold__hint { font-size: 11px; line-height: 1.25; text-align: center; }
+  .reservation-bar__unlock { grid-column: 1 / -1; display: inline-flex; align-items: center; min-height: 34px; font-size: 14px; }
+  .key__token { scroll-margin-bottom: 155px; }
+  .cockpit[data-operating] { padding-bottom: 88px; }
+  .cockpit[data-operating] .meter__actions {
+    position: fixed; inset: auto 0 0; z-index: 6; display: flex; justify-content: flex-end; align-items: center;
+    gap: 6px; height: calc(70px + env(safe-area-inset-bottom)); padding: 8px 12px max(8px,env(safe-area-inset-bottom));
+    background: var(--darkroom); border-top: 1px solid var(--hairline);
   }
-
-  .hero__card {
-    padding: var(--s-4);
+  .cockpit[data-operating] .meter__line {
+    position: fixed; left: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 7;
+    display: grid; gap: 2px; pointer-events: none;
   }
-
-  .frontiers__list {
-    gap: var(--s-6);
-  }
-
-  .frontier:nth-child(1),
-  .frontier:nth-child(2),
-  .frontier:nth-child(3),
-  .frontier:nth-child(4) {
-    grid-column: 1 / -1;
-  }
-
-  .featured__list {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* The lights sit at the edges of a very wide arc, so the field needs
-     height of its own here or the labels fall off the bottom of it. */
-  .horizon__field {
-    height: min(64vw, 300px);
-  }
-
-  .horizon__meta {
-    display: none;
-  }
-
-  .horizon__name {
-    font-size: var(--t-13);
-  }
+  .cockpit[data-operating] .meter__count { font-size: 22px; line-height: 1; }
+  .cockpit[data-operating] .meter__sep { display: none; }
+  .cockpit[data-operating] .meter__cost .money__value { font-size: 12px; }
+  .cockpit .meter__actions .btn { padding-inline: 10px; }
+}
+.preview[data-fit='contain'] .preview__img { object-position: center; }
+#renter-access { scroll-margin-top: 44px; }
+.reservation-bar__unlock { min-height: 44px; }
+@media (max-width: 720px) {
+  .index .table__row { grid-template-columns: clamp(56px, 18vw, 96px) minmax(0, 1fr) minmax(83px, 22%); }
+}
+.cockpit:not([data-ended]) { height: 100dvh; min-height: 0; }
+.cockpit__bar { flex: none; }
+.cockpit:not([data-ended]) .cockpit__body { min-height: 0; overflow: hidden; }
+.cockpit__side, .cockpit__stage { min-height: 0; overflow-y: auto; }
+.cockpit__jump {
+  position: sticky; top: 0; z-index: 5; display: flex; flex: none;
+  border-bottom: 1px solid var(--hairline); background: var(--darkroom);
+}
+.cockpit__jump a { display: grid; place-items: center; flex: 1; min-height: 46px; font-size: 14px; }
+.cockpit .panel { scroll-margin-top: 48px; }
+.cockpit[data-ended] .cockpit__body { display: block; }
+.cockpit[data-ended] .cockpit__stage { width: min(100%, 760px); margin-inline: auto; }
+.cockpit[data-ended] .stage { display: block; height: auto; min-height: 0; background: transparent; }
+.cockpit[data-ended] .stage__parked { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
+@media (max-width: 1000px) {
+  .cockpit:not([data-ended]) .cockpit__body { grid-template-rows: auto minmax(0, 1fr); }
+  .cockpit:not([data-ended]) .stage { height: min(28dvh, 52vw); }
+  .cockpit[data-operating] { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 }
 
-/* ── Less motion ───────────────────────────────────────────────────────── */
-
-@media (prefers-reduced-motion: reduce) {
-  .hero__card {
-    animation: none;
-  }
-
-  .horizon__light,
-  .horizon__limb {
-    animation: none;
-  }
-
-  .frontier__media .preview__img,
-  .machine__media .preview__img,
-  .frontier__go {
-    transition: none;
-  }
+.specimen__controls { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--hairline); }
+.specimen__controls h2, .frame-history h2 { font: 500 13px var(--font-sans); color: var(--fg-2); }
+.specimen__controls p { margin-top: 4px; font-size: 15px; }
+.specimen__stage { margin-left: 0; }
+.frame-history { padding-block: 8px; border-top: 1px solid var(--hairline); }
+.frame-history ol { display: flex; gap: 8px; overflow-x: auto; padding-top: 6px; }
+.frame-history button { display: grid; gap: 4px; min-width: 80px; text-align: left; font: 11px var(--font-mono); }
+.frame-history img { width: 82px; height: 46px; object-fit: contain; background: black; }
+@media (max-width: 1000px) {
+  .edition__rail { gap: 12px; }
+  .field-selector button { padding-inline: 8px; gap: 8px; }
+  .field-selector img { width: 40px; }
+  .frame-history { display: none; }
 }
+@media (max-width: 700px) {
+  .edition__frame { min-height: clamp(370px, 56svh, 590px); }
+  .edition__matte { background: linear-gradient(180deg,rgb(2 5 8 / 55%),transparent 24%,transparent 32%,rgb(2 5 8 / 85%) 100%); }
+  .edition__top { gap: 10px; padding-top: 8px; }
+  .edition__credit { font-size: 11px; }
+  .edition__credit span { font-size: 11px; }
+  .edition__play { padding: 0 8px; gap: 5px; font-size: 12px; white-space: nowrap; }
+  .edition__play small { display: none; }
+  .edition__body { display: grid; gap: 17px; padding-block: 48px 16px; }
+  .edition h1 { font-size: clamp(48px,12.8vw,82px); }
+  .edition__copy p { max-width: 37ch; margin-top: 9px; font-size: 15px; }
+  .field-instrument { width: 100%; min-width: 0; }
+  .field-instrument__status { padding-block: 5px; }
+  .field-instrument__link { grid-template-columns: 48px 1fr auto; min-height: 52px; gap: 10px; padding-block: 5px; }
+  .field-instrument__link strong { font-size: 16px; margin-bottom: 0; }
+  .edition__rail { display: block; }
+  .field-selector button { flex-direction: column; justify-content: center; gap: 5px; padding: 8px 3px; min-height: 74px; font-size: 12px; }
+  .field-selector img { width: 42px; height: 25px; }
+  .edition__browse { display: flex; justify-content: space-between; border-top: 1px solid #3b4144; }
+  .specimen__controls { margin-top: 8px; padding-top: 6px; }
+  .specimen__controls p { font-size: 13px; }
+}
+
+.edition__frame[data-field='telescope'] .edition__photo { object-position: center 86%; }
+.edition__copy { position: relative; isolation: isolate; }
+.edition__copy::before { content: ''; pointer-events: none; position: absolute; z-index: -1; inset: -42% -18% -48% -26%; background: radial-gradient(ellipse at 44% 55%,rgb(4 7 10 / 81%) 0%,rgb(4 7 10 / 66%) 48%,transparent 76%); }
+.reservation-bar[data-guest] .hold { display: none; }
+.reservation-bar__unlock { display: inline-flex; align-items: center; justify-content: center; background: var(--ink); color: var(--paper); padding: 8px 16px; text-decoration: none; }
+@media (max-width: 1000px) {
+  .reservation-bar[data-guest] .reservation-bar__unlock { grid-column: 2; min-height: 52px; text-align: center; }
+}
+@media (max-width: 480px) {
+  .site-header__brand { gap: 5px; }
+  .site-header__word { position: static; width: auto; height: auto; margin: 0; clip-path: none; overflow: visible; font-size: 17px; }
+  .site-header__inner { padding-inline: 12px; gap: 6px; }
+}
+
+.receipt__total { padding-block: 16px; border-block: 1px solid var(--hairline); }
+.receipt__total p { margin: 0 0 4px; color: var(--fg-2); font-size: 14px; }
+.receipt__total .money { font-size: clamp(24px,4vw,42px); }
+.screening__chapters { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 0 18px; border-bottom: 1px solid #3a4641; }
+.screening__chapters button { text-decoration: underline; text-underline-offset: 3px; font-size: 13px; }
+
+.device-demo { align-self: flex-start; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }

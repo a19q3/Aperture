@@ -9,20 +9,20 @@ see. Every lease is paid in native CKB over the
 [Fiber Network](https://fiber.world), through payment nodes we host ourselves —
 no public LSP, no custodial wallet in the path.
 
-This is not a mock-up of a marketplace. One complete experience — discover,
-take control, operate, capture, hand back — works end to end with real
-payments, real video and a real camera.
+The local edition opens with a reversible, scroll-driven iris film. Compare two recorded Orion focus settings, reserve the instrument, control it and keep the resulting plate with its receipt.
+The browser walkthrough uses real Fiber payments and WebRTC with a telescope simulator
+and a recorded camera input. [Release screenshots and design review](docs/06-design-release.md)
 
 ## What the demonstration proves
 
-`pnpm demo` opens two real browser windows, a host and a renter, and plays the
-whole product. Nothing is stubbed: the payments are hold invoices on the Fiber
-nodes, the image is WebRTC, the camera is `getUserMedia`.
+`pnpm demo` runs the host and renter in separate Chromium contexts. The agent also supports
+a permissioned phone camera through `getUserMedia`. The regression driver uses a generated
+camera by default and accepts a recorded Y4M input with `--camera-file`.
 
 | Frame | What happens | What it shows |
 |---|---|---|
 | Host | A simulated telescope and a camera go online from the agent page; the host renames the camera, places it, prices it at 0.02 CKB/s | The host side is a real form, not a fixture |
-| Index | The first screen is a dark room: one live machine fills a window ringed by sixty ticks and a vermilion second hand, and the paper catalogue lies below it; the window steps to the next machine; the telescope says it is a simulation, the camera does not | Availability, scale, and honesty of labelling |
+| Index | Choose an editorial field, inspect the matching instrument and price, or play the recorded session | Discovery and accurate availability |
 | The key | The renter presses "Take control" and lets go before the payment leaves | The invoice is cancelled and nothing is charged |
 | Take control | Press and hold: the invoice is issued, the payment travels renter → relay → host, the funds lock, the aperture closes over the page and the room dims until only the key is lit | Escrow, and a choreographed hand-over |
 | First light | The cockpit opens on a live image against black; the first-light line reports a measured round trip | WebRTC media and a control channel |
@@ -33,11 +33,8 @@ nodes, the image is WebRTC, the camera is `getUserMedia`.
 | Kill switch | The host ends a second lease; the renter is told what happened to the money | The host's fail-safe, and an honest receipt |
 | Field notes | The plate is public | The machine's memory |
 
-The last run: **37 of 37 checks passed** (`demo-evidence/e2e.json`,
-`demo-evidence/e2e.log`), with the travelling payment photographed while it was
-in flight. The screenshots are `demo-evidence/e2e-01…14-*.png`: the dark opening
-with its second hand, the specimen, the lights going out over the paying key,
-the black-framed cockpit, the receipt, and the two phone frames.
+The field edition passed all 48 browser checks on desktop Devnet, tablet Devnet and phone Testnet.
+The [evidence directory](demo-evidence/design-release/) includes the reports, receipts and responsive screenshots.
 
 A second, protocol-level verification plays both ends of the wire with Node
 WebSockets and exercises the parts a browser cannot reach on demand — refusal
