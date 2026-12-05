@@ -10,7 +10,8 @@
  * that is live and yours, the payment route, an error.
  *
  * Nothing here invents a picture or a number. The hero is a machine's own
- * frame; a frontier with no machines draws an aperture and says so.
+ * frame, ungraded, seen through an aperture; a frontier with no machines
+ * draws an aperture and says so.
  */
 
 /* ── Palette ───────────────────────────────────────────────────────────── */
@@ -171,6 +172,12 @@ body:has(.hero) .site-header {
 /* ── The hero: one machine, full bleed ─────────────────────────────────── */
 
 .hero {
+  /* Where the aperture sits, and how big it is. The frame is seen through
+     a circle of glass at a fixed place in the first screen, so nothing
+     about the picture moves when the answer arrives. */
+  --win: clamp(380px, 62vmin, 760px);
+  --win-x: 61%;
+  --win-y: 42svh;
   position: relative;
   isolation: isolate;
   display: flex;
@@ -182,19 +189,33 @@ body:has(.hero) .site-header {
   color: var(--fg);
 }
 
+/* Pinned to the first screen, not to the hero's height: the hero grows by a
+   card when the machines answer, and the picture must not move with it. */
 .hero__frame {
   position: absolute;
-  inset: -7% 0;
+  inset: 0 0 auto 0;
+  height: 100svh;
   z-index: 0;
 }
 
-/* The window is the whole frame here: no barrel, no circle, no glass. */
+/* The window is an aperture, not a backdrop. A machine's frame is whatever
+   that machine happens to be looking at: a nebula, a street, a test
+   pattern. Blown up to the whole viewport it turns the page into whatever
+   the machine sees, and a loud frame becomes a loud page. So the frame is
+   shown at instrument size, inside a rim, in a room that stays dark. */
 .hero__window {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  aspect-ratio: auto;
+  left: var(--win-x);
+  top: var(--win-y);
+  width: var(--win);
+  height: var(--win);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1px solid rgba(190, 220, 255, 0.22);
+  background: #000;
+  box-shadow: 0 70px 160px rgba(0, 0, 0, 0.72), 0 0 180px rgba(127, 227, 240, 0.1);
   filter: none;
   animation: none;
 }
@@ -219,19 +240,21 @@ body:has(.hero) .site-header {
   display: none;
 }
 
+/* No grade. The frame is what the machine saw; the page does not get to
+   improve it. */
 .hero__window .preview__img {
-  filter: saturate(1.12) contrast(1.05);
+  filter: none;
 }
 
-/* The blades are drawn at 260vmax so that when they close they close over
-   the whole frame, not over a circle in the middle of it. */
-.hero__window .discovery__aperture {
+/* The blades are drawn a little larger than the window, so that when they
+   close they close over all of it and leave no pinhole. */
+.hero__window .aperture {
   position: absolute;
   inset: auto;
   left: 50%;
   top: 50%;
-  width: 260vmax;
-  height: 260vmax;
+  width: calc(var(--win) * 1.1);
+  height: calc(var(--win) * 1.1);
   transform: translate(-50%, -50%);
 }
 
@@ -251,11 +274,7 @@ body:has(.hero) .site-header {
    occupy, opening onto the dark. It is a drawing, not a picture. */
 .hero__iris {
   position: absolute;
-  right: clamp(24px, 7vw, 140px);
-  top: 50%;
-  width: min(52vmin, 480px);
-  aspect-ratio: 1;
-  transform: translate(0, -50%);
+  inset: 0;
 }
 
 .hero--empty .hero__window .aperture__ring,
@@ -263,14 +282,18 @@ body:has(.hero) .site-header {
   stroke: rgba(127, 227, 240, 0.34);
 }
 
+/* The room, not a veil. The words no longer sit on the frame, so there is
+   nothing to darken: what is left is the light the instrument throws on
+   the dark around it, and a floor. It is drawn behind the window. */
 .hero__scrim {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: -1;
   pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(3, 7, 17, 0.62) 0%, rgba(3, 7, 17, 0) 26%, rgba(3, 7, 17, 0.3) 54%, rgba(3, 7, 17, 0.94) 100%),
-    linear-gradient(90deg, rgba(3, 7, 17, 0.88) 0%, rgba(3, 7, 17, 0.5) 40%, rgba(3, 7, 17, 0) 74%);
+    radial-gradient(circle at var(--win-x) var(--win-y), rgba(127, 227, 240, 0.14) 0%, rgba(127, 227, 240, 0.05) calc(var(--win) * 0.6), rgba(3, 7, 17, 0) calc(var(--win) * 1.2)),
+    radial-gradient(130% 80% at 50% 118%, rgba(22, 52, 96, 0.62) 0%, rgba(3, 7, 17, 0) 62%),
+    linear-gradient(180deg, rgba(3, 7, 17, 0.72) 0%, rgba(3, 7, 17, 0) 22%);
 }
 
 .hero__inner {
@@ -331,6 +354,11 @@ body:has(.hero) .site-header {
   flex-direction: column;
   gap: var(--s-3);
   min-width: 0;
+  /* Docked against the window's lower right, not centred on it: the frame
+     is the subject and the card is what you read about it. */
+  width: 100%;
+  max-width: 420px;
+  justify-self: end;
   padding: var(--s-5);
   border-radius: var(--radius-lg);
   background: linear-gradient(180deg, rgba(10, 24, 46, 0.74), rgba(4, 10, 22, 0.86));
@@ -480,6 +508,21 @@ body:has(.hero) .site-header {
   stroke: rgba(127, 227, 240, 0.28);
 }
 
+/* The other three kinds draw their own instrument in the same hand: one
+   hairline, the room's ice, nothing filled in. */
+.frontier__motif {
+  width: 132px;
+  height: 132px;
+  color: var(--ice);
+  opacity: 0.82;
+}
+
+.frontier__motif circle,
+.frontier__motif path {
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
 /* An empty frontier is a smaller plate: nothing is listed, so nothing is
    given the size of a machine. */
 .frontier[data-empty='true'] .frontier__media {
@@ -577,18 +620,47 @@ body:has(.hero) .site-header {
   max-width: 16ch;
 }
 
+.horizon__readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3) var(--s-7);
+  margin: var(--s-2) 0 0;
+  padding: 0;
+}
+
+.horizon__readout > div {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+
+.horizon__readout dt {
+  font-size: var(--t-11);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--fg-3);
+}
+
+.horizon__readout dd {
+  margin: 0;
+  font-size: var(--t-18);
+  color: var(--ice);
+}
+
+/* Tall enough for a label under the lowest light: the arc drops 9.1vw at the
+   edges, and a label under it needs about 53px more than the light does. */
 .horizon__field {
   position: relative;
   width: 100%;
-  height: min(36vw, 500px);
+  height: max(min(30vw, 420px), calc(118px + 21vw));
 }
 
-/* A circle of radius 90vw whose top sits at 62% of the field: the same two
+/* A circle of radius 90vw whose top sits at 56% of the field: the same two
    numbers Horizon.tsx places its lights with. */
 .horizon__limb {
   position: absolute;
   left: 50%;
-  top: calc(62% + 90vw);
+  top: calc(56% + 90vw);
   width: 180vw;
   height: 180vw;
   margin: -90vw 0 0 -90vw;
@@ -596,13 +668,26 @@ body:has(.hero) .site-header {
   border-top: 1px solid rgba(127, 227, 240, 0.55);
   background: radial-gradient(circle at 50% 0%, rgba(127, 227, 240, 0.16), rgba(3, 7, 17, 0) 44%);
   box-shadow: 0 -24px 120px rgba(127, 227, 240, 0.16);
+  /* The air over the limb breathes. It is atmosphere, not traffic: nothing
+     moves along the horizon that the server did not report. */
+  animation: horizon-breathe 9s ease-in-out infinite;
+}
+
+@keyframes horizon-breathe {
+  0%,
+  100% {
+    box-shadow: 0 -24px 120px rgba(127, 227, 240, 0.16);
+  }
+  50% {
+    box-shadow: 0 -34px 170px rgba(127, 227, 240, 0.3);
+  }
 }
 
 .horizon__field::after {
   content: '';
   position: absolute;
   inset: auto 0 0 0;
-  height: 10%;
+  height: 6%;
   pointer-events: none;
   background: linear-gradient(180deg, rgba(3, 7, 17, 0), var(--void));
 }
@@ -619,6 +704,31 @@ body:has(.hero) .site-header {
   position: absolute;
   width: 0;
   height: 0;
+}
+
+/* Each light throws a column into the dark above it, so a machine can be
+   found from across the room. The column says nothing the light does not
+   already say: it takes the light's own colour, and a machine that is not
+   awake throws almost nothing. */
+.horizon__node::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  bottom: 2px;
+  width: 28px;
+  height: clamp(120px, 16vw, 240px);
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(127, 227, 240, 0) 0%, rgba(127, 227, 240, 0.3) 100%);
+  filter: blur(5px);
+}
+
+.horizon__node[data-status='leased']::before {
+  background: linear-gradient(180deg, rgba(255, 178, 94, 0) 0%, rgba(255, 178, 94, 0.2) 100%);
+}
+
+.horizon__node[data-status='offline']::before,
+.horizon__node[data-status='starting']::before {
+  background: linear-gradient(180deg, rgba(190, 220, 255, 0) 0%, rgba(190, 220, 255, 0.07) 100%);
 }
 
 .horizon__link {
@@ -832,6 +942,11 @@ body:has(.hero) .site-header {
      a screen: the picture does not move under the visitor, and the footer stays
      below the fold whether or not the machines have answered. */
   .hero {
+    /* One column: the aperture sits above the words instead of beside them, so
+       the words start below its lower rim. */
+    --win: min(68vw, 32svh);
+    --win-x: 50%;
+    --win-y: 25svh;
     min-height: 100svh;
     /* From the top, not from the bottom: the words stay where they are while
        the card arrives under them. */
@@ -846,30 +961,12 @@ body:has(.hero) .site-header {
   .hero__inner {
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--s-6);
-    padding-block: clamp(96px, 14vh, 160px) var(--s-6);
-  }
-
-  /* One column: the words sit on the frame itself, so the scrim has to
-     darken all of it rather than the reading side. */
-  .hero__scrim {
-    background: linear-gradient(180deg, rgba(3, 7, 17, 0.82) 0%, rgba(3, 7, 17, 0.6) 46%, rgba(3, 7, 17, 0.92) 100%);
+    padding-block: calc(var(--win-y) + var(--win) * 0.5 + clamp(64px, 9vh, 104px)) var(--s-6);
   }
 
   .hero__card {
     max-width: 560px;
-  }
-
-  /* One column: the aperture sits above the words instead of beside them. */
-  .hero--empty .hero__inner {
-    padding-block: clamp(240px, 44vh, 360px) var(--s-6);
-  }
-
-  .hero__iris {
-    left: 50%;
-    right: auto;
-    top: clamp(130px, 24vh, 210px);
-    width: min(46vmin, 280px);
-    transform: translate(-50%, -50%);
+    justify-self: stretch;
   }
 
   .frontier:nth-child(1),
@@ -882,7 +979,7 @@ body:has(.hero) .site-header {
 
 @media (max-width: 720px) {
   .hero__inner {
-    padding-block: 88px var(--s-5);
+    padding-block-end: var(--s-5);
   }
 
   .hero__title {
@@ -908,6 +1005,12 @@ body:has(.hero) .site-header {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* The lights sit at the edges of a very wide arc, so the field needs
+     height of its own here or the labels fall off the bottom of it. */
+  .horizon__field {
+    height: min(64vw, 300px);
+  }
+
   .horizon__meta {
     display: none;
   }
@@ -924,7 +1027,8 @@ body:has(.hero) .site-header {
     animation: none;
   }
 
-  .horizon__light {
+  .horizon__light,
+  .horizon__limb {
     animation: none;
   }
 

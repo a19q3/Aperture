@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatRelative, type Capture, type Device, type DeviceKind } from '@aperture/shared';
+import { FrontierPlate } from '../components/FrontierPlate';
 import { Horizon } from '../components/Horizon';
 import { LivePreview } from '../components/LivePreview';
 import { PageNote } from '../components/PageNote';
@@ -13,11 +14,12 @@ import { arrive, entrance, parallax, reveals } from '../lib/motion';
 /**
  * Frame 1 — The Index, rebuilt from first principles.
  *
- * The page opens in the dark on a machine that is live right now: its own
- * frame, full bleed, behind an aperture that shuts over the world when the
- * subject changes. Under it, the frontiers a visitor can choose between, the
- * network as a horizon of real lights, the machines themselves, and only then
- * the complete index with what everything costs.
+ * The page opens in the dark on a machine: its own frame, seen through an
+ * aperture that shuts over it when the subject changes. The frame is shown as
+ * the machine saw it, at instrument size, in a room that stays dark whatever
+ * the machine happens to be looking at. Under it, the frontiers a visitor can
+ * choose between, the network as a horizon of real lights, the machines
+ * themselves, and only then the complete index with what everything costs.
  *
  * Curiosity first, the price list last. Nothing on the page is invented: every
  * frame is a machine's own, every number is one the server reported, and a
@@ -393,7 +395,7 @@ export function Explore() {
           <div className="hero__frame">
             <div className="discovery__window hero__window" data-covered={emptyCovered ? 'true' : undefined}>
               <span className="hero__iris">
-                <Aperture open={emptyCovered ? 0 : 0.42} size="100%" />
+                <Aperture open={emptyCovered ? 0 : 0.42} size="110%" />
               </span>
             </div>
             <span className="hero__scrim" aria-hidden="true" />
@@ -441,7 +443,7 @@ export function Explore() {
                   onReady={() => setOpenedFor(shown.id)}
                 />
               ) : null}
-              <Aperture className="discovery__aperture" open={covered ? 0 : 1} size="260vmax" />
+              <Aperture className="discovery__aperture" open={covered ? 0 : 1} size="110%" />
             </div>
             <span className="hero__scrim" aria-hidden="true" />
           </div>
@@ -568,9 +570,7 @@ export function Explore() {
                         {first ? (
                           <LivePreview device={first} fit="cover" intervalMs={4000} />
                         ) : (
-                          <span className="frontier__plate" aria-hidden="true">
-                            <Aperture open={0.32} size={132} />
-                          </span>
+                          <FrontierPlate kind={frontier.kind} />
                         )}
                       </span>
                       <span className="frontier__body">

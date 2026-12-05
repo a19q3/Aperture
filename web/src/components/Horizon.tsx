@@ -4,7 +4,7 @@ import { Label, Latency } from '../design';
 
 /** The limb's radius, as a fraction of the width, and where its top sits. */
 const RADIUS = 90;
-const TOP = 62;
+const TOP = 56;
 /** How far round the limb the lights spread, in degrees. */
 const SPREAD = 26;
 
@@ -17,6 +17,8 @@ const SPREAD = 26;
  */
 export function Horizon({ devices }: { devices: Device[] }) {
   const count = devices.length;
+  const awake = devices.filter((device) => device.status === 'available').length;
+  const inUse = devices.filter((device) => device.status === 'leased').length;
   return (
     <section className="horizon" aria-labelledby="horizon-title">
       <div className="shell horizon__head">
@@ -28,6 +30,21 @@ export function Horizon({ devices }: { devices: Device[] }) {
           {count === 1 ? 'One machine is' : `${count} machines are`} listed right now. The limb is not a map: it is a
           horizon, and the lights on it are the index, with the place and the latency each one reports.
         </p>
+        {/* What the server counted, in the typeface of an instrument. */}
+        <dl className="horizon__readout t-mono">
+          <div>
+            <dt>Listed</dt>
+            <dd>{count}</dd>
+          </div>
+          <div>
+            <dt>Awake</dt>
+            <dd>{awake}</dd>
+          </div>
+          <div>
+            <dt>In use</dt>
+            <dd>{inUse}</dd>
+          </div>
+        </dl>
       </div>
 
       <div className="horizon__field">
