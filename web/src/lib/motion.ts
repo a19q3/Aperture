@@ -31,6 +31,15 @@ export function reducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+/**
+ * Every tracked animation remembers how to say it stopped, so that a scope
+ * which is thrown away mid-flight can settle the document. Reverting a context
+ * kills its timelines without firing `onInterrupt`, and a timeline that is
+ * killed while running would otherwise leave `data-motion` at `running` for
+ * the rest of the session.
+ */
+const releases = new WeakMap<gsap.core.Animation, () => void>();
+
 /** Only a tween that has started counts: one waiting on a scroll never does. */
 export function track<T extends gsap.core.Animation>(animation: T): T {
   let started = false;
@@ -47,32 +56,46 @@ export function track<T extends gsap.core.Animation>(animation: T): T {
   };
   animation.eventCallback('onComplete', done);
   animation.eventCallback('onInterrupt', done);
+  releases.set(animation, done);
   return animation;
+}
+
+/** Settle whatever a scope was still running. Nothing that never started counts. */
+function release(animations: gsap.core.Animation[]): void {
+  for (const animation of animations) releases.get(animation)?.();
 }
 
 /** A one-shot entrance, built in a context so it reverts as a whole. */
 export function entrance(scope: HTMLElement, build: (timeline: gsap.core.Timeline) => void): () => void {
   document.documentElement.dataset.motion = 'settled';
   if (reducedMotion()) return () => {};
+  const tracked: gsap.core.Animation[] = [];
   const context = gsap.context(() => {
     const timeline = gsap.timeline({ defaults: { ease: 'expo.out', duration: 1.1 } });
     build(timeline);
-    track(timeline);
+    tracked.push(track(timeline));
   }, scope);
-  return () => context.revert();
+  return () => {
+    context.revert();
+    release(tracked);
+  };
 }
 
 /** Reveal on scroll, once. Nothing is hidden that has not been reached. */
 export function reveals(scope: HTMLElement, selector: string): () => void {
   if (reducedMotion()) return () => {};
+  const tracked: gsap.core.Animation[] = [];
   const context = gsap.context(() => {
     for (const element of gsap.utils.toArray<HTMLElement>(selector)) {
       const tween = gsap.from(element, { opacity: 0, y: 36, duration: 0.9, ease: 'expo.out', paused: true });
-      track(tween);
+      tracked.push(track(tween));
       ScrollTrigger.create({ trigger: element, start: 'top 92%', once: true, onEnter: () => tween.play() });
     }
   }, scope);
-  return () => context.revert();
+  return () => {
+    context.revert();
+    release(tracked);
+  };
 }
 
 /** The hero frame moves a little slower than the page does. */

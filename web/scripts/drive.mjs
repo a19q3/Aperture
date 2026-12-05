@@ -711,6 +711,38 @@ try {
     await anon.close();
   }
 
+  /* ── Walking away in the middle of the entrance ─────────────────────── */
+
+  {
+    const interrupted = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    watch(interrupted, 'renter');
+    await interrupted.goto(withToken('/'), { waitUntil: 'commit' });
+    const began = await interrupted
+      .waitForFunction(() => document.documentElement.dataset.motion === 'running', null, { timeout: 5_000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    await interrupted.getByRole('link', { name: 'Field notes', exact: true }).click();
+    await interrupted.waitForURL(/\/captures/, { timeout: 15_000 });
+    const settled = await interrupted
+      .waitForFunction(() => document.documentElement.dataset.motion !== 'running', null, { timeout: 15_000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    check(
+      'an entrance that is walked away from leaves nothing running',
+      began && settled,
+      began
+        ? settled
+          ? 'left mid-entrance, then settled'
+          : 'still running after leaving'
+        : 'the entrance never started',
+    );
+    await interrupted.close();
+  }
+
   check('no page errors on the renter side', problems.renter.length === 0, problems.renter.slice(0, 3).join(' | ') || 'clean');
   check('no page errors on the host side', problems.host.length === 0, problems.host.slice(0, 3).join(' | ') || 'clean');
 
