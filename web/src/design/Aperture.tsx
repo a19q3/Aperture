@@ -41,6 +41,16 @@ const ARC_R = 60;
 /** How far past tangency the blades travel when closed, so no pinhole survives. */
 const CLOSE_MARGIN = 1.5;
 const BLADES = 8;
+/**
+ * Each blade is filled as a square XOR its disc, so the square has to contain
+ * the whole disc in the blade's own coordinates — including while the blade is
+ * translated open. A disc of radius ARC_R centred up to D_CLOSED from the
+ * middle reaches 71.5 units past the viewBox on every side; a square that only
+ * covers the viewBox lets the disc spill out of it, and even-odd then fills the
+ * spill instead of leaving it empty. On paper that is invisible (the fill is
+ * the background); over a picture in the darkroom it paints the image black.
+ */
+const PAD = 100;
 /** Disc-centre distance when fully closed. */
 const D_CLOSED = ARC_R + CLOSE_MARGIN;
 /** Disc-centre distance when fully open: every disc contains the housing. */
@@ -164,7 +174,7 @@ function Blades({ open, clipId, kind, animate = false }: BladesProps) {
         <path
           className="aperture__fill"
           fillRule="evenodd"
-          d={`M0 0H${VIEW}V${VIEW}H0Z ${circlePath(cx, cy, ARC_R)}`}
+          d={`M${-PAD} ${-PAD}H${VIEW + PAD}V${VIEW + PAD}H${-PAD}Z ${circlePath(cx, cy, ARC_R)}`}
         />
         <circle className="aperture__edge" cx={cx} cy={cy} r={ARC_R} />
       </g>,

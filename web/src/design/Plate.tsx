@@ -16,6 +16,12 @@ export interface PlateProps {
   onOpen?: () => void;
   /** Tighter type, for the cockpit's capture strip. */
   compact?: boolean;
+  /**
+   * The plate the reader will see first: load it eagerly and decode it in
+   * step with the paint. Lazy + async decoding leaves the frame blank for a
+   * moment after the image reports itself loaded.
+   */
+  priority?: boolean;
   className?: string;
 }
 
@@ -24,10 +30,18 @@ export interface PlateProps {
  * its number in mono, the operator's caption in serif italic, and the
  * instrument state that produced it.
  */
-export function Plate({ capture, imageUrl, state, deviceName, onOpen, compact, className }: PlateProps) {
+export function Plate({ capture, imageUrl, state, deviceName, onOpen, compact, priority, className }: PlateProps) {
   const caption = capture.caption.trim();
   const alt = caption ? `Plate ${capture.plate}: ${caption}` : `Plate ${capture.plate}, uncaptioned`;
-  const image = <img className="plate__img" src={imageUrl} alt={alt} loading="lazy" decoding="async" />;
+  const image = (
+    <img
+      className="plate__img"
+      src={imageUrl}
+      alt={alt}
+      loading={priority ? 'eager' : 'lazy'}
+      decoding={priority ? 'sync' : 'async'}
+    />
+  );
 
   return (
     <figure className={['plate', compact ? 'plate--compact' : '', className].filter(Boolean).join(' ')}>
