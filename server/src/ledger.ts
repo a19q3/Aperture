@@ -5,7 +5,15 @@
  * nodes are the source of truth for money, but the server is the source of
  * truth for *which lease* a payment belongs to, so the two are joined here.
  *
- * Conventions:
+ * A ledger is always scoped to whoever is asking, because the same figures mean
+ * different things to different readers and one renter must never learn about
+ * another's leases:
+ *
+ *   host    every lease on the marketplace (the operator's admin token)
+ *   renter  only that renter's leases (their own token)
+ *   device  only one machine's leases (that machine's device key)
+ *
+ * Conventions, within the scope:
  *   hostEarned   = settled lease invoices − settled pro-rata refunds
  *   renterSpent  = settled lease invoices + their routing fees − refunds
  *   routingFees  = fees on every settled payment (the relay earns both ways)
@@ -44,20 +52,47 @@ function deviceName(manifestJson: string, fallback: string): string {
   return manifest.name ?? fallback;
 }
 
-export function ledgerSummary(): LedgerSummary {
+export interface LedgerQuery {
+  /** Only this renter's leases. */
+  renterId?: string;
+  /** Only this machine's leases. */
+  deviceId?: string;
+}
+
+export function ledgerSummary(query: LedgerQuery = {}): LedgerSummary {
+  const renterId = query.renterId?.trim() || null;
+  const deviceId = query.deviceId?.trim() || null;
+  const scope: LedgerSummary['scope'] = renterId ? 'renter' : deviceId ? 'device' : 'host';
+
+  const filters: string[] = [];
+  const params: string[] = [];
+  if (renterId) {
+    filters.push('l.renter_id = ?');
+    params.push(renterId);
+  }
+  if (deviceId) {
+    filters.push('l.device_id = ?');
+    params.push(deviceId);
+  }
+  const where = filters.length > 0 ? `WHERE ${filters.join(' AND ')}` : '';
+
   const payments = all<PaymentJoin>(
     `SELECT p.lease_id, l.device_id, d.manifest_json, p.kind, p.status,
             p.amount_shannons, p.fee_shannons
        FROM payments p
        JOIN leases l ON l.id = p.lease_id
-       JOIN devices d ON d.id = l.device_id`,
+       JOIN devices d ON d.id = l.device_id
+       ${where}`,
+    ...params,
   );
   const leases = all<LeaseJoin>(
     `SELECT l.id, l.device_id, d.manifest_json, l.state, l.consumed_seconds,
             l.total_shannons, l.settled_shannons, l.created_at, l.ended_at, l.started_at
        FROM leases l
        JOIN devices d ON d.id = l.device_id
+       ${where}
       ORDER BY l.created_at DESC`,
+    ...params,
   );
 
   let hostEarned = 0n;
@@ -84,7 +119,11 @@ export function ledgerSummary(): LedgerSummary {
   }
 
   const delivered = leases.filter((lease) => lease.started_at !== null);
-  const captures = one<{ n: number }>('SELECT COUNT(*) AS n FROM captures');
+  // A plate always belongs to a lease, so the same filter scopes the count.
+  const captures = one<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM captures c JOIN leases l ON l.id = c.lease_id ${where}`,
+    ...params,
+  );
 
   const perDevice = new Map<
     string,
@@ -138,6 +177,7 @@ export function ledgerSummary(): LedgerSummary {
   }));
 
   return {
+    scope,
     hostEarnedShannons: (hostEarned < 0n ? 0n : hostEarned).toString(),
     renterSpentShannons: (renterSpent < 0n ? 0n : renterSpent).toString(),
     routingFeesShannons: routingFees.toString(),

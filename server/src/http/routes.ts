@@ -21,7 +21,7 @@
  *   POST /api/leases/:id/kill    → { lease }   (host only, device key)
  *   POST /api/leases/:id/capture → { capture }
  *   GET  /api/captures           → { captures }
- *   GET  /api/ledger             → LedgerSummary
+ *   GET  /api/ledger             → LedgerSummary  (scoped to the caller)
  *   GET  /api/network            → NetworkStatus
  *   GET  /api/health             → { ok, …, iceServers }
  *   GET  /api/me                 → { renter }   (the token's renter and spend limit)
@@ -478,8 +478,29 @@ export function createRouter(deps: RouteDeps): Router {
     });
   });
 
-  router.get('/ledger', (_req, res) => {
-    res.json(ledgerSummary());
+  /**
+   * The ledger is scoped to whoever is asking, because its figures name leases,
+   * amounts and payment hashes: the admin token sees the whole marketplace, a
+   * renter token sees only that renter's leases, and a device key sees only that
+   * machine's. An anonymous caller is refused.
+   */
+  router.get('/ledger', (req, res, next) => {
+    try {
+      if (auth.isAdmin(adminTokenFrom(req))) {
+        res.json(ledgerSummary());
+        return;
+      }
+      const deviceKey = deviceKeyFrom(req);
+      const device = deviceKey ? registry.getByKey(deviceKey) : null;
+      if (device) {
+        res.json(ledgerSummary({ deviceId: device.id }));
+        return;
+      }
+      const identity = auth.verify(renterTokenFrom(req));
+      res.json(ledgerSummary({ renterId: identity.renterId }));
+    } catch (err) {
+      next(err);
+    }
   });
 
   router.use((_req, res) => {

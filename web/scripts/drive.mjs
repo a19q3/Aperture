@@ -425,6 +425,8 @@ try {
   await renter.waitForSelector('[data-testid="host-earned"]', { timeout: 15_000 });
   await renter.waitForSelector('.qr', { timeout: 15_000 });
   check('the host page shows the earnings and a way in', true, (await renter.getByTestId('agent-url').textContent()) ?? '');
+  const hostLedger = await api('/api/ledger');
+  check('the ledger the host page reads is this renter’s own', hostLedger.scope === 'renter', `scope ${hostLedger.scope}`);
   await shot(renter, '12-host', { fullPage: true });
 
   /* ── A phone-sized look at the two rooms ───────────────────────────────── */

@@ -59,8 +59,9 @@ export function getDevice(base: string, deviceId: string, deviceKey: string): Pr
   });
 }
 
-export function getLedger(base: string): Promise<LedgerSummary> {
-  return request<LedgerSummary>(`${base}/api/ledger`, {});
+/** The machine's own earnings: a device key gets that device's scope. */
+export function getLedger(base: string, deviceKey: string): Promise<LedgerSummary> {
+  return request<LedgerSummary>(`${base}/api/ledger`, { headers: { ...deviceAuthHeaders(deviceKey) } });
 }
 
 /** Host-side edits: name, place, description, which controls are exposed, price. */

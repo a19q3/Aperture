@@ -1,6 +1,6 @@
 {
   "base": "http://127.0.0.1:8794",
-  "finishedAt": "2026-12-04T19:32:56.317Z",
+  "finishedAt": "2026-12-05T02:37:27.679Z",
   "passed": true,
   "results": [
     {
@@ -41,7 +41,7 @@
     {
       "label": "the specimen page opens on the machine’s own frame",
       "ok": true,
-      "detail": "http://127.0.0.1:8794/devices/dev_e011aec271f0783d"
+      "detail": "http://127.0.0.1:8794/devices/dev_4d257966271cdb1d"
     },
     {
       "label": "letting go before the payment leaves cancels the invoice",
@@ -56,12 +56,12 @@
     {
       "label": "the travelling payment is photographed while it is in flight",
       "ok": true,
-      "detail": "316 ms in flight · 10 frame(s) · idle → holding → paying → locked"
+      "detail": "328 ms in flight · 9 frame(s) · idle → holding → paying → locked"
     },
     {
       "label": "holding the key opens the cockpit",
       "ok": true,
-      "detail": "lease_bb427eb0572cccdd"
+      "detail": "lease_84754c659ec97dfc"
     },
     {
       "label": "the live image arrives over WebRTC",
@@ -71,12 +71,12 @@
     {
       "label": "the first-light line is measured, not asserted",
       "ok": true,
-      "detail": "You are operating a simulated telescope. <1 ms."
+      "detail": "You are operating a simulated telescope. 1 ms."
     },
     {
       "label": "moving Focus is answered by the machine",
       "ok": true,
-      "detail": "50 → 52 · Answered in 21 ms"
+      "detail": "50 → 52 · Answered in 26 ms"
     },
     {
       "label": "a plate is captured and stored",
@@ -106,7 +106,7 @@
     {
       "label": "the camera lease is live before the host intervenes",
       "ok": true,
-      "detail": "lease_23e377ae4659bd78"
+      "detail": "lease_20a9142d39c8ff1e"
     },
     {
       "label": "the host’s kill switch ends the lease at once",
@@ -132,6 +132,11 @@
       "label": "the host page shows the earnings and a way in",
       "ok": true,
       "detail": "http://192.168.1.2:8794/agent/"
+    },
+    {
+      "label": "the ledger the host page reads is this renter’s own",
+      "ok": true,
+      "detail": "scope renter"
     },
     {
       "label": "the phone index folds instead of overflowing",
@@ -162,7 +167,7 @@
   "facts": {
     "devices": [
       {
-        "id": "dev_7bb485964ccc03ad",
+        "id": "dev_5f17e8e2ea306eda",
         "name": "Field Camera",
         "kind": "camera",
         "simulation": false,
@@ -170,7 +175,7 @@
         "pricePerSecondShannons": "2000000"
       },
       {
-        "id": "dev_e011aec271f0783d",
+        "id": "dev_4d257966271cdb1d",
         "name": "Telescope (simulation)",
         "kind": "telescope",
         "simulation": true,
@@ -178,7 +183,7 @@
         "pricePerSecondShannons": "2000000"
       },
       {
-        "id": "dev_23893482b72068b5",
+        "id": "dev_e1155b15e85fb844",
         "name": "Verification camera",
         "kind": "camera",
         "simulation": true,
@@ -188,45 +193,45 @@
     ],
     "payment": {
       "frames": 27,
-      "travellingFrames": 10,
-      "travelMs": 316,
+      "travellingFrames": 9,
+      "travelMs": 328,
       "photographed": true,
       "irisPhotographed": true,
       "phases": [
         {
           "phase": "idle",
-          "at": 1796412749193.2
+          "at": 1796438222052.2998
         },
         {
           "phase": "holding",
-          "at": 1796412749234.2
+          "at": 1796438222098.4
         },
         {
           "phase": "paying",
-          "at": 1796412750851.2
+          "at": 1796438223763.2
         },
         {
           "phase": "locked",
-          "at": 1796412751166.9
+          "at": 1796438224091
         }
       ]
     },
-    "leaseId": "lease_bb427eb0572cccdd",
+    "leaseId": "lease_84754c659ec97dfc",
     "video": {
       "width": 480,
       "height": 270
     },
-    "firstLight": "You are operating a simulated telescope. <1 ms.",
+    "firstLight": "You are operating a simulated telescope. 1 ms.",
     "control": {
       "id": "focus",
       "before": "50",
       "after": "52",
-      "ack": "Answered in 21 ms"
+      "ack": "Answered in 26 ms"
     },
     "receipt": {
       "settled": "1.2000CKB",
       "returned": "0.9600CKB",
-      "consumedSeconds": 12.209
+      "consumedSeconds": 12.366
     },
     "ledger": {
       "hostEarnedShannons": "31000000",
@@ -237,7 +242,7 @@
       "captures": 2
     },
     "killSwitch": {
-      "leaseId": "lease_23e377ae4659bd78",
+      "leaseId": "lease_20a9142d39c8ff1e",
       "state": "refunded",
       "headline": "The host ended the lease. The unused time was returned."
     }

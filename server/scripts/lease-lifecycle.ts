@@ -784,6 +784,31 @@ async function main(): Promise<void> {
       `30 s at ${ckb(PRICE_PER_SECOND)} CKB/s against a ${ckb(minted.spendCapShannons ?? '0')} CKB limit → ${capStatus}`,
       { status: capStatus, message: capMessage },
     );
+
+    // The ledger is scoped to whoever reads it: this renter's own figures, the
+    // other renter's own figures, and the operator's view of everything.
+    const mineLedger = await api<LedgerSummary>('/api/ledger');
+    const otherLedger = (await other('/api/ledger')) as LedgerSummary;
+    const adminLedger = await apiAnonymous<LedgerSummary>('/api/ledger', {
+      headers: { 'x-admin-token': ADMIN_TOKEN },
+    });
+    const mineIds = new Set(mineLedger.recent.map((entry) => entry.leaseId));
+    record(
+      'a second renter’s ledger holds none of this run’s leases',
+      otherLedger.scope === 'renter' &&
+        otherLedger.recent.every((entry) => !mineIds.has(entry.leaseId)) &&
+        otherLedger.leases < mineLedger.leases,
+      `scope ${otherLedger.scope}: ${otherLedger.leases} lease(s) of their own against this run's ${mineLedger.leases}`,
+      { otherLedger },
+    );
+    record(
+      'the admin token reads the whole marketplace',
+      adminLedger.scope === 'host' &&
+        adminLedger.leases >= mineLedger.leases &&
+        BigInt(adminLedger.hostEarnedShannons) >= BigInt(mineLedger.hostEarnedShannons),
+      `scope ${adminLedger.scope}: ${adminLedger.leases} lease(s), ${ckb(adminLedger.hostEarnedShannons)} CKB settled`,
+      { adminLedger },
+    );
   }
 
   // 13. Ledger
@@ -795,6 +820,26 @@ async function main(): Promise<void> {
       ledger.renterSpentShannons,
     )} CKB, routing fees ${ckb(ledger.routingFeesShannons)} CKB over ${ledger.leases} leases and ${ledger.seconds} s`,
     { ledger },
+  );
+
+  // 13b. The ledger refuses a stranger, and a device key sees only its own machine
+  let anonymousLedger = 0;
+  try {
+    await apiAnonymous('/api/ledger');
+  } catch (err) {
+    anonymousLedger = (err as { status?: number }).status ?? 0;
+  }
+  const deviceLedger = await callApi<LedgerSummary>(null, '/api/ledger', {
+    headers: { 'x-device-key': deviceKey },
+  });
+  record(
+    'the ledger refuses an anonymous caller and a device key sees only its own machine',
+    anonymousLedger === 401 &&
+      deviceLedger.scope === 'device' &&
+      deviceLedger.devices.every((entry) => entry.deviceId === deviceId) &&
+      deviceLedger.leases >= 1,
+    `anonymous → ${anonymousLedger}; device key → scope ${deviceLedger.scope}, ${deviceLedger.devices.length} machine(s), ${deviceLedger.leases} lease(s), ${ckb(deviceLedger.hostEarnedShannons)} CKB`,
+    { anonymousStatus: anonymousLedger, deviceLedger },
   );
 
   reconnected.kill();

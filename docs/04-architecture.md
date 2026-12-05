@@ -239,7 +239,7 @@ server/src/
 | POST | `/api/leases/:id/capture` | ask the device for a still |
 | GET | `/api/captures` | field notes across devices |
 | GET | `/api/captures/:id/image.jpg` | the plate |
-| GET | `/api/ledger` | earnings and spend |
+| GET | `/api/ledger` | earnings and spend, scoped to the caller |
 | GET | `/api/me` | the caller's renter identity, spend cap and committed spend |
 | POST | `/api/admin/tokens` | mint a renter token (admin token) |
 | GET | `/api/admin/tokens` | list renter tokens, without their secrets |
@@ -253,6 +253,15 @@ as SHA-256 only. On first start the server mints a demo token, writes it to
 `APERTURE_PRINT_TOKENS=0` keeps it out of the log. The admin token comes from
 `APERTURE_ADMIN_TOKEN` or is generated into `<dataDir>/admin-token.txt`, and is
 sent as `x-admin-token`.
+
+**The ledger is scoped to its reader.** `GET /api/ledger` needs a caller and says
+which scope it answered in `scope`: the admin token sees the whole marketplace
+(`host`), a renter token sees only that renter's leases (`renter`), and a device
+key sees only that machine's (`device`). An anonymous call answers 401, because
+the figures name leases, amounts and payment hashes. The device index, quotes,
+the field log (`/api/captures` and the plate images), the live preview frame,
+`/api/network` and `/api/health` stay public on purpose — they are the
+marketplace's shop window.
 
 **Idempotency.** `POST /api/leases`, `/pay`, `/abort`, `/release` and
 `/renew` accept an `Idempotency-Key` header; a repeat of the same key returns

@@ -301,6 +301,11 @@ Aperture is a custodial demo, and says so rather than implying otherwise:
 - **The host is trusted to deliver.** Payment is committed before control is
   granted and captured only once the machine delivered — but "delivered" is
   measured by the server's own meter.
+- **Every machine pays into one host node.** A lease invoice is issued by the
+  single host node the operator runs, whichever machine is being leased, so an
+  independent device owner cannot receive their own income directly: the
+  operator collects it and would have to settle out of band. Per-device
+  receiving addresses are what would change this.
 
 A non-custodial deployment would need per-renter wallets (or per-device
 receiving addresses), preimages that never leave the host, and a renter-side
@@ -314,6 +319,13 @@ out of scope here.
 - Renter tokens are stored as SHA-256 only, are required on every lease endpoint
   and on the renter WebSocket, and are checked for lease ownership. Revoking a
   token also stops that renter's automatic renewals.
+- The ledger is scoped to its reader (`host`, `renter` or `device`) and refuses
+  an anonymous caller, so one renter never learns about another's leases from
+  it.
+- The field log is public by design: `/api/captures`, the plate images and the
+  live preview frame need no token, and a plate a renter paid for is visible to
+  everyone. A deployment that needs private plates would have to put a
+  credential on the image URL, since an `<img>` cannot send a bearer token.
 - Preimages live in server memory and the lease database only. They are never
   returned by the API and never logged. A node's `list_payments` does return the
   preimages of that node's own payments; Aperture reads only status, fee and

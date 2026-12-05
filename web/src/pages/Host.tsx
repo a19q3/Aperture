@@ -212,12 +212,16 @@ export function Host() {
             <h2 id="ledger-title" className="t-h3">
               The night shift
             </h2>
-            <p className="t-small measure">What the machines have earned, settled on the Fiber Network.</p>
+            <p className="t-small measure">
+              {summary?.scope === 'renter'
+                ? 'What these machines earned from your leases, settled on the Fiber Network.'
+                : 'What the machines have earned, settled on the Fiber Network.'}
+            </p>
           </header>
 
           {ledger.error && !summary ? (
             <PageNote label="Ledger" action={<Button onClick={ledger.refresh}>Try again</Button>}>
-              The ledger could not be read.
+              The ledger could not be read. {ledger.error}
             </PageNote>
           ) : !summary ? (
             <PageNote label="Ledger">Reading the ledger.</PageNote>

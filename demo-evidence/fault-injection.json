@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T19:28:44.590Z",
+  "generatedAt": "2026-12-05T02:35:17.314Z",
   "passed": 42,
   "failed": 0,
   "checks": [
@@ -76,7 +76,7 @@
     {
       "name": "A4 every attempt carries its own marker",
       "ok": true,
-      "detail": "markers 0x92c5ab72 0xca2d6566 0x17908cf1"
+      "detail": "markers 0xc8f4f17e 0xa218b621 0xed7f20a6"
     },
     {
       "name": "A4b a refund whose reply was lost stays open",
@@ -111,7 +111,7 @@
     {
       "name": "A6 a retried create with the same key is the same lease",
       "ok": true,
-      "detail": "lease_bb7134b42c63af1f vs lease_bb7134b42c63af1f, invoices 1"
+      "detail": "lease_fba78fc356a34bbe vs lease_fba78fc356a34bbe, invoices 1"
     },
     {
       "name": "A6 two identical pay requests pay once",
@@ -161,7 +161,7 @@
     {
       "name": "B1 a settle that times out is unresolved, not a failure",
       "ok": true,
-      "detail": "unresolved true, note \"settle_invoice did not answer: settle_invoice timed out after 700ms\", 711ms"
+      "detail": "unresolved true, note \"settle_invoice did not answer: settle_invoice timed out after 700ms\", 713ms"
     },
     {
       "name": "B2 a lost settle reply is read back from the nodes",
@@ -201,7 +201,7 @@
     {
       "name": "B9 the refund travels as a custom record, never a pinned hash",
       "ok": true,
-      "detail": "records {\"0x4150\":\"0x8d93b75eca36066fb2ecf149aaebf04856493d17f657d664c1e8505aec83e696\"}"
+      "detail": "records {\"0x4150\":\"0x5f8c60989511127156e70499c84d197381820872a36736567303a43ea912acd3\"}"
     },
     {
       "name": "B10 \"no such payment\" and \"could not read\" are different answers",

@@ -33,7 +33,7 @@ nodes, the image is WebRTC, the camera is `getUserMedia`.
 | Kill switch | The host ends a second lease; the renter is told what happened to the money | The host's fail-safe, and an honest receipt |
 | Field notes | The plate is public | The machine's memory |
 
-The last run: **31 of 31 checks passed** (`demo-evidence/e2e.json`,
+The last run: **32 of 32 checks passed** (`demo-evidence/e2e.json`,
 `demo-evidence/e2e.log`), with the travelling payment photographed while it was
 in flight. The screenshots are `demo-evidence/e2e-01…14-*.png`.
 
@@ -90,6 +90,10 @@ that query string and keeps it in `localStorage`. Without one the key is locked
 and every lease endpoint answers 401, over HTTP and over the WebSocket.
 `APERTURE_PRINT_TOKENS=0` keeps the token out of the log.
 
+`GET /api/ledger` is scoped the same way — no caller, no ledger. A renter token
+sees only that renter's leases, a device key only its own machine, and the admin
+token the whole marketplace.
+
 To replay the demonstration against a running server:
 
 ```bash
@@ -118,14 +122,17 @@ What is verified on testnet:
 - `demo-evidence/testnet-bootstrap.log` — both channels opened on chain, then a
   hold invoice locked and settled (routing fee 0.001 CKB) and a second one
   cancelled with the funds returned to the renter.
-- `demo-evidence/testnet/lease-lifecycle.log` and `.json` — 20 of 20 protocol
+- `demo-evidence/testnet/lease-lifecycle.log` and `.json` — 23 of 23 protocol
   checks, including the two fail-safes, expiry, the whole-second meter rule, and
-  the renter-token, ownership and spend-cap assertions.
-- `demo-evidence/testnet/e2e.log`, `.json` and the frames — 31 of 31 browser
+  the renter-token, ownership and spend-cap assertions, and the ledger scoped to
+  its reader — anonymous refused, a second renter's ledger empty, admin and
+  device-key scopes.
+- `demo-evidence/testnet/e2e.log`, `.json` and the frames — 32 of 32 browser
   checks: the travelling payment photographed in flight, WebRTC 480×270, a
   measured first light, a plate in the public field notes, renewal, settlement
   with a pro-rata refund, the host's kill switch, the key locked without a
-  renter token and live with one, and no page errors on either side.
+  renter token and live with one, the host page reading this renter's own
+  ledger, and no page errors on either side.
 
 `demo-evidence/testnet-profile.log` is the earlier probe from before the nodes
 were funded: the server starts on the profile, reports the three real addresses
@@ -227,9 +234,9 @@ demo-evidence/  what the two verification scripts wrote
 
 Verified on this machine, with the scripts in the repository:
 
-- The browser demonstration, 31 of 31 checks, real Fiber payments on devnet and
+- The browser demonstration, 32 of 32 checks, real Fiber payments on devnet and
   again on CKB testnet (`demo-evidence/e2e.json`, `demo-evidence/testnet/e2e.json`).
-- The protocol-level lifecycle, 20 of 20 checks on both profiles: the two
+- The protocol-level lifecycle, 23 of 23 checks on both profiles: the two
   fail-safes, expiry, the whole-second meter rule, and what a renter token may
   and may not do (`demo-evidence/lease-lifecycle.json`,
   `demo-evidence/testnet/lease-lifecycle.json`).

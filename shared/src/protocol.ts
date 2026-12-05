@@ -348,6 +348,11 @@ export interface NetworkStatus {
 }
 
 export interface LedgerSummary {
+  /**
+   * Whose money this is: `host` is the whole marketplace (admin token), `renter`
+   * only the caller's own leases, `device` only one machine's (its device key).
+   */
+  scope: 'host' | 'renter' | 'device';
   /** Total settled to hosts, in shannons. */
   hostEarnedShannons: string;
   /** Total spent by renters, in shannons. */

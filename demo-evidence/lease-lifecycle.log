@@ -3,26 +3,28 @@ npm notice run 'tsx' server/scripts/lease-lifecycle.ts --base http://127.0.0.1:8
 Aperture lease lifecycle — http://127.0.0.1:8790
 
 ✓ payment plane ready — devnet (Fibd), 3 nodes, 2 channels — all channels ready
-✓ agent registers and heartbeats — device dev_7c11a20244c40ea1 is available, preview 200 (672 bytes)
+✓ agent registers and heartbeats — device dev_e19a679f08939932 is available, preview 200 (672 bytes)
 ✓ quote shows price, route and fee — 30 s = 0.300000 CKB, route renter → relay → host, fee 0.000300 CKB
-✓ lease created with a hold invoice — lease lease_bd4387dfb5b8e590 is invoiced, invoice fibd300000001p7gxlyrja…, block 30 s
+✓ lease created with a hold invoice — lease lease_773ccebf9a819079 is invoiced, invoice fibd300000001p7gxlyrja…, block 30 s
 ✓ control is refused before payment — state invoiced, no grant sent, no control ack
 ✓ a leased device cannot be leased again — second request answered 409
-✓ payment-confirmed activation — escrow locked (escrowed → active), agent granted, 5372 ms from invoice to control
+✓ payment-confirmed activation — escrow locked (escrowed → active), agent granted, 5399 ms from invoice to control
 ✓ control round trip is measured end to end — zoom 1 → 2.5 in 4 ms (renter clock), machine reports 2.5
 ✓ capture is stored and served — plate 1 320×240, 672 bytes, caption “verification plate”
 ✓ renewal extends the lease without dropping control — expiry +30 s, 2 payments, state stayed active
-✓ release settles the escrow and refunds unused time — held 1.79 s → settled 0.300000 CKB of 0.600000 CKB purchased; refund 0.290000 CKB (refund sent)
+✓ release settles the escrow and refunds unused time — held 1.73 s → settled 0.300000 CKB of 0.600000 CKB purchased; refund 0.290000 CKB (refund sent)
 ✓ the meter bills whole seconds and never rounds up — released after 0.01 s → 0 whole second(s) billed, settled 0.000000 CKB, nothing to refund
-✓ fail-safe: a dead machine refunds the renter — lease lease_8e55a2a69147126f → refunded (the agent disconnected); payments cancelled
-✓ fail-safe: the host kill switch refunds the renter — lease lease_0250e49a05c81c63 → refunded (the host pressed the kill switch)
-✓ expiry revokes control and settles the delivered block — lease lease_9ebbce1e09fd8a60 → expired → settled, 0.060000 CKB for 6 s (the purchased time ran out); agent told to stop: expired
+✓ fail-safe: a dead machine refunds the renter — lease lease_acf07338530c46eb → refunded (the agent disconnected); payments cancelled
+✓ fail-safe: the host kill switch refunds the renter — lease lease_91012e1a1731898e → refunded (the host pressed the kill switch)
+✓ expiry revokes control and settles the delivered block — lease lease_ea53ccf586bd8700 → expired → settled, 0.060000 CKB for 6 s (the purchased time ran out); agent told to stop: expired
 ✓ the token names the renter and its spending limit — renter demo-renter, limit 2000.000000 CKB, committed 0.070360 CKB
 ✓ a lease needs a renter token, over HTTP and over the socket — POST /api/leases without a token → 401; renter socket without a token accepted: false
 ✓ a second renter cannot read, release or attach to this lease — GET → 403, release → 403, socket accepted: false
 ✓ the spending limit refuses a block the renter cannot afford — 30 s at 0.010000 CKB/s against a 0.010000 CKB limit → 402
+✓ a second renter’s ledger holds none of this run’s leases — scope renter: 0 lease(s) of their own against this run's 5
+✓ the admin token reads the whole marketplace — scope host: 5 lease(s), 0.070000 CKB settled
 ✓ ledger totals the settlement — host earned 0.070000 CKB, renter spent 0.070360 CKB, routing fees 0.000650 CKB over 5 leases and 8 s
+✓ the ledger refuses an anonymous caller and a device key sees only its own machine — anonymous → 401; device key → scope device, 1 machine(s), 5 lease(s), 0.070000 CKB
 
-20/20 checks passed
+23/23 checks passed
 evidence → demo-evidence/lease-lifecycle.json
-exit=0

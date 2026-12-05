@@ -536,7 +536,7 @@ export class AgentRuntime {
 
   private async pollEarnings(): Promise<void> {
     try {
-      const ledger: LedgerSummary = await getLedger(this.options.serverBase);
+      const ledger: LedgerSummary = await getLedger(this.options.serverBase, this.deviceKey);
       const mine = ledger.devices.find((entry) => entry.deviceId === this.snapshot.deviceId);
       if (mine) this.patch({ earningsShannons: mine.earnedShannons });
     } catch {
