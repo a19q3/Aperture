@@ -2,6 +2,7 @@ import { Link, NavLink } from 'react-router-dom';
 import { Aperture } from '../design';
 import { api } from '../lib/api';
 import { usePoll } from '../lib/hooks';
+import { useSound } from '../lib/sound';
 
 /**
  * The daylight header: the mark, three words of navigation, and the state of
@@ -9,6 +10,7 @@ import { usePoll } from '../lib/hooks';
  */
 export function SiteHeader() {
   const { data: network } = usePoll(() => api.network(), 15000, 'network');
+  const sound = useSound();
 
   const networkLine = network
     ? `${network.profile} · ${network.nodes.length} nodes · ${network.ready ? 'ready' : 'not ready'}`
@@ -33,6 +35,16 @@ export function SiteHeader() {
             Host
           </NavLink>
         </nav>
+
+        <button
+          type="button"
+          className="site-header__sound t-label"
+          aria-pressed={sound.on}
+          data-testid="sound-toggle"
+          onClick={sound.toggle}
+        >
+          Sound {sound.on ? 'on' : 'off'}
+        </button>
 
         {networkLine ? <span className="site-header__net t-label">{networkLine}</span> : null}
       </div>

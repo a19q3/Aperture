@@ -670,6 +670,29 @@
   border-bottom-color: var(--fg);
 }
 
+/* Sound is a preference, not a status: it says on or off and nothing more. */
+.site-header__sound {
+  padding: 0;
+  font: inherit;
+  color: var(--fg-3);
+  background: none;
+  border: 0;
+  border-bottom: var(--hair) solid transparent;
+  cursor: pointer;
+  transition:
+    color var(--dur-state) var(--ease-in),
+    border-color var(--dur-state) var(--ease-in);
+}
+
+.site-header__sound:hover {
+  color: var(--fg);
+}
+
+.site-header__sound[aria-pressed='true'] {
+  color: var(--fg);
+  border-bottom-color: var(--fg);
+}
+
 .site-header__net {
   display: none;
   align-items: center;

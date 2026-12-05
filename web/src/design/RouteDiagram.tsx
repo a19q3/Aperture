@@ -12,6 +12,10 @@ export interface RouteDiagramProps {
   progress?: number | null;
   feeShannons?: string | null;
   totalShannons?: string | null;
+  /** A refund walks the same path backwards and says so. */
+  mode?: 'payment' | 'refund';
+  /** Off when the per-hop amounts are not known and must not be invented. */
+  showAmounts?: boolean;
   className?: string;
 }
 
@@ -20,12 +24,20 @@ export interface RouteDiagramProps {
  * This is the whole payment story in the main flow — the receipt drawer keeps
  * the hashes for people who want them.
  */
-export function RouteDiagram({ hops, progress = null, feeShannons, totalShannons, className }: RouteDiagramProps) {
+export function RouteDiagram({
+  hops,
+  progress = null,
+  feeShannons,
+  totalShannons,
+  mode = 'payment',
+  showAmounts = true,
+  className,
+}: RouteDiagramProps) {
   const last = Math.max(1, hops.length - 1);
   const p = progress == null ? null : Math.min(1, Math.max(0, progress));
   const reached = (index: number) => p != null && p >= index / last - 1e-6;
 
-  const caption = describe(hops, p, last);
+  const caption = describe(hops, p, last, mode);
 
   return (
     <div className={['route', className].filter(Boolean).join(' ')}>
@@ -53,7 +65,7 @@ export function RouteDiagram({ hops, progress = null, feeShannons, totalShannons
                 {hop.name}
               </Label>
               <span className="route__marker" aria-hidden="true" />
-              <Money className="route__amount" shannons={hop.amountShannons} size="sm" />
+              {showAmounts ? <Money className="route__amount" shannons={hop.amountShannons} size="sm" /> : null}
             </li>
           );
         })}
@@ -91,12 +103,17 @@ export function RouteDiagram({ hops, progress = null, feeShannons, totalShannons
   );
 }
 
-function describe(hops: RouteHop[], p: number | null, last: number): string {
+function describe(hops: RouteHop[], p: number | null, last: number, mode: 'payment' | 'refund'): string {
   const names = hops.map((hop) => hop.name);
   if (p == null) return names.join(' → ');
-  if (p >= 1) return `Payment locked at the ${names[names.length - 1] ?? 'host'}.`;
   const hop = Math.min(last, Math.floor(p * last) + 1);
   const from = names[hop - 1] ?? '';
   const to = names[hop] ?? '';
+  if (mode === 'refund') {
+    // Only a refund the nodes have confirmed is allowed to read as returned.
+    if (p >= 1) return `Refund returned to the ${names[names.length - 1] ?? 'renter'}.`;
+    return `Refund travelling back — hop ${hop} of ${last} — ${from} → ${to}`;
+  }
+  if (p >= 1) return `Payment locked at the ${names[names.length - 1] ?? 'host'}.`;
   return `Hop ${hop} of ${last} — ${from} → ${to}`;
 }

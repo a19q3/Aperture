@@ -112,6 +112,8 @@ const COLUMNS: TableColumn<Row>[] = [
 export function Explore() {
   const { data, error, loading, refresh } = usePoll(() => api.devices(), 4000, 'devices');
   const [kind, setKind] = useState<'all' | DeviceKind>('all');
+  /** Which machine the discovery stage is showing; the index below never moves. */
+  const [shown, setShown] = useState(0);
 
   const devices = useMemo(() => {
     const list = [...(data ?? [])];
@@ -135,6 +137,7 @@ export function Explore() {
   }, [devices, kind]);
 
   const online = devices.filter((device) => device.status === 'available').length;
+  const featured = devices.length > 0 ? devices[Math.min(shown, devices.length - 1)] : null;
 
   return (
     <div className="page">
@@ -170,6 +173,73 @@ export function Explore() {
           </PageNote>
         ) : (
           <>
+            {featured ? (
+              <section className="discovery" aria-label="A machine, live" data-testid="discovery">
+                <div className="discovery__stage">
+                  <LivePreview device={featured} testId={`discovery-${featured.id}`} />
+                </div>
+
+                <div className="discovery__meta">
+                  <Label as="p">
+                    Now showing · {String(Math.min(shown, devices.length - 1) + 1).padStart(2, '0')} of{' '}
+                    {String(devices.length).padStart(2, '0')}
+                  </Label>
+                  <h2 className="t-h2 discovery__title">{featured.manifest.name}</h2>
+                  <p className="t-small discovery__line">
+                    {featured.manifest.place.label} · {featured.manifest.kind}
+                    {featured.manifest.simulation && !saysSimulation(featured.manifest.name) ? ' · Simulation' : ''}
+                  </p>
+
+                  <dl className="facts">
+                    <div className="fact">
+                      <dt>
+                        <Label as="span">Price</Label>
+                      </dt>
+                      <dd>
+                        <Money shannons={featured.pricing.pricePerSecondShannons} unit="CKB/s" size="sm" />
+                      </dd>
+                    </div>
+                    <div className="fact">
+                      <dt>
+                        <Label as="span">Latency</Label>
+                      </dt>
+                      <dd>
+                        <Latency ms={featured.stats.medianLatencyMs} />
+                      </dd>
+                    </div>
+                    <div className="fact">
+                      <dt>
+                        <Label as="span">Status</Label>
+                      </dt>
+                      <dd>
+                        <StatusDot status={featured.status} />
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <div className="discovery__actions">
+                    <Button variant="primary" to={`/devices/${featured.id}`} data-testid="discovery-open">
+                      Look at this machine
+                    </Button>
+                    <Button
+                      onClick={() => setShown((current) => (current - 1 + devices.length) % devices.length)}
+                      disabled={devices.length < 2}
+                      data-testid="discovery-prev"
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      onClick={() => setShown((current) => (current + 1) % devices.length)}
+                      disabled={devices.length < 2}
+                      data-testid="discovery-next"
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              </section>
+            ) : null}
+
             <nav className="filter" aria-label="Filter by kind">
               {KINDS.filter((entry) => entry.id === 'all' || (counts.get(entry.id) ?? 0) > 0).map((entry) => (
                 <button

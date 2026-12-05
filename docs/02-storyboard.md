@@ -28,6 +28,10 @@ think.** Below it, a table of instruments, like the contents page of a journal.
 Each row has a live preview that refreshes every two seconds: a dim room, a
 strip of sky, a rover's-eye view of sand. Row 02 is a simulation and says so.
 
+Above the table one machine is shown large and live — its own frame, its price,
+its latency, its status — with Previous and Next to walk the index. It is the
+same data as the rows below it, at the size of a photograph.
+
 **Feeling:** curiosity, the way a good bookshop feels. Not a store, not a
 dashboard — an index of things that exist.
 

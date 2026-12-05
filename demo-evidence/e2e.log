@@ -1,28 +1,31 @@
 ✓ a simulated telescope goes online from the agent page — adapter=telescope
+✓ the host console shows the machine’s aperture — 1 aperture in the status
 ✓ a camera goes online from the agent page — adapter=phone
-✓ the index lists both machines — 3 listed
+✓ the index lists both machines — 7 listed
 ✓ the telescope is labelled a simulation — Telescope (simulation)
 ✓ the camera is not — Field Camera · Shanghai
 ✓ the host set the camera price — 2000000 shannons/s
-✓ the index shows a live frame from every machine — 3 previews decoded
-✓ the specimen page opens on the machine’s own frame — http://127.0.0.1:8790/devices/dev_d569ff5fed6ed97e
+✓ the index shows a live frame from every machine — 7 previews decoded
+✓ the index opens on one machine, live — Field Camera
+✓ sound is off until it is turned on — aria-pressed=false
+✓ the specimen page opens on the machine’s own frame — http://127.0.0.1:8790/devices/dev_4bbbb40760814502
 ✓ letting go before the payment leaves cancels the invoice — Let go. The invoice is cancelled and nothing was charged.
-✓ and the renter has spent nothing — 7036000 → 7036000 shannons
-✓ the travelling payment is photographed while it is in flight — 330 ms in flight · 10 frame(s) · idle → holding → paying → locked
-✓ holding the key opens the cockpit — lease_95ebac3bb0fbee92
+✓ and the renter has spent nothing — 51276000 → 51276000 shannons
+✓ the travelling payment is photographed while it is in flight — 346 ms in flight · 10 frame(s) · idle → holding → paying → locked
+✓ holding the key opens the cockpit — lease_a63acd8969fbe6e4
 ✓ the live image arrives over WebRTC — 480×270
 ✓ the first-light line is measured, not asserted — You are operating a simulated telescope. <1 ms.
-✓ moving Focus is answered by the machine — 50 → 52 · Answered in 21 ms
+✓ moving Focus is answered by the machine — 50 → 52 · Answered in 26 ms
 ✓ a plate is captured and stored — the strip shows the frame
 ✓ renewal buys a second block without dropping the machine — 120 s purchased · active
 ✓ letting go settles only the time used — settled · settled 1.2000CKB
 ✓ and returns the unused seconds — returned 0.9800CKB
-✓ the ledger has the host paid and the plate counted — 29000000 shannons · 2 plate(s)
-✓ the camera lease is live before the host intervenes — lease_8d639afd8c8fcce8
+✓ the ledger has the host paid and the plate counted — 73000000 shannons · 4 plate(s)
+✓ the camera lease is live before the host intervenes — lease_46413a4b89a84473
 ✓ the host’s kill switch ends the lease at once — refunded
 ✓ the renter is told what happened to the money — The host ended the lease. The unused time was returned.
 ✓ nothing was settled for the killed lease — 0 shannons
-✓ the plate is in the public field notes — 2 plate(s)
+✓ the plate is in the public field notes — 4 plate(s)
 ✓ the host page shows the earnings and a way in — http://192.168.1.2:8790/agent/
 ✓ the ledger the host page reads is this renter’s own — scope renter
 ✓ the phone index folds instead of overflowing — no overlap, no sideways scroll
@@ -31,4 +34,4 @@
 ✓ no page errors on the renter side — clean
 ✓ no page errors on the host side — clean
 
-32/32 checks passed → demo-evidence/e2e.json
+35/35 checks passed → demo-evidence/e2e.json

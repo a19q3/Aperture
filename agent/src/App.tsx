@@ -5,6 +5,7 @@ import { readBootParams, resolveServerBase } from './lib/boot.js';
 import { loadHost, saveHost, validateHost, type HostConfig } from './lib/host-config.js';
 import { openStorage } from './lib/storage.js';
 import { AgentRuntime, type AgentSnapshot } from './runtime.js';
+import { Aperture } from './design/Aperture.js';
 
 const PHASE_LABEL: Record<AgentSnapshot['phase'], string> = {
   idle: 'Offline',
@@ -55,6 +56,12 @@ export function App() {
   const choice = ADAPTER_CHOICES.find((entry) => entry.id === adapterId) ?? null;
   const online = snapshot !== null && (snapshot.phase === 'online' || snapshot.phase === 'leased');
   const remaining = snapshot?.lease ? Math.max(0, Math.round((snapshot.lease.expiresAt - now) / 1000)) : null;
+  /**
+   * The machine's aperture, the same object the renter sees: a closed ring while
+   * nobody is operating it, fully open while there is time, and closing over the
+   * last ten seconds so the host watches the block run out.
+   */
+  const leaseOpen = !snapshot?.lease ? 0 : (remaining ?? 0) > 10 ? 1 : Math.max(0.05, (remaining ?? 0) / 10);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -170,7 +177,12 @@ export function App() {
           Aperture <span>Host</span>
         </div>
         <div className="status" data-testid="agent-status" data-phase={phase}>
-          <span className="status__dot" />
+          <Aperture
+            open={leaseOpen}
+            size={22}
+            tone={snapshot?.lease ? 'signal' : 'ink'}
+            label={snapshot?.lease ? `In use, ${remaining} seconds left` : 'Idle'}
+          />
           {PHASE_LABEL[phase]}
         </div>
       </header>

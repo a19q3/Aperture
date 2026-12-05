@@ -33,7 +33,7 @@ nodes, the image is WebRTC, the camera is `getUserMedia`.
 | Kill switch | The host ends a second lease; the renter is told what happened to the money | The host's fail-safe, and an honest receipt |
 | Field notes | The plate is public | The machine's memory |
 
-The last run: **32 of 32 checks passed** (`demo-evidence/e2e.json`,
+The last run: **35 of 35 checks passed** (`demo-evidence/e2e.json`,
 `demo-evidence/e2e.log`), with the travelling payment photographed while it was
 in flight. The screenshots are `demo-evidence/e2e-01…14-*.png`.
 
@@ -127,12 +127,13 @@ What is verified on testnet:
   the renter-token, ownership and spend-cap assertions, and the ledger scoped to
   its reader — anonymous refused, a second renter's ledger empty, admin and
   device-key scopes.
-- `demo-evidence/testnet/e2e.log`, `.json` and the frames — 32 of 32 browser
+- `demo-evidence/testnet/e2e.log`, `.json` and the frames — 35 of 35 browser
   checks: the travelling payment photographed in flight, WebRTC 480×270, a
   measured first light, a plate in the public field notes, renewal, settlement
   with a pro-rata refund, the host's kill switch, the key locked without a
   renter token and live with one, the host page reading this renter's own
-  ledger, and no page errors on either side.
+  ledger, the index opening on one live machine, sound off until it is turned
+  on, the host console's aperture, and no page errors on either side.
 
 `demo-evidence/testnet-profile.log` is the earlier probe from before the nodes
 were funded: the server starts on the profile, reports the three real addresses
@@ -234,7 +235,7 @@ demo-evidence/  what the two verification scripts wrote
 
 Verified on this machine, with the scripts in the repository:
 
-- The browser demonstration, 32 of 32 checks, real Fiber payments on devnet and
+- The browser demonstration, 35 of 35 checks, real Fiber payments on devnet and
   again on CKB testnet (`demo-evidence/e2e.json`, `demo-evidence/testnet/e2e.json`).
 - The protocol-level lifecycle, 23 of 23 checks on both profiles: the two
   fail-safes, expiry, the whole-second meter rule, and what a renter token may

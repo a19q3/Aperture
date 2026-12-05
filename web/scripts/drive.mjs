@@ -120,6 +120,8 @@ try {
   await hostTelescope.goto(`${base}/agent/?adapter=telescope&autostart=1`, { waitUntil: 'domcontentloaded' });
   await hostTelescope.waitForSelector('[data-testid="agent-status"][data-phase="online"]', { timeout: 40_000 });
   check('a simulated telescope goes online from the agent page', true, 'adapter=telescope');
+  const hostAperture = await hostTelescope.locator('[data-testid="agent-status"] .aperture').count();
+  check('the host console shows the machine’s aperture', hostAperture === 1, `${hostAperture} aperture in the status`);
 
   const hostPhone = await browser.newPage({ viewport: { width: 960, height: 1180 } });
   watch(hostPhone, 'host');
@@ -165,6 +167,19 @@ try {
     { timeout: 20_000 },
   );
   check('the index shows a live frame from every machine', true, `${devices.length} previews decoded`);
+
+  const discovery = await renter.evaluate(() => {
+    const image = document.querySelector('[data-testid^="discovery-"]');
+    return {
+      present: Boolean(image),
+      decoded: Boolean(image && image.naturalWidth > 0),
+      name: document.querySelector('.discovery__title')?.textContent ?? '',
+    };
+  });
+  check('the index opens on one machine, live', discovery.present && discovery.decoded, discovery.name);
+
+  const soundPressed = await renter.getByTestId('sound-toggle').getAttribute('aria-pressed');
+  check('sound is off until it is turned on', soundPressed === 'false', `aria-pressed=${soundPressed}`);
   await shot(renter, '01-index');
 
   /* ── Frame 2, the specimen ─────────────────────────────────────────────── */

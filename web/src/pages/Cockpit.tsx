@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { formatDuration, formatLatency, shortHash, type Capture, type ControlValue, type Lease } from '@aperture/shared';
 import { AutoRenew } from '../components/AutoRenew';
@@ -6,11 +6,12 @@ import { ControlSurface } from '../components/ControlSurface';
 import { useIris } from '../components/Iris';
 import { PlateViewer } from '../components/PlateViewer';
 import { StreamVideo } from '../components/StreamVideo';
-import { Aperture, Button, Field, Label, Latency, Meter, Money, Plate, Shannons } from '../design';
+import { Aperture, Button, Field, Label, Latency, Meter, Money, Plate, RouteDiagram, Shannons } from '../design';
 import { api } from '../lib/api';
 import { describeEnd, isControllable, isEnded } from '../lib/copy';
 import { formatState, initialControlValue, realPlace, saysSimulation, telemetryRows } from '../lib/format';
 import { useQueryFlag } from '../lib/hooks';
+import { cue } from '../lib/sound';
 import { useLease } from '../lib/useLease';
 
 /**
@@ -65,6 +66,41 @@ export function Cockpit() {
   const [flashId, setFlashId] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
   const [openPlate, setOpenPlate] = useState<Capture | null>(null);
+  const [exposing, setExposing] = useState(false);
+  const wasLive = useRef(false);
+  const plateCount = useRef(0);
+  const warned = useRef(false);
+
+  // First light: the image arrives the way a plate does, out of black, once.
+  useEffect(() => {
+    if (video !== 'connected') {
+      wasLive.current = false;
+      return;
+    }
+    if (wasLive.current) return;
+    wasLive.current = true;
+    setExposing(true);
+    const timer = window.setTimeout(() => setExposing(false), 420);
+    return () => window.clearTimeout(timer);
+  }, [video]);
+
+  // A plate was just taken.
+  useEffect(() => {
+    if (captures.length > plateCount.current) cue('shutter');
+    plateCount.current = captures.length;
+  }, [captures]);
+
+  // Ten seconds of purchased time left, said once.
+  useEffect(() => {
+    const remaining = clock.remainingMs;
+    if (remaining > 10_000) {
+      warned.current = false;
+      return;
+    }
+    if (remaining <= 0 || warned.current) return;
+    warned.current = true;
+    cue('low');
+  }, [clock.remainingMs]);
 
   useEffect(() => {
     if (!device) return;
@@ -99,6 +135,7 @@ export function Cockpit() {
     const controlId = lastAck.controlId;
     setAckRtt((previous) => ({ ...previous, [controlId]: lastAck.rttMs }));
     setFlashId(controlId);
+    cue('ack');
     const timer = window.setTimeout(() => setFlashId(null), 700);
     return () => window.clearTimeout(timer);
   }, [lastAck]);
@@ -155,7 +192,12 @@ export function Cockpit() {
 
       <div className="cockpit__body">
         <section className="cockpit__stage" aria-label="Live image">
-          <div className="stage" data-video={video} data-ended={ended ? 'true' : undefined}>
+          <div
+            className="stage"
+            data-video={video}
+            data-exposing={exposing ? 'true' : undefined}
+            data-ended={ended ? 'true' : undefined}
+          >
             {ended ? (
               // The image is gone because the machine is. A closed aperture says
               // that better than a black rectangle holding the last frame.
@@ -338,6 +380,27 @@ export function Cockpit() {
   );
 }
 
+/** 0 → 1 while a refund is on its way back; it never reaches 1 until the nodes confirm it. */
+function useReturnTravel(active: boolean, durationMs = 4200): number {
+  const [progress, setProgress] = useState(0);
+  useEffect(() => {
+    if (!active) {
+      setProgress(0);
+      return;
+    }
+    const start = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / durationMs);
+      setProgress(Math.min(0.94, t));
+      if (t < 1) frame = window.requestAnimationFrame(step);
+    };
+    frame = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(frame);
+  }, [active, durationMs]);
+  return progress;
+}
+
 /** `unresolved` is not an outcome; the receipt must not read like one. */
 function describePaymentStatus(status: string): string {
   return status === 'unresolved' ? 'awaiting confirmation' : status;
@@ -371,6 +434,17 @@ function Receipt({ lease, onDone }: { lease: Lease; onDone: () => void }) {
   // the lease ends; a zero would be a lie, so say what is happening instead.
   const settling = lease.moneyPending;
 
+  // The way back, drawn only for a refund that exists: the nodes it will pass
+  // are the lease's own route in reverse, and the amounts are left out because
+  // a refund's per-hop amounts are not known here.
+  const pendingRefund = refunds.find((payment) => payment.status === 'unresolved') ?? null;
+  const settledRefund = refunds.find((payment) => payment.status === 'settled') ?? null;
+  const shownRefund = pendingRefund ?? settledRefund;
+  const refundHops = shownRefund
+    ? (shownRefund.route ?? (lease.route ? [...lease.route.hops].reverse() : null))
+    : null;
+  const refundTravel = useReturnTravel(pendingRefund !== null);
+
   return (
     <section className="receipt" data-testid="receipt">
       <Label as="p">Receipt</Label>
@@ -384,11 +458,11 @@ function Receipt({ lease, onDone }: { lease: Lease; onDone: () => void }) {
         <div className="receipt__row">
           <dt>Settled to the host</dt>
           <dd data-testid="receipt-settled">
-            {settling ? <span className="t-mono">settling…</span> : <Money shannons={settled} />}
+            {settling ? <span className="t-mono receipt__pending">settling…</span> : <Money shannons={settled} />}
           </dd>
         </div>
         {unconfirmed > 0n ? (
-          <div className="receipt__row">
+          <div className="receipt__row receipt__row--pending">
             <dt>Still being confirmed</dt>
             <dd data-testid="receipt-unconfirmed">
               <Money shannons={unconfirmed} />
@@ -396,7 +470,7 @@ function Receipt({ lease, onDone }: { lease: Lease; onDone: () => void }) {
           </div>
         ) : null}
         {owed > 0n ? (
-          <div className="receipt__row">
+          <div className="receipt__row receipt__row--pending">
             <dt>Refund owed, not yet confirmed</dt>
             <dd data-testid="receipt-owed">
               <Money shannons={owed} />
@@ -425,8 +499,18 @@ function Receipt({ lease, onDone }: { lease: Lease; onDone: () => void }) {
         </div>
       </dl>
 
+      {refundHops && refundHops.length > 1 ? (
+        <RouteDiagram
+          className="receipt__route"
+          mode="refund"
+          hops={refundHops}
+          progress={pendingRefund ? refundTravel : 1}
+          showAmounts={false}
+        />
+      ) : null}
+
       {settling ? (
-        <p className="receipt__note t-small" data-testid="receipt-pending-note">
+        <p className="receipt__note receipt__note--pending t-small" data-testid="receipt-pending-note">
           We are still waiting for the Fiber nodes to confirm this payment. Nothing above is final until they do.
         </p>
       ) : null}

@@ -11,6 +11,13 @@
   --signal: #e5431a;
   --darkroom: #08080a;
   --rule: rgba(12, 12, 14, 0.16);
+  /* The aperture reads the room the way the marketplace's components do. */
+  --bg: var(--paper);
+  --bg-2: #eae7e0;
+  --fg: var(--ink);
+  --accent: var(--signal);
+  --dur-aperture: 420ms;
+  --ease-in: cubic-bezier(0.2, 0.8, 0.2, 1);
   --sans: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', monospace;
 }

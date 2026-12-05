@@ -10,6 +10,7 @@ import { Aperture, Button, Field, Label, Latency, Money, Plate, RouteDiagram, Ru
 import { api } from '../lib/api';
 import { setRenterToken, useRenterToken } from '../lib/auth';
 import { describeFailure, describeUnavailable, type Failure } from '../lib/copy';
+import { cue } from '../lib/sound';
 import { formatState } from '../lib/format';
 import { usePoll } from '../lib/hooks';
 
@@ -30,8 +31,43 @@ const TRAVEL_MS = 4200;
 
 type HoldPhase = 'idle' | 'holding' | 'paying' | 'locked';
 
-/** 0 → 1 while the payment travels; it stops short of 1 until the funds lock. */
-function useTravel(active: boolean, durationMs: number): number {
+/**
+ * 0 → 1 while the payment travels, one hop at a time: the mark runs to the next
+ * node, rests there while that node forwards it, then runs again. It stops short
+ * of the last node until the funds actually lock, because a payment that has
+ * not locked has not arrived.
+ */
+function useTravel(active: boolean, durationMs: number, hops: number): number {
+  const [progress, setProgress] = useState(0);
+  useEffect(() => {
+    if (!active) {
+      setProgress(0);
+      return;
+    }
+    const legs = Math.max(1, hops - 1);
+    const legMs = durationMs / legs;
+    /** The share of a leg spent running; the rest is the pause on the node. */
+    const RUN = 0.62;
+    const start = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const t = (now - start) / legMs;
+      const leg = Math.min(legs - 1, Math.floor(t));
+      const run = Math.min(1, Math.max(0, t - leg) / RUN);
+      const eased = 1 - (1 - run) ** 3;
+      // Every node but the last is reached exactly; the last one waits for the
+      // funds to lock, because a payment that has not locked has not arrived.
+      setProgress(Math.min(0.94, (leg + eased) / legs));
+      if (t < legs) frame = window.requestAnimationFrame(step);
+    };
+    frame = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(frame);
+  }, [active, durationMs, hops]);
+  return progress;
+}
+
+/** 0 → 1 over the hold, so the ring shows how long until the payment leaves. */
+function useHoldProgress(active: boolean, durationMs: number): number {
   const [progress, setProgress] = useState(0);
   useEffect(() => {
     if (!active) {
@@ -42,7 +78,7 @@ function useTravel(active: boolean, durationMs: number): number {
     let frame = 0;
     const step = (now: number) => {
       const t = Math.min(1, (now - start) / durationMs);
-      setProgress(Math.min(0.94, t));
+      setProgress(t);
       if (t < 1) frame = window.requestAnimationFrame(step);
     };
     frame = window.requestAnimationFrame(step);
@@ -78,6 +114,7 @@ export function DevicePage() {
   const holdRef = useRef<HoldPhase>('idle');
   const leaseRef = useRef<Lease | null>(null);
   const payTimer = useRef<number | null>(null);
+  const irisTimer = useRef<number | null>(null);
   const mounted = useRef(true);
   /** Bumped on every press and every release: a response from an older press is stale. */
   const pressRef = useRef(0);
@@ -86,6 +123,7 @@ export function DevicePage() {
     () => () => {
       mounted.current = false;
       if (payTimer.current !== null) window.clearTimeout(payTimer.current);
+      if (irisTimer.current !== null) window.clearTimeout(irisTimer.current);
     },
     [],
   );
@@ -119,7 +157,24 @@ export function DevicePage() {
   const defaultBudgetShannons = (pricePerSecond * BigInt(blockSeconds) * 10n).toString();
 
   const shownRoute = route ?? quote.data?.route ?? null;
-  const travel = useTravel(hold === 'paying', TRAVEL_MS);
+  const hopCount = shownRoute?.hops.length ?? 3;
+  const travel = useTravel(hold === 'paying', TRAVEL_MS, hopCount);
+  const holdProgress = useHoldProgress(hold === 'holding', HOLD_COMMIT_MS);
+
+  // A tick each time the payment reaches the next node: the sound says what the
+  // diagram shows, and nothing more.
+  const legRef = useRef(0);
+  useEffect(() => {
+    if (hold !== 'paying') {
+      legRef.current = 0;
+      return;
+    }
+    const leg = Math.floor(travel * Math.max(1, hopCount - 1));
+    if (leg > legRef.current) {
+      legRef.current = leg;
+      cue('hop');
+    }
+  }, [hold, travel, hopCount]);
 
   const abort = useCallback(async (leaseId: string) => {
     try {
@@ -140,7 +195,14 @@ export function DevicePage() {
           if (mounted.current) setReleased('The payment locked a moment before you let go. Opening the cockpit.');
         }
         setPhase('locked');
-        iris.transition(`/cockpit/${paid.id}`, 'darkroom');
+        cue('lock');
+        // The aperture finishes opening on the lock, and the room irises over it
+        // only once the blades have parted: the move follows the money instead
+        // of racing it.
+        irisTimer.current = window.setTimeout(() => {
+          irisTimer.current = null;
+          if (mounted.current) iris.transition(`/cockpit/${paid.id}`, 'darkroom');
+        }, 420);
       } catch (error) {
         if (currentPhase() === 'idle') return; // Expected: the invoice was cancelled.
         if (mounted.current) setFailure(describeFailure(error));
@@ -241,7 +303,10 @@ export function DevicePage() {
   const routeMissing = quote.data !== null && quote.data.route === null && shownRoute === null;
   const fieldLog = [...(detail.data?.fieldLog ?? [])].sort((a, b) => b.capturedAt - a.capturedAt);
 
-  const apertureOpen = hold === 'idle' ? 0 : hold === 'holding' ? 0.12 : hold === 'paying' ? Math.max(0.12, travel) : 1;
+  // The ring is the hold: it opens a little as the press lasts, runs with the
+  // payment, and is fully open the moment the funds lock.
+  const apertureOpen =
+    hold === 'idle' ? 0 : hold === 'holding' ? 0.02 + 0.1 * holdProgress : hold === 'paying' ? Math.max(0.12, travel) : 1;
   const holdLabel =
     hold === 'holding'
       ? 'Keep holding'
@@ -393,6 +458,7 @@ export function DevicePage() {
                     open={apertureOpen}
                     size={176}
                     tone={hold === 'idle' ? 'ink' : 'signal'}
+                    animate={hold === 'idle' || hold === 'locked'}
                     label={`${holdLabel}. ${holdHint}`}
                   >
                     <img src={api.previewUrl(device.id, device.previewUpdatedAt ?? undefined)} alt="" />

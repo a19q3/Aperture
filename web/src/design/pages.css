@@ -954,6 +954,67 @@
   margin: 0;
 }
 
+/* ── The discovery stage: one machine, live, above the index ─────────────── */
+
+.discovery {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--s-6);
+  padding-block: var(--s-6);
+  border-bottom: var(--hair) solid var(--hairline);
+}
+
+.discovery__stage {
+  overflow: hidden;
+  aspect-ratio: 3 / 2;
+  background: var(--bg-2);
+  border: var(--hair) solid var(--hairline);
+}
+
+.discovery__stage .preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.discovery__stage .preview__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.discovery__meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.discovery__title {
+  margin: 0;
+}
+
+.discovery__line {
+  margin: 0;
+  color: var(--fg-2);
+}
+
+.discovery__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  padding-top: var(--s-3);
+  margin-top: auto;
+}
+
+@media (max-width: 900px) {
+  .discovery {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .firstlight {
   margin: 0;
   font-size: var(--t-13);
@@ -1094,6 +1155,53 @@
 .receipt__raw summary {
   padding-block: 4px;
   cursor: pointer;
+}
+
+/* First light: the image arrives the way a plate does — out of black. */
+.stage[data-exposing='true'] .stage__video {
+  animation: expose var(--dur-aperture) var(--ease-in) both;
+}
+
+@keyframes expose {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/*
+ * Money whose fate is not known yet breathes, so it cannot be mistaken for a
+ * settled figure. This is the one repeating motion in the product, and it
+ * stops the moment the nodes confirm.
+ */
+.receipt__pending,
+.receipt__row--pending dd,
+.receipt__note--pending {
+  animation: unconfirmed 840ms var(--ease-in) infinite alternate;
+}
+
+@keyframes unconfirmed {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.45;
+  }
+}
+
+.receipt__route {
+  padding-top: var(--s-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage[data-exposing='true'] .stage__video,
+  .receipt__pending,
+  .receipt__row--pending dd,
+  .receipt__note--pending {
+    animation: none;
+  }
 }
 
 .receipt__actions {

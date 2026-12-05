@@ -1,0 +1,97 @@
+/*
+ * Copied from web/src/design/aperture.css so the host console draws the same
+ * object. The room variables it reads are defined in console.css.
+ */
+
+/*
+ * The aperture. Blades are geometry, not decoration: see Aperture.tsx for why
+ * eight complements-of-a-disc always close without a gap.
+ */
+
+.aperture {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  aspect-ratio: 1 / 1;
+  --aperture-fill: var(--bg);
+  --aperture-stroke-color: var(--fg);
+  --aperture-stroke: 1px;
+}
+
+.aperture--signal {
+  --aperture-stroke-color: var(--accent);
+}
+
+/* The housing's inner disc, shown through the opening. */
+.aperture__window {
+  position: absolute;
+  inset: 4%;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--bg-2);
+}
+
+.aperture__window > * {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.aperture__layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* SVG user space is the 100-unit viewBox, so the origin is its centre. */
+.aperture__blade,
+.aperture__blades {
+  transform-box: view-box;
+  transform-origin: 50px 50px;
+}
+
+.aperture__layer--spring .aperture__blade,
+.aperture__layer--spring .aperture__blades {
+  transition: transform var(--dur-aperture) var(--ease-in);
+}
+
+.aperture__fill {
+  fill: var(--aperture-fill);
+}
+
+.aperture__edge,
+.aperture__ring {
+  fill: none;
+  stroke: var(--aperture-stroke-color);
+  stroke-width: var(--aperture-stroke);
+  /* Hairlines stay hairlines at every size, from the 20px mark to the iris. */
+  vector-effect: non-scaling-stroke;
+}
+
+/* Reduced motion: the blades do not travel, the two states cross-fade. */
+@keyframes aperture-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes aperture-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.aperture__layer--in {
+  animation: aperture-in var(--dur-aperture) var(--ease-in) both;
+}
+
+.aperture__layer--out {
+  animation: aperture-out var(--dur-aperture) var(--ease-in) both;
+}

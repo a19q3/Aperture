@@ -84,8 +84,10 @@ The mark and the lease timer are the same object: an eight-blade iris.
 - Closing: as purchased time runs out, the blades close proportionally. Renewal
   re-opens them. Expiry closes them fully.
 
-The aperture appears in exactly three places: the brand mark in the header, the
-"Take control" control, and the cockpit's lease meter. Never decorative.
+The aperture appears in exactly four places: the brand mark in the header, the
+"Take control" control, the cockpit's lease meter, and the host console's
+machine state — closed while nobody is operating the machine, open while there
+is time, closing over the last ten seconds. Never decorative.
 
 ## 6. Motion
 
@@ -94,7 +96,15 @@ The aperture appears in exactly three places: the brand mark in the header, the
   for exits. No bounce, no overshoot on text.
 - Nothing animates for decoration. Motion explains: payment travelling, control
   acknowledged, time running out.
-- `prefers-reduced-motion`: the aperture becomes a cross-fade.
+- A payment does not glide: the mark runs to the next node, rests there while
+  that node forwards it, then runs again. A refund walks the same path back.
+- First light is an exposure: the live image arrives out of black, once, when
+  the machine grants control.
+- One motion repeats: money whose outcome is not yet known breathes (420ms in,
+  420ms out) until the nodes confirm it, so an unconfirmed figure can never be
+  mistaken for a settled one.
+- `prefers-reduced-motion`: the aperture becomes a cross-fade, the payment
+  changes the nodes instead of travelling, and nothing breathes or exposes.
 
 ## 7. Imagery
 
@@ -116,3 +126,11 @@ Short, exact, unhurried. Sentences, not labels.
 Never: "Oops", "Whoops", "Something went wrong", "Powered by blockchain",
 "Web3", "wallet", "mint", "token". The network is plumbing; the machine is the
 story.
+
+## 9. Sound
+
+Off until the visitor turns it on, and then only five cues, each naming a fact
+the page already shows: a payment reaching the next node, the funds locking, the
+machine answering a control, a plate being taken, and ten seconds of purchased
+time left. No ambience and no music, and no audio files — every cue is
+synthesised. The toggle sits in the daylight header and says on or off.
