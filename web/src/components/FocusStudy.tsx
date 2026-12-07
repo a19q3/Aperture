@@ -7,6 +7,7 @@ export const plates = [
   { id: 'A', focus: 92, width: '8.44″', src: '/media/optics/focus-92.jpg' },
   { id: 'B', focus: 50, width: '2.27″', src: '/media/optics/focus-50.jpg' },
 ] as const;
+
 export function isStudyInstrument(device: Device) {
   return (
     device.manifest.kind === 'telescope' &&
@@ -34,6 +35,16 @@ export function StudyPlate({ division, onChange }: { division: number; onChange?
       <img src={plates[1].src} alt="Orion field at 50 micrometres focus" />
       <img className="focus-before" src={plates[0].src} alt="The same field at 92 micrometres focus" />
       <i className="star-mark" aria-hidden="true" />
+      {onChange && (
+        <>
+          <span className="focus-hud focus-hud--left" aria-hidden="true">
+            A · 92 µm
+          </span>
+          <span className="focus-hud focus-hud--right" aria-hidden="true">
+            B · 50 µm
+          </span>
+        </>
+      )}
       <i className="split-rule" aria-hidden="true" />
       {onChange && (
         <span className="split-handle" aria-hidden="true">
@@ -90,7 +101,9 @@ export function FocusStudy({ device }: { device?: Device }) {
             name={device?.manifest.name ?? 'Orion telescope simulator'}
             source="Recorded simulation · 15 s · Visual filter"
           />
-          <a className="study-source" href="/media/optics/vista-orion.webp" target="_blank" rel="noreferrer">Open the VISTA source photograph ↗</a>
+          <a className="study-source" href="/media/optics/vista-orion.webp" target="_blank" rel="noreferrer">
+            Open the VISTA source photograph ↗
+          </a>
         </div>
         <aside className="study-side">
           <h3>Watch this star.</h3>
@@ -99,6 +112,7 @@ export function FocusStudy({ device }: { device?: Device }) {
             {plates.map((f, i) => (
               <button
                 key={f.id}
+                type="button"
                 aria-label={'Show frame ' + f.id + ', ' + f.focus + ' micrometres'}
                 aria-pressed={mix === (i ? 0 : 100)}
                 onClick={() => compare(i ? 0 : 100)}
@@ -113,9 +127,12 @@ export function FocusStudy({ device }: { device?: Device }) {
               </button>
             ))}
           </div>
-          <p className="study-measure">Star width (FWHM)</p>
+          <div className="study-measure-row">
+            <span className="study-measure">Star width (FWHM)</span>
+            <span className="study-delta t-mono">3.7× tighter at 50 µm</span>
+          </div>
           {device ? (
-            <>
+            <div className="study-cta">
               <Link
                 className="ink-action"
                 to={'/devices/' + device.id + '?frame=' + plates[sample].id + '&division=' + mix}
@@ -126,7 +143,7 @@ export function FocusStudy({ device }: { device?: Device }) {
                 <StatusDot status={device.status} />
                 <span>Simulation</span>
               </div>
-            </>
+            </div>
           ) : (
             <a className="ink-action" href="#index">
               Browse instruments <span>↓</span>

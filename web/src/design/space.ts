@@ -14,5 +14,5 @@ export function spaceFor(pathname: string): Space {
 }
 
 export function themeColorFor(space: Space): string {
-  return space === 'control' || space === 'observatory' ? '#121719' : '#f1f2ed';
+  return space === 'control' || space === 'observatory' ? '#0d1011' : '#f2efe8';
 }

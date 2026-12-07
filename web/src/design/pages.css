@@ -203,6 +203,37 @@
   color: var(--fg-3);
 }
 
+.table__row--link:hover .index__title {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.index .table__cell--status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+@media (min-width: 721px) {
+  .index .table__row--link .table__cell--status::after {
+    content: '→';
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--fg-3);
+    opacity: 0;
+    transform: translateX(-4px);
+    transition: opacity var(--dur-state) var(--ease-in), transform var(--dur-state) var(--ease-in);
+  }
+
+  .index .table__row--link:hover .table__cell--status::after,
+  .index .table__row--link:focus-within .table__cell--status::after {
+    opacity: 1;
+    transform: translateX(0);
+    color: var(--fg);
+  }
+}
+
 .index__name {
   display: flex;
   flex-direction: column;
@@ -883,45 +914,68 @@
 
 .control__ack {
   font-size: var(--t-11);
+  color: var(--fg-3);
+  min-height: 14px;
+}
+
+.control--flash .control__ack {
+  color: var(--accent-indicator);
 }
 
 .control__action {
   align-self: flex-start;
 }
 
-/* A range is a hairline with a mark on it, like a slider on an instrument. */
+/* A range is a hairline with an illuminated progress span and a precision index thumb. */
 .control__range {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 20px;
+  height: 24px;
   background: transparent;
   cursor: pointer;
 }
 
 .control__range::-webkit-slider-runnable-track {
-  height: 1px;
-  background: var(--fg);
+  height: 2px;
+  background: linear-gradient(
+    to right,
+    var(--accent-indicator) 0%,
+    var(--accent-indicator) var(--range-pct, 0%),
+    var(--hairline-strong) var(--range-pct, 0%),
+    var(--hairline-strong) 100%
+  );
 }
 
 .control__range::-moz-range-track {
-  height: 1px;
-  background: var(--fg);
+  height: 2px;
+  background: var(--hairline-strong);
+}
+
+.control__range::-moz-range-progress {
+  height: 2px;
+  background: var(--accent-indicator);
 }
 
 .control__range::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 3px;
-  height: 16px;
-  margin-top: -7.5px;
+  width: 4px;
+  height: 18px;
+  margin-top: -8px;
   background: var(--fg);
   border: 0;
   border-radius: 0;
+  transition: transform var(--motion-fast) var(--ease-release), background-color var(--motion-fast);
+}
+
+.control__range:hover:not(:disabled)::-webkit-slider-thumb {
+  background: var(--accent-indicator);
+  transform: scaleY(1.12);
 }
 
 .control__range::-moz-range-thumb {
-  width: 3px;
-  height: 16px;
+  width: 4px;
+  height: 18px;
   background: var(--fg);
   border: 0;
   border-radius: 0;
@@ -979,14 +1033,55 @@
   width: 100%;
   max-width: 260px;
   aspect-ratio: 1 / 1;
-  border: var(--hair) solid var(--hairline);
+  background: var(--bg-2);
+  border: var(--hair) solid var(--hairline-strong);
   cursor: crosshair;
   touch-action: none;
+  overflow: hidden;
+}
+
+.pad__ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border: var(--hair) solid var(--hairline);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.pad__ring--outer {
+  width: 72%;
+  height: 72%;
+}
+
+.pad__ring--inner {
+  width: 34%;
+  height: 34%;
+}
+
+.pad__axis-tag {
+  position: absolute;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--fg-3);
+  pointer-events: none;
+}
+
+.pad__axis-tag--x {
+  right: 7px;
+  top: calc(50% + 4px);
+}
+
+.pad__axis-tag--y {
+  left: calc(50% + 6px);
+  top: 6px;
 }
 
 .pad__cross {
   position: absolute;
   background: var(--hairline);
+  pointer-events: none;
 }
 
 .pad__cross--h {
@@ -1005,12 +1100,13 @@
 
 .pad__mark {
   position: absolute;
-  width: 9px;
-  height: 9px;
-  margin: -5px 0 0 -5px;
-  background: transparent;
-  border: var(--hair) solid var(--accent);
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  background: rgb(229 67 26 / 0.2);
+  border: 1.5px solid var(--accent);
   border-radius: 50%;
+  pointer-events: none;
 }
 
 .pad__axes {
@@ -1043,10 +1139,21 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-3) var(--s-5);
+  gap: var(--s-3) var(--s-4);
   min-height: 56px;
   padding-inline: var(--page-margin);
   border-bottom: var(--hair) solid var(--hairline);
+}
+
+@media (min-width: 960px) {
+  .cockpit__bar {
+    flex-wrap: nowrap;
+  }
+  .cockpit__state,
+  .cockpit__latency {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
 }
 
 .cockpit__brand {
@@ -1056,16 +1163,25 @@
   font-size: var(--t-15);
   font-weight: 500;
   letter-spacing: -0.01em;
+  flex-shrink: 0;
+}
+
+.cockpit__device {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cockpit__state {
   margin-left: auto;
+  min-width: 0;
 }
 
 .cockpit__latency {
   display: inline-flex;
-  gap: var(--s-5);
-  padding-left: var(--s-5);
+  gap: var(--s-4);
+  padding-left: var(--s-4);
   border-left: var(--hair) solid var(--hairline);
 }
 

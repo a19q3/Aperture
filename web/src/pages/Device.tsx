@@ -305,6 +305,17 @@ export function DevicePage() {
     if (leaseId) void abort(leaseId);
   }, [abort, currentPhase, setPhase]);
 
+  const controlGroups = useMemo(() => {
+    if (!device) return [];
+    const groups = new Map<string, string[]>();
+    for (const control of device.manifest.controls) {
+      const list = groups.get(control.group);
+      if (list) list.push(control.label);
+      else groups.set(control.group, [control.label]);
+    }
+    return [...groups.entries()];
+  }, [device]);
+
   if (detail.error && !detail.data) {
     return (
       <div className="shell page">
@@ -366,18 +377,23 @@ export function DevicePage() {
         : hold === 'locked'
           ? 'Connecting to the instrument.'
           : token
-            ? 'Press and hold to reserve your time.'
-            : 'Renter access required.';
+            ? 'Press and hold to lock funds & start.'
+            : 'Connect wallet or use a guest token below.';
 
   return (
     <div className="page device-page">
       <div className="lights" style={{ '--lights': lights } as CSSProperties} aria-hidden="true" />
 
       <div className="shell">
-        <header className="observing-title">
-          <p className="optical-label">
-            Reservation <span>/</span> {manifest.kind}
-          </p>
+        <header className="observing-title device-title">
+          <div className="observing-title__meta">
+            <Link className="back-link t-label" to="/#index">
+              ← Instrument directory
+            </Link>
+            <p className="optical-label">
+              Reservation <span>/</span> {manifest.kind} <span>/</span> {manifest.place.label}
+            </p>
+          </div>
           <h1>{manifest.name}</h1>
         </header>
         <div className="specimen">
@@ -416,10 +432,23 @@ export function DevicePage() {
               </span>
               {manifest.simulation ? <span className="t-label t-signal">Simulation</span> : null}
             </div>
-            {manifest.controls.length > 0 && (
+            {controlGroups.length > 0 && (
               <div className="specimen__controls">
                 <h2>Available controls</h2>
-                <p>{manifest.controls.map((control) => control.label).join(' · ')}</p>
+                <dl className="capability-grid">
+                  {controlGroups.map(([group, labels]) => (
+                    <div className="capability-group" key={group}>
+                      <dt className="t-label">{group}</dt>
+                      <dd className="capability-chips">
+                        {labels.map((label) => (
+                          <span className="capability-chip" key={label}>
+                            {label}
+                          </span>
+                        ))}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
             )}
           </section>
@@ -429,7 +458,6 @@ export function DevicePage() {
               <Label as="p">
                 {manifest.kind} · {manifest.place.label}
               </Label>
-              <h2 className="t-h1 specimen__title">Reserve control</h2>
               {manifest.model !== manifest.name ? <p className="t-small specimen__model">{manifest.model}</p> : null}
               <p className="t-body measure specimen__description">{manifest.description}</p>
             </header>
@@ -437,15 +465,17 @@ export function DevicePage() {
             <Rule />
 
             <div className="price">
-              <Money shannons={pricing.pricePerSecondShannons} unit="CKB/s" size="lg" />
+              <div className="price__row">
+                <Money shannons={pricing.pricePerSecondShannons} unit="CKB/s" size="lg" />
+                {canLease && !token && (
+                  <button className="device-demo" type="button" onClick={() => setShowDemo(true)}>
+                    Watch rental demo ↗
+                  </button>
+                )}
+              </div>
               <p className="t-small">
                 Time starts when the instrument grants control, including while you wait for its first frame.
               </p>
-              {canLease && !token && (
-                <button className="device-demo" type="button" onClick={() => setShowDemo(true)}>
-                  Watch rental demo ↗
-                </button>
-              )}
             </div>
 
             {showKey ? (
@@ -573,7 +603,7 @@ export function DevicePage() {
                     (wallet.mode === 'browser' &&
                       (wallet.phase !== 'ready' ||
                         BigInt(wallet.spendableShannons) < BigInt(shownRoute?.totalShannons ?? blockShannons)))) && (
-                    <Button onClick={openWallet} variant="primary">
+                    <Button onClick={openWallet} variant="primary" className="reservation-bar__unlock">
                       {!token ? 'Connect wallet' : 'Prepare your wallet'}
                     </Button>
                   )}

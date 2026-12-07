@@ -1,16 +1,17 @@
 import { openWallet, useWalletState } from '../wallet/state';
 import { Link, NavLink } from 'react-router-dom';
+import { shannonsToCkb } from '@aperture/shared';
 import { Aperture } from '../design';
 import { api } from '../lib/api';
 import { usePoll } from '../lib/hooks';
 import { useSound } from '../lib/sound';
 
 /**
- * The daylight header: the mark, three words of navigation, and the state of
- * the payment network — which is plumbing, so it is one quiet line of mono.
+ * The site header: brand mark, three words of navigation, sound preference,
+ * wallet trigger and network telemetry line.
  *
- * It takes the room it is given. On the index that is the darkroom, so the first
- * screen is one unbroken field rather than a bar above a poster.
+ * On the index it sits over the darkroom optical entrance as a translucent bar
+ * so the first screen bleeds edge-to-edge while keeping navigation reachable.
  */
 export function SiteHeader({ room }: { room?: 'darkroom' }) {
   const { data: network } = usePoll(() => api.network(), 15000, 'network');
@@ -20,6 +21,12 @@ export function SiteHeader({ room }: { room?: 'darkroom' }) {
   const networkLine = network
     ? `${network.profile} · ${network.nodes.length} nodes · ${network.ready ? 'ready' : 'not ready'}`
     : null;
+  const walletReady = wallet.mode === 'browser' && wallet.phase === 'ready';
+  const walletLabel = walletReady
+    ? `${shannonsToCkb(wallet.spendableShannons, 2)} CKB`
+    : wallet.mode === 'browser'
+      ? 'Wallet'
+      : 'Connect wallet';
 
   return (
     <header className="site-header" data-room={room}>
@@ -48,14 +55,22 @@ export function SiteHeader({ room }: { room?: 'darkroom' }) {
           data-testid="sound-toggle"
           onClick={sound.toggle}
         >
+          <span className="site-header__sound-dot" aria-hidden="true" />
           Sound {sound.on ? 'on' : 'off'}
         </button>
 
         <button type="button" className="wallet-trigger" onClick={openWallet} aria-label="Open wallet">
-          <span className="wallet-trigger__state" data-ready={wallet.mode === 'browser' && wallet.phase === 'ready'} aria-hidden="true" />
-          <span className="wallet-trigger__full">{wallet.mode === 'browser' ? 'Wallet' : 'Connect wallet'}</span><span className="wallet-trigger__short">Wallet</span>
+          <span className="wallet-trigger__state" data-ready={walletReady} aria-hidden="true" />
+          <span className="wallet-trigger__full">{walletLabel}</span>
+          <span className="wallet-trigger__short">Wallet</span>
         </button>
-        {networkLine ? <span className="site-header__net t-label">{networkLine}</span> : null}
+
+        {networkLine ? (
+          <span className="site-header__net t-label" data-ready={network?.ready || undefined}>
+            <span className="site-header__net-dot" aria-hidden="true" />
+            {networkLine}
+          </span>
+        ) : null}
       </div>
     </header>
   );

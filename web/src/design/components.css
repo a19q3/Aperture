@@ -26,25 +26,27 @@
   align-items: center;
   justify-content: center;
   gap: var(--s-2);
-  height: 40px;
+  min-height: 44px;
   padding-inline: 20px;
   font-family: var(--font-sans);
   font-size: var(--t-13);
   font-weight: 500;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.005em;
   white-space: nowrap;
   color: var(--fg);
   background: transparent;
-  border: var(--hair) solid var(--hairline);
+  border: var(--hair) solid var(--hairline-strong);
   border-radius: 0;
   transition:
     border-color var(--dur-state) var(--ease-in),
     background-color var(--dur-state) var(--ease-in),
-    color var(--dur-state) var(--ease-in);
+    color var(--dur-state) var(--ease-in),
+    transform var(--motion-fast) var(--ease-release);
 }
 
 .btn:hover:not(:disabled):not([aria-disabled='true']) {
   border-color: var(--fg);
+  background: var(--bg-2);
 }
 
 /* The one filled thing on a screen. */
@@ -60,20 +62,27 @@
 }
 
 .btn--text {
+  min-height: 36px;
   height: auto;
-  padding: 0;
+  padding: 4px 2px;
   border-color: transparent;
 }
 
 .btn--text:hover:not(:disabled):not([aria-disabled='true']) {
   border-color: transparent;
+  background: transparent;
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-underline-offset: 4px;
 }
 
 .btn--sm {
-  height: 32px;
+  min-height: 36px;
+  height: 36px;
   padding-inline: 14px;
+}
+
+.btn:active:not(:disabled):not([aria-disabled='true']) {
+  transform: translateY(1px) scale(0.985);
 }
 
 .btn:disabled,
@@ -633,32 +642,42 @@
 
 /* ── Site header ──────────────────────────────────────────────────────── */
 
-/* The header takes the room it is given: on the index that is the darkroom, so
-   the first screen is one unbroken field rather than a bar above a poster. */
-/* The header takes the room it is given: on the index that is the darkroom, so
-   the first screen is one unbroken field rather than a bar above a poster. The
-   colour has to be set here, or the brand inherits the page's ink and vanishes
-   against the dark. */
 .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 35;
   color: var(--fg);
-  background: var(--bg);
+  background: rgb(242 239 232 / 0.94);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
   border-bottom: var(--hair) solid var(--hairline);
+}
+
+/* On the index, the header floats transparently over the full-bleed optical entrance
+   so the Canon iris occupies 100svh edge-to-edge while keeping navigation pinned. */
+.site-header[data-room='darkroom'] {
+  position: fixed;
+  inset: 0 0 auto;
+  background: rgb(13 16 17 / 0.92);
+  border-bottom-color: rgba(244, 241, 234, 0.1);
 }
 
 .site-header__inner {
   display: flex;
   align-items: center;
-  gap: var(--s-6);
-  height: 64px;
+  gap: var(--s-5);
+  height: var(--header-h);
 }
 
 .site-header__brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-size: var(--t-15);
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  min-height: 44px;
+  font-size: var(--t-18);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  flex-shrink: 0;
 }
 
 .site-header__nav {
@@ -669,10 +688,14 @@
 }
 
 .site-header__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   padding-block: 4px;
   font-size: var(--t-13);
+  font-weight: 500;
   color: var(--fg-2);
-  border-bottom: var(--hair) solid transparent;
+  border-bottom: 2px solid transparent;
   transition:
     color var(--dur-state) var(--ease-in),
     border-color var(--dur-state) var(--ease-in);
@@ -684,21 +707,33 @@
 
 .site-header__link[aria-current='page'] {
   color: var(--fg);
-  border-bottom-color: var(--fg);
+  border-bottom-color: var(--accent-indicator);
 }
 
-/* Sound is a preference, not a status: it says on or off and nothing more. */
+/* Sound is a preference, not a status: it says on or off with an acoustic dot. */
 .site-header__sound {
-  padding: 0;
-  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 4px;
   color: var(--fg-3);
   background: none;
   border: 0;
-  border-bottom: var(--hair) solid transparent;
+  border-bottom: 2px solid transparent;
   cursor: pointer;
   transition:
     color var(--dur-state) var(--ease-in),
     border-color var(--dur-state) var(--ease-in);
+}
+
+.site-header__sound-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
+  transition: opacity var(--dur-state) var(--ease-in), background-color var(--dur-state) var(--ease-in);
 }
 
 .site-header__sound:hover {
@@ -707,24 +742,39 @@
 
 .site-header__sound[aria-pressed='true'] {
   color: var(--fg);
-  border-bottom-color: var(--fg);
+  border-bottom-color: var(--accent-indicator);
+}
+
+.site-header__sound[aria-pressed='true'] .site-header__sound-dot {
+  background: var(--accent);
+  opacity: 1;
 }
 
 .site-header__net {
   display: none;
   align-items: center;
   gap: 8px;
-  padding-left: var(--s-5);
+  padding-left: var(--s-4);
   border-left: var(--hair) solid var(--hairline);
 }
 
-@media (min-width: 900px) {
+.site-header__net-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--fg-3);
+}
+
+.site-header__net[data-ready='true'] .site-header__net-dot {
+  background: var(--live);
+}
+
+@media (min-width: 960px) {
   .site-header__net {
     display: inline-flex;
   }
 }
 
-/* Nothing in the header may wrap: two words set on two lines is not a layout. */
 .site-header__link,
 .site-header__sound {
   white-space: nowrap;
@@ -732,18 +782,20 @@
 
 @media (max-width: 720px) {
   .site-header__inner {
-    gap: var(--s-4);
+    gap: var(--s-3);
   }
 
   .site-header__nav {
-    gap: var(--s-4);
+    gap: var(--s-3);
+  }
+
+  .site-header__brand {
+    font-size: 17px;
+    gap: 7px;
   }
 }
 
-/* On a narrow phone the mark carries the brand and the word goes, so the three
-   links and the sound switch keep their measure. The word is taken out of the
-   picture rather than out of the document: the link still has a name. */
-@media (max-width: 480px) {
+@media (max-width: 350px) {
   .site-header__word {
     position: absolute;
     width: 1px;

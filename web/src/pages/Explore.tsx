@@ -349,18 +349,25 @@ export function Explore() {
           {data ? (
             <>
               <nav className="filter" aria-label="Filter by kind">
-                {KINDS.map((entry) => (
-                  <button
-                    key={entry.id}
-                    className="filter__item"
-                    type="button"
-                    aria-pressed={kind === entry.id}
-                    onClick={() => setKind(entry.id)}
-                  >
-                    {entry.label}
-                    {kind === entry.id && <SelectionIndicator group="directory" />}
-                  </button>
-                ))}
+                {KINDS.map((entry) => {
+                  const count =
+                    entry.id === 'all'
+                      ? devices.length
+                      : devices.filter((d) => d.manifest.kind === entry.id).length;
+                  return (
+                    <button
+                      key={entry.id}
+                      className="filter__item"
+                      type="button"
+                      aria-pressed={kind === entry.id}
+                      onClick={() => setKind(entry.id)}
+                    >
+                      <span>{entry.label}</span>
+                      {count > 0 && <span className="filter__count t-mono">{count}</span>}
+                      {kind === entry.id && <SelectionIndicator group="directory" />}
+                    </button>
+                  );
+                })}
               </nav>
               {error && <p role="status">Showing the last directory update. Reconnecting…</p>}
               {rows.length ? (
@@ -413,14 +420,17 @@ export function Explore() {
           </header>
           <ol>
             <li>
+              <span className="guide__no t-mono">01</span>
               <h3>Choose an instrument</h3>
               <p>Check its availability, capabilities and rate. Simulated instruments are labelled.</p>
             </li>
             <li>
+              <span className="guide__no t-mono">02</span>
               <h3>Reserve your time</h3>
               <p>Select a duration and review the cost. Hold to confirm an exclusive lease.</p>
             </li>
             <li>
+              <span className="guide__no t-mono">03</span>
               <h3>Control and capture</h3>
               <p>
                 Operate the instrument from the cockpit. Save frames to Field notes and release the machine when you

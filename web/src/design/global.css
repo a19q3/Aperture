@@ -1,9 +1,8 @@
 /*
- * Reset, typography and focus. Hand-written; no framework.
+ * Reset, typography and focus.
  *
- * Two rules the art direction imposes on everything below: radius is 0 (2px on
- * inputs), and structure is drawn with 1px hairlines — never a shadow, never a
- * gradient, never a filled panel.
+ * Structure is drawn with 1px hairlines and deliberate whitespace — crisp
+ * architectural precision in both Daylight and Darkroom.
  */
 
 *,
@@ -116,21 +115,36 @@ hr {
 }
 
 ::selection {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--signal-soft);
+  color: var(--ink);
 }
 
-[data-room='darkroom'] ::selection {
-  background: var(--darkroom-ink);
-  color: var(--darkroom);
+/* ── Focus & Touch ────────────────────────────────────────────────────── */
+:where(button, a, input, select, textarea, summary) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
-/* ── Focus ────────────────────────────────────────────────────────────────
- * A 1px ring in the room's ink, offset from the element so it reads as a
- * hairline drawn around the control rather than as a glow. */
 :focus-visible {
-  outline: var(--hair) solid var(--fg);
-  outline-offset: 2px;
+  outline: 2px solid var(--accent-indicator);
+  outline-offset: 3px;
+}
+
+:where(a, button):focus-visible {
+  scroll-margin-block: 80px;
+}
+
+:where(a, button):disabled {
+  cursor: not-allowed;
+}
+
+:where(dialog) {
+  overscroll-behavior: contain;
+}
+
+:where(dialog)::backdrop {
+  background: rgb(8 11 12 / 0.72);
+  backdrop-filter: blur(4px);
 }
 
 /* ── Type ─────────────────────────────────────────────────────────────── */
@@ -166,7 +180,7 @@ hr {
 .t-h4 {
   font-size: var(--t-24);
   line-height: var(--lh-snug);
-  letter-spacing: var(--track-head);
+  letter-spacing: var(--track-sub);
   font-weight: 500;
 }
 
@@ -188,10 +202,10 @@ hr {
 }
 
 .t-label {
-  font-family: var(--font-sans);
+  font-family: var(--font-mono);
   font-size: var(--t-11);
   font-weight: 500;
-  line-height: 1.2;
+  line-height: 1.25;
   letter-spacing: var(--track-label);
   text-transform: uppercase;
   color: var(--fg-3);
@@ -290,10 +304,7 @@ hr {
   border: 0;
 }
 
-/* ── Reduced motion ───────────────────────────────────────────────────────
- * Everything snaps. The one exception is the aperture, which cross-fades
- * instead of moving its blades — that fade is the whole point of the
- * preference, so its duration survives. */
+/* ── Reduced motion ───────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

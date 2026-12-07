@@ -390,34 +390,40 @@ function WalletContents({ config }: { config: WalletConfig }) {
               Use this wallet
             </Button>
           )}
-          <p className="wallet-balance">
-            <strong>{shannonsToCkb(state.spendableShannons, 4)}</strong> CKB available
-          </p>
-          <p className="wallet-network">CKB Testnet · {state.nodePubkey?.slice(0, 12)}…</p>
-          <Field label="New session budget · CKB">
-            <input
-              id="wallet-budget"
-              name="session-budget"
-              inputMode="decimal"
-              autoComplete="off"
-              value={budget}
-              onChange={(e) => setBudget(e.target.value)}
-              onBlur={() => {
-                try {
-                  const n = BigInt(ckbToShannons(budget));
-                  if (n <= 0n) throw new Error('Set a positive session budget.');
-                  save('aperture.wallet.budget', n.toString());
-                  updateWallet({ budgetShannons: n.toString() });
-                } catch (e) {
-                  setError((e as Error).message);
-                }
-              }}
-            />
-          </Field>
-          <p>
-            This limit covers each session and its renewals, including the routing fee limit. Your first reservation
-            approves that budget.
-          </p>
+          <div className="wallet-summary">
+            <span className="t-label">Spendable balance</span>
+            <p className="wallet-balance">
+              <strong>{shannonsToCkb(state.spendableShannons, 4)}</strong> <span>CKB</span>
+            </p>
+            <p className="wallet-network t-mono">CKB Testnet · {state.nodePubkey?.slice(0, 12)}…</p>
+          </div>
+          <div className="wallet-section">
+            <Field label="New session budget · CKB">
+              <input
+                id="wallet-budget"
+                className="field__input field__mono"
+                name="session-budget"
+                inputMode="decimal"
+                autoComplete="off"
+                value={budget}
+                onChange={(e) => setBudget(e.target.value)}
+                onBlur={() => {
+                  try {
+                    const n = BigInt(ckbToShannons(budget));
+                    if (n <= 0n) throw new Error('Set a positive session budget.');
+                    save('aperture.wallet.budget', n.toString());
+                    updateWallet({ budgetShannons: n.toString() });
+                  } catch (e) {
+                    setError((e as Error).message);
+                  }
+                }}
+              />
+            </Field>
+            <p className="wallet-hint">
+              This limit covers each session and its renewals, including the routing fee limit. Your first reservation
+              approves that budget.
+            </p>
+          </div>
           <div className="wallet-channel-list">
             {channels.map((channel) => (
               <div className="wallet-channel" key={channel.channel_id}>
@@ -545,9 +551,12 @@ function WalletSheet({ title, error, children }: { title: string; error: string;
         close();
       }}
     >
-      <header>
-        <h2 id="wallet-title">{title}</h2>
-        <Button variant="text" onClick={close}>
+      <header className="wallet-sheet__head">
+        <div>
+          <span className="t-label wallet-sheet__eyebrow">Fiber Network</span>
+          <h2 id="wallet-title">{title}</h2>
+        </div>
+        <Button variant="text" size="sm" onClick={close}>
           Close
         </Button>
       </header>

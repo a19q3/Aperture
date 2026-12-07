@@ -1,11 +1,20 @@
 import { useMemo, useState } from 'react';
-import { shortHash, type Capture } from '@aperture/shared';
+import { shortHash, type Capture, type DeviceKind } from '@aperture/shared';
 import { PageNote } from '../components/PageNote';
 import { PlateViewer } from '../components/PlateViewer';
 import { Button, Label, Plate, Rule } from '../design';
 import { api } from '../lib/api';
 import { formatState } from '../lib/format';
 import { usePoll } from '../lib/hooks';
+import { SelectionIndicator } from '../lib/interaction';
+
+const KINDS: Array<{ id: 'all' | DeviceKind; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'telescope', label: 'Telescopes' },
+  { id: 'camera', label: 'Cameras' },
+  { id: 'robot', label: 'Robots' },
+  { id: 'microscope', label: 'Microscopes' },
+];
 
 /**
  * Frame 6, from the outside — The Record. Every plate any operator has taken
@@ -17,11 +26,19 @@ export function FieldNotes() {
   const captures = usePoll(() => api.captures(), 10000, 'captures');
   const devices = usePoll(() => api.devices(), 30000, 'devices');
   const [openPlate, setOpenPlate] = useState<Capture | null>(null);
+  const [kind, setKind] = useState<'all' | DeviceKind>('all');
 
   const byId = useMemo(() => new Map((devices.data ?? []).map((device) => [device.id, device])), [devices.data]);
-  const plates = useMemo(
+  const allPlates = useMemo(
     () => [...(captures.data ?? [])].sort((a, b) => b.capturedAt - a.capturedAt),
     [captures.data],
+  );
+  const plates = useMemo(
+    () =>
+      kind === 'all'
+        ? allPlates
+        : allPlates.filter((capture) => byId.get(capture.deviceId)?.manifest.kind === kind),
+    [allPlates, byId, kind],
   );
 
   const opened = openPlate ? (byId.get(openPlate.deviceId) ?? null) : null;
@@ -33,11 +50,37 @@ export function FieldNotes() {
           <Label as="p">Observation archive</Label>
           <h1 className="t-display masthead__title">Field notes</h1>
           <p className="t-lead measure">
-            {captures.data ? plates.length + (plates.length === 1 ? ' observation' : ' observations') + ' · ' : ''}Frames saved by operators, with the instrument settings at the moment of capture.
+            {captures.data ? allPlates.length + (allPlates.length === 1 ? ' observation' : ' observations') + ' · ' : ''}
+            Frames saved by operators, with the instrument settings at the moment of capture.
           </p>
         </header>
 
         <Rule weight="ink" />
+
+        {allPlates.length > 0 && (
+          <nav className="filter archive-filter" aria-label="Filter observations by instrument kind">
+            {KINDS.map((entry) => {
+              const count =
+                entry.id === 'all'
+                  ? allPlates.length
+                  : allPlates.filter((capture) => byId.get(capture.deviceId)?.manifest.kind === entry.id).length;
+              if (entry.id !== 'all' && count === 0) return null;
+              return (
+                <button
+                  key={entry.id}
+                  className="filter__item"
+                  type="button"
+                  aria-pressed={kind === entry.id}
+                  onClick={() => setKind(entry.id)}
+                >
+                  <span>{entry.label}</span>
+                  <span className="filter__count t-mono">{count}</span>
+                  {kind === entry.id && <SelectionIndicator group="archive" />}
+                </button>
+              );
+            })}
+          </nav>
+        )}
 
         {captures.error && !captures.data ? (
           <PageNote label="Field notes" action={<Button onClick={captures.refresh}>Try again</Button>}>
@@ -49,12 +92,18 @@ export function FieldNotes() {
           <PageNote
             label="Field notes"
             action={
-              <Button variant="primary" to="/">
-                Find a machine
-              </Button>
+              kind !== 'all' ? (
+                <Button onClick={() => setKind('all')}>Show all observations</Button>
+              ) : (
+                <Button variant="primary" to="/">
+                  Find a machine
+                </Button>
+              )
             }
           >
-            No plates have been taken yet. Take control of a machine and the first one is yours.
+            {kind !== 'all'
+              ? 'No observations from this kind of instrument yet.'
+              : 'No plates have been taken yet. Take control of a machine and the first one is yours.'}
           </PageNote>
         ) : (
           <div className="plates">

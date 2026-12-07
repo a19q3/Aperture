@@ -1,5 +1,5 @@
 import { SelectionIndicator } from '../lib/interaction';
-import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { clamp, type ControlSpec, type ControlValue } from '@aperture/shared';
 import { Label } from '../design';
 import { formatScalar, formatValue, initialControlValue } from '../lib/format';
@@ -124,6 +124,15 @@ function Control({ spec, value, onChange, disabled, rttMs, pending, flash }: Con
           max={spec.max ?? 1}
           step={spec.step ?? 1}
           value={typeof value === 'number' ? value : (spec.min ?? 0)}
+          style={
+            {
+              '--range-pct': `${(
+                (((typeof value === 'number' ? value : (spec.min ?? 0)) - (spec.min ?? 0)) /
+                  ((spec.max ?? 1) - (spec.min ?? 0) || 1)) *
+                100
+              ).toFixed(2)}%`,
+            } as CSSProperties
+          }
           disabled={disabled}
           aria-label={spec.label}
           aria-valuetext={formatValue(spec, value)}
@@ -270,8 +279,12 @@ function XyPad({ spec, value, onChange, disabled }: XyPadProps) {
         onPointerUp={stop}
         onPointerCancel={stop}
       >
+        <span className="pad__ring pad__ring--outer" />
+        <span className="pad__ring pad__ring--inner" />
         <span className="pad__cross pad__cross--h" />
         <span className="pad__cross pad__cross--v" />
+        <span className="pad__axis-tag pad__axis-tag--x t-mono">{axes[0]?.label}</span>
+        <span className="pad__axis-tag pad__axis-tag--y t-mono">{axes[1]?.label}</span>
         <span
           className="pad__mark"
           style={{ left: `${toPercent(current.x).toFixed(2)}%`, top: `${(100 - toPercent(current.y)).toFixed(2)}%` }}
@@ -291,6 +304,7 @@ function XyPad({ spec, value, onChange, disabled }: XyPadProps) {
               max={max}
               step={step}
               value={current[axis.key]}
+              style={{ '--range-pct': `${toPercent(current[axis.key]).toFixed(2)}%` } as CSSProperties}
               disabled={disabled}
               aria-label={`${spec.label} ${axis.label}`}
               onChange={(event) => onChange(spec.id, { ...current, [axis.key]: Number(event.target.value) })}

@@ -254,7 +254,8 @@ export function Cockpit() {
         <span className="cockpit__device t-label">
           {manifest ? `${manifest.name}${place ? ` · ${place}` : ''}${simulationTag}` : '—'}
         </span>
-        <span className="cockpit__state t-label" data-testid="lease-state">
+        <span className="cockpit__state t-label" data-testid="lease-state" data-live={firstFrame && controllable ? 'true' : undefined}>
+          <span className="cockpit__state-dot" aria-hidden="true" />
           {stateLine}
           {LINK[connection] && connection !== 'open' ? ` · ${LINK[connection]}` : ''}
         </span>
@@ -263,7 +264,8 @@ export function Cockpit() {
           <Latency label="Link" ms={linkRtt} />
         </span>
         <button type="button" className="wallet-trigger" onClick={openWallet} aria-label="Open wallet">
-          Wallet
+          <span className="wallet-trigger__state" data-ready={current?.wallet?.mode === 'browser'} aria-hidden="true" />
+          <span>Wallet</span>
         </button>
       </header>
 
@@ -280,8 +282,15 @@ export function Cockpit() {
               // The image is gone because the machine is. A closed aperture says
               // that better than a black rectangle holding the last frame.
               <div className="stage__parked" data-testid="parked">
-                <Aperture open={0} size={28} tone="ink" />
-                <p className="t-label">The machine is parked</p>
+                <Aperture open={0} size={36} tone="ink" />
+                <div className="stage__parked-copy">
+                  <p className="t-label">The machine is parked</p>
+                  {manifest && !latest ? (
+                    <p className="t-small">
+                      {manifest.name} · {formatDuration(current?.consumedSeconds ?? 0)} operated
+                    </p>
+                  ) : null}
+                </div>
               </div>
             ) : (
               <>
@@ -329,21 +338,6 @@ export function Cockpit() {
           <span className="sr-only" role="status">
             {!ended && newestCapture ? 'Plate ' + newestCapture.plate + ' saved to Field notes.' : ''}
           </span>
-          {!ended && captures.length > 0 && (
-            <section className="frame-history" aria-label="Captured frames">
-              <h2>Captured frames</h2>
-              <ol>
-                {captures.map((capture) => (
-                  <li key={capture.id}>
-                    <button onClick={() => setOpenPlate(capture)} aria-label={'Inspect plate ' + capture.plate}>
-                      <img src={api.captureImageUrl(capture.id)} alt="" />
-                      Plate {capture.plate}
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
 
           {failure ? (
             <div className="fault" role="alert" data-testid="cockpit-fault">
@@ -399,7 +393,7 @@ export function Cockpit() {
           <aside className="cockpit__side">
             <nav className="cockpit__jump" aria-label="Cockpit panels">
               <a href="#lease-meter">Time &amp; cost</a>
-              <a href={manifest?.controls.some((c) => c.id === 'focus') ? '#controls' : '#other-controls'}>Controls</a>
+              <a href="#controls">Controls</a>
               <a href="#capture">Capture</a>
             </nav>
             {current ? (
@@ -446,26 +440,46 @@ export function Cockpit() {
               </section>
             ) : null}
 
-            <section id="controls" className="panel primary-optics" aria-label="Controls">
-              {manifest?.controls.some((c) => c.id === 'focus') && (
-                <>
-                  <ControlSurface
-                    controls={manifest.controls.filter((c) => c.id === 'focus')}
-                    values={controlValues}
-                    onChange={onControl}
-                    ackRtt={ackRtt}
-                    pending={pendingControls}
-                    flashId={flashId}
-                    disabled={!controllable}
-                  />
-                  {starWidth && (
-                    <p className="focus-reading">
-                      Star width <strong>{starWidth.value}</strong>
-                    </p>
+            <section id="controls" className="panel" aria-label="Controls">
+              <Label as="h2">Controls</Label>
+              {manifest ? (
+                <div className="controls-stack">
+                  {manifest.controls.some((c) => c.id === 'focus') && (
+                    <div className="primary-optics">
+                      <ControlSurface
+                        controls={manifest.controls.filter((c) => c.id === 'focus')}
+                        values={controlValues}
+                        onChange={onControl}
+                        ackRtt={ackRtt}
+                        pending={pendingControls}
+                        flashId={flashId}
+                        disabled={!controllable}
+                      />
+                      {starWidth && (
+                        <p className="focus-reading">
+                          <span>Star width (FWHM)</span>
+                          <strong>{starWidth.value}</strong>
+                        </p>
+                      )}
+                    </div>
                   )}
-                </>
+                  {manifest.controls.some((c) => c.id !== 'focus' && c.id !== 'capture') && (
+                    <ControlSurface
+                      controls={manifest.controls.filter((control) => control.id !== 'focus' && control.id !== 'capture')}
+                      values={controlValues}
+                      onChange={onControl}
+                      ackRtt={ackRtt}
+                      pending={pendingControls}
+                      flashId={flashId}
+                      disabled={!controllable}
+                    />
+                  )}
+                </div>
+              ) : (
+                <p className="t-small">The instrument is not described yet.</p>
               )}
             </section>
+
             <section id="capture" className="panel" aria-label="Capture">
               <Label as="h2">Capture</Label>
               <form
@@ -510,22 +524,6 @@ export function Cockpit() {
                 <p className="t-small">
                   Your saved frame, caption and instrument settings appear in public Field notes.
                 </p>
-              )}
-            </section>
-            <section id="other-controls" className="panel" aria-label="Other instrument controls">
-              <Label as="h2">Other controls</Label>
-              {manifest ? (
-                <ControlSurface
-                  controls={manifest.controls.filter((control) => control.id !== 'focus' && control.id !== 'capture')}
-                  values={controlValues}
-                  onChange={onControl}
-                  ackRtt={ackRtt}
-                  pending={pendingControls}
-                  flashId={flashId}
-                  disabled={!controllable}
-                />
-              ) : (
-                <p className="t-small">The instrument is not described yet.</p>
               )}
             </section>
 

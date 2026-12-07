@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import { formatDuration, formatRelative, shortHash, type LedgerSummary, type NetworkStatus } from '@aperture/shared';
 import { PageNote } from '../components/PageNote';
-import { Button, Label, Money, Rule, Table, type TableColumn } from '../design';
+import { Button, Field, Label, Money, Rule, Table, type TableColumn } from '../design';
 import { api } from '../lib/api';
 import { setRenterToken, useRenterToken } from '../lib/auth';
 import { usePoll } from '../lib/hooks';
@@ -197,15 +197,40 @@ export function Host() {
 
           <aside className="host__open">
             <Label as="p">Open the agent</Label>
-            {qr ? <img className="qr" src={qr} alt={`QR code for ${agentUrl}`} width={200} height={200} /> : null}
-            {agentUrl && <p className="host__url t-mono" data-testid="agent-url">
-              {agentUrl}
-            </p>}
+            {qr ? (
+              <img className="qr" src={qr} alt={`QR code for ${agentUrl}`} width={200} height={200} />
+            ) : (
+              <dl className="host__adapters">
+                <div>
+                  <dt>Phone camera</dt>
+                  <dd className="t-mono">Real lens · WebRTC</dd>
+                </div>
+                <div>
+                  <dt>Telescope</dt>
+                  <dd className="t-mono">Slew · Focus · Filter</dd>
+                </div>
+                <div>
+                  <dt>Rover</dt>
+                  <dd className="t-mono">Drive · Gimbal · Light</dd>
+                </div>
+                <div>
+                  <dt>Microscope</dt>
+                  <dd className="t-mono">Stage · Objectives</dd>
+                </div>
+              </dl>
+            )}
+            {agentUrl && (
+              <p className="host__url t-mono" data-testid="agent-url">
+                {agentUrl}
+              </p>
+            )}
             <a className="btn btn--primary" href="/agent/" data-testid="open-agent">
               Set up this device ↗
             </a>
             <p className="t-small">
-              {agentUrl ? 'Scan on the machine you want to connect.' : 'For another device, open the workshop at an HTTPS address reachable from that device.'}
+              {agentUrl
+                ? 'Scan on the machine you want to connect.'
+                : 'For another device, open the workshop at an HTTPS address reachable from that device.'}
             </p>
           </aside>
         </section>
@@ -224,12 +249,30 @@ export function Host() {
           </header>
 
           {!token || (ledger.error && /token|unauth|forbidden/i.test(ledger.error)) ? (
-            <form className="ledger-access" onSubmit={event => {
-              event.preventDefault();
-              if (access.trim()) { setRenterToken(access); setAccess(''); ledger.refresh(); }
-            }}>
-              <label>Access your ledger<input className="field__input" type="password" autoComplete="off" value={access} onChange={e => setAccess(e.target.value)} placeholder="Renter access token" /></label>
-              <Button type="submit" disabled={!access.trim()}>Open ledger</Button>
+            <form
+              className="ledger-access"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (access.trim()) {
+                  setRenterToken(access);
+                  setAccess('');
+                  ledger.refresh();
+                }
+              }}
+            >
+              <Field label="Access your ledger" className="ledger-access__field">
+                <input
+                  className="field__input field__mono"
+                  type="password"
+                  autoComplete="off"
+                  value={access}
+                  onChange={(e) => setAccess(e.target.value)}
+                  placeholder="Renter access token"
+                />
+              </Field>
+              <Button type="submit" disabled={!access.trim()}>
+                Open ledger
+              </Button>
             </form>
           ) : ledger.error && !summary ? (
             <PageNote label="Ledger" action={<Button onClick={ledger.refresh}>Try again</Button>}>

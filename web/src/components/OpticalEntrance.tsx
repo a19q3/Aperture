@@ -19,6 +19,7 @@ export function OpticalEntrance() {
   const track = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const readout = useRef<HTMLSpanElement>(null);
   const reduced = useReducedMotion();
   useEffect(() => {
     const rail = track.current;
@@ -48,6 +49,7 @@ export function OpticalEntrance() {
     let desired = 0;
     let velocity = 0;
     let lastPaint = '';
+    let lastFrameLabel = '';
     let skyFrame: Frame | null = null;
     const jobs = new Map<number, { resolve: (frame: Frame) => void; reject: () => void }>();
     let nextJob = 0;
@@ -174,6 +176,12 @@ export function OpticalEntrance() {
       pin!.style.setProperty('--opening-type', String(1 - ease(0.12, 0.4, p)));
       pin!.style.setProperty('--field-type', String(ease(0.78, 0.96, p)));
       pin!.style.setProperty('--title-shift', String(-24 * ease(0.06, 0.4, p)) + 'px');
+      const frameIndex = Math.round(desired);
+      const frameLabel = p > 0.74 ? 'M42 · VISTA' : `IRIS ${String(frameIndex).padStart(2, '0')} / ${LAST}`;
+      if (readout.current && frameLabel !== lastFrameLabel) {
+        lastFrameLabel = frameLabel;
+        readout.current.textContent = frameLabel;
+      }
       const signature = p.toFixed(5) + ':' + frames.size + ':' + ready + ':' + Boolean(skyFrame);
       if (lastPaint === signature) return;
       lastPaint = signature;
@@ -315,6 +323,9 @@ export function OpticalEntrance() {
           <span className="optical-scroll">↓ Scroll to open the iris</span>
           <span className="optical-progress" aria-hidden="true">
             <i />
+          </span>
+          <span ref={readout} className="optical-frame-readout" aria-hidden="true">
+            IRIS 00 / {LAST}
           </span>
           <a href="/media/credits.html">Film &amp; frame credits ↗</a>
         </div>
