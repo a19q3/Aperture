@@ -22,6 +22,7 @@
     "@fontsource/instrument-serif": "^5.3.0",
     "@nervosnetwork/fiber-js": "0.10.1",
     "gsap": "3.15.1",
+    "lucide-react": "1.89.0",
     "motion": "^15.0.1",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",

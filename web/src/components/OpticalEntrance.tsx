@@ -1,3 +1,5 @@
+import { ArrowDown, ArrowUpRight, ScanLine } from 'lucide-react';
+import { Icon } from '../design/Icon';
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -173,16 +175,21 @@ export function OpticalEntrance() {
       pin!.dataset.cachedFrames = String(frames.size);
       pin!.style.setProperty('--journey', String(p));
       pin!.style.setProperty('--portrait', String(frames.size ? 1 - ease(0.015, 0.2, p) : 1));
-      pin!.style.setProperty('--opening-type', String(1 - ease(0.12, 0.4, p)));
-      pin!.style.setProperty('--field-type', String(ease(0.78, 0.96, p)));
-      pin!.style.setProperty('--title-shift', String(-24 * ease(0.06, 0.4, p)) + 'px');
+      const titleHandoff = skyFrame ? ease(0.62, 0.85, p) : 0;
+      pin!.style.setProperty('--opening-type', String(1 - titleHandoff));
+      pin!.style.setProperty('--field-type', String(titleHandoff));
+      pin!.style.setProperty('--title-shift', `${-18 * titleHandoff}px`);
       const frameIndex = Math.round(desired);
       const frameLabel = p > 0.74 ? 'M42 · VISTA' : `IRIS ${String(frameIndex).padStart(2, '0')} / ${LAST}`;
       if (readout.current && frameLabel !== lastFrameLabel) {
         lastFrameLabel = frameLabel;
         readout.current.textContent = frameLabel;
       }
-      const signature = p.toFixed(5) + ':' + frames.size + ':' + ready + ':' + Boolean(skyFrame);
+      const nearest = frames.has(lower)
+        ? lower
+        : [...frames.keys()].reduce<number | undefined>((best, frame) =>
+            best === undefined || Math.abs(frame - desired) < Math.abs(best - desired) ? frame : best, undefined);
+      const signature = p.toFixed(5) + ':' + nearest + ':' + ready + ':' + Boolean(skyFrame);
       if (lastPaint === signature) return;
       lastPaint = signature;
       const scale = Math.min(density, (memory <= 4 ? 1280 : 1920) / width);
@@ -202,9 +209,6 @@ export function OpticalEntrance() {
         const y = Math.min(0, Math.max(h - frame.height * fit, cy - frame.height * fit * fy));
         ctx.drawImage(frame.image, -x / fit, -y / fit, w / fit, h / fit, 0, 0, w, h);
       }
-      const nearest = frames.has(lower)
-        ? lower
-        : [...frames.keys()].sort((a, b) => Math.abs(a - desired) - Math.abs(b - desired))[0];
       if (nearest !== undefined) {
         const zoom = 1.12 + 0.65 * ease(0.34, 0.85, p);
         cover(frames.get(nearest)!, zoom, 0.49, 0.48);
@@ -293,12 +297,8 @@ export function OpticalEntrance() {
             <p className="optical-label">
               Optical study <span>/</span> Orion
             </p>
-            <h1>
-              Take the
-              <br />
-              controls.
-            </h1>
-            <p className="optical-deck">Connect to an instrument. Explore from wherever you are.</p>
+            <h1>Look<br />closer.</h1>
+            <p className="optical-deck">Take control of a remote instrument. Tune the view and keep the frame you find.</p>
           </div>
           <div className="optical-arrival" aria-hidden="true">
             <p className="optical-label">
@@ -312,22 +312,22 @@ export function OpticalEntrance() {
           </div>
           <div className="optical-actions">
             <a className="optical-cta" href="#focus-study">
-              Compare frames <span>↗</span>
+              <Icon glyph={ScanLine} /> Compare frames
             </a>
             <a href="#index">
-              Browse instruments <span>↘</span>
+              Browse instruments <Icon glyph={ArrowDown} />
             </a>
           </div>
         </div>
         <div className="optical-foot">
-          <span className="optical-scroll">↓ Scroll to open the iris</span>
+          <span className="optical-scroll"><Icon glyph={ArrowDown} size={14} /> Scroll to open the iris</span>
           <span className="optical-progress" aria-hidden="true">
             <i />
           </span>
           <span ref={readout} className="optical-frame-readout" aria-hidden="true">
             IRIS 00 / {LAST}
           </span>
-          <a href="/media/credits.html">Film &amp; frame credits ↗</a>
+          <a href="/media/credits.html">Film &amp; frame credits <Icon glyph={ArrowUpRight} size={14} /></a>
         </div>
       </div>
     </section>

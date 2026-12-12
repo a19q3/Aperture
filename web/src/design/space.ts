@@ -12,7 +12,3 @@ export function spaceFor(pathname: string): Space {
   if (pathname.startsWith('/captures')) return 'archive';
   return 'observatory';
 }
-
-export function themeColorFor(space: Space): string {
-  return space === 'control' || space === 'observatory' ? '#0d1011' : '#f2efe8';
-}

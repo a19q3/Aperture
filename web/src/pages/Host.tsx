@@ -1,3 +1,5 @@
+import { ArrowLeftRight, ArrowRight, Camera, Microscope, Telescope, Bot } from 'lucide-react';
+import { Icon } from '../design/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import { formatDuration, formatRelative, shortHash, type LedgerSummary, type NetworkStatus } from '@aperture/shared';
@@ -147,7 +149,7 @@ export function Host() {
       key: 'between',
       label: 'Between',
       width: 'minmax(0, 2fr)',
-      render: (row) => `${nodeName(row.nodeA)} ↔ ${nodeName(row.nodeB)}`,
+      render: (row) => <span className="icon-text">{nodeName(row.nodeA)} <Icon glyph={ArrowLeftRight} size={14} /> {nodeName(row.nodeB)}</span>,
     },
     { key: 'state', label: 'State', width: '150px', render: (row) => row.state },
     {
@@ -184,37 +186,32 @@ export function Host() {
 
         <Rule weight="ink" />
 
-        <section className="host" aria-labelledby="host-steps">
-          <ol className="steps" id="host-steps">
-            {STEPS.map((step) => (
-              <li className="step" key={step.no}>
-                <span className="step__no t-mono">{step.no}</span>
-                <h2 className="t-h4 step__title">{step.title}</h2>
-                <p className="t-small">{step.body}</p>
-              </li>
-            ))}
-          </ol>
+        <section className="host" aria-label="Connect and list an instrument">
+
 
           <aside className="host__open">
-            <Label as="p">Open the agent</Label>
+            <h2 className="t-h4">Connect an instrument</h2>
+            <a className="btn btn--primary" href="/agent/" data-testid="open-agent">
+              Set up this device <Icon glyph={ArrowRight} />
+            </a>
             {qr ? (
               <img className="qr" src={qr} alt={`QR code for ${agentUrl}`} width={200} height={200} />
             ) : (
               <dl className="host__adapters">
                 <div>
-                  <dt>Phone camera</dt>
+                  <dt className="icon-text"><Icon glyph={Camera} /> Phone camera</dt>
                   <dd className="t-mono">Real lens · WebRTC</dd>
                 </div>
                 <div>
-                  <dt>Telescope</dt>
+                  <dt className="icon-text"><Icon glyph={Telescope} /> Telescope</dt>
                   <dd className="t-mono">Slew · Focus · Filter</dd>
                 </div>
                 <div>
-                  <dt>Rover</dt>
+                  <dt className="icon-text"><Icon glyph={Bot} /> Rover</dt>
                   <dd className="t-mono">Drive · Gimbal · Light</dd>
                 </div>
                 <div>
-                  <dt>Microscope</dt>
+                  <dt className="icon-text"><Icon glyph={Microscope} /> Microscope</dt>
                   <dd className="t-mono">Stage · Objectives</dd>
                 </div>
               </dl>
@@ -224,15 +221,22 @@ export function Host() {
                 {agentUrl}
               </p>
             )}
-            <a className="btn btn--primary" href="/agent/" data-testid="open-agent">
-              Set up this device ↗
-            </a>
+
             <p className="t-small">
               {agentUrl
                 ? 'Scan on the machine you want to connect.'
                 : 'For another device, open the workshop at an HTTPS address reachable from that device.'}
             </p>
           </aside>
+          <ol className="steps">
+            {STEPS.map((step) => (
+              <li className="step" key={step.no}>
+                <span className="step__no t-mono">{step.no}</span>
+                <h2 className="t-h4 step__title">{step.title}</h2>
+                <p className="t-small">{step.body}</p>
+              </li>
+            ))}
+          </ol>
         </section>
 
         <section className="ledger" aria-labelledby="ledger-title">

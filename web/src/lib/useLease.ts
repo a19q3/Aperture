@@ -75,7 +75,7 @@ export interface UseLease {
   release(): Promise<void>;
   setAutoRenew(on: boolean, budgetShannons: string | null): Promise<void>;
   sendControl(controlId: string, value: ControlValue): number | null;
-  sendCapture(caption: string): Promise<void>;
+  sendCapture(caption: string): Promise<boolean>;
   clearFailure(): void;
 }
 
@@ -505,18 +505,21 @@ export function useLease(leaseId: string | null, options: UseLeaseOptions = {}):
     return seq;
   }, []);
 
-  const sendCapture = useCallback(async (caption: string): Promise<void> => {
+  const sendCapture = useCallback(async (caption: string): Promise<boolean> => {
     const id = attachedIdRef.current;
-    if (!id) return;
+    if (!id) return false;
     setBusy('capture');
+    setFailure(null);
     try {
       const result = await api.capture(id, caption);
       const capture = result.capture;
       if (capture) {
         setCaptures((previous) => (previous.some((c) => c.id === capture.id) ? previous : [capture, ...previous]));
       }
+      return true;
     } catch (error) {
       setFailure(describeFailure(error));
+      return false;
     } finally {
       setBusy(null);
     }

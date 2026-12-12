@@ -1,7 +1,9 @@
+import { ArrowDown, ArrowRight, ArrowUpRight, Camera, Clock3, Play, Telescope } from 'lucide-react';
+import { Icon } from '../design/Icon';
 import { AnimatePresence, motion } from 'motion/react';
 import { SelectionIndicator } from '../lib/interaction';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { formatRelative, type Device, type DeviceKind } from '@aperture/shared';
 import { OpticalEntrance } from '../components/OpticalEntrance';
 import { FocusStudy, isStudyInstrument } from '../components/FocusStudy';
@@ -126,7 +128,7 @@ const COLUMNS: TableColumn<Row>[] = [
     label: 'Status',
     width: '128px',
     className: 'table__cell--status',
-    render: (row) => <StatusDot status={row.device.status} testId={`status-${row.device.id}`} />,
+    render: (row) => <><StatusDot status={row.device.status} testId={`status-${row.device.id}`} /> <Icon glyph={ArrowRight} className="index__row-arrow" /></>,
   },
 ];
 
@@ -184,9 +186,19 @@ const subjects = [
 export function Explore() {
   const reduced = useReducedMotion();
   const { data, error, refresh } = usePoll(() => api.devices(), 4000, 'devices');
-  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const params = new URLSearchParams(location.search);
   const kind = KINDS.find((entry) => entry.id === params.get('kind'))?.id ?? 'all';
-  const setKind = (next: typeof kind) => setParams(next === 'all' ? {} : { kind: next }, { replace: true });
+  const availableOnly = params.get('available') === '1';
+  const updateFilter = (nextKind: typeof kind, onlyAvailable = availableOnly) => {
+    const next = new URLSearchParams(location.search);
+    if (nextKind === 'all') next.delete('kind');
+    else next.set('kind', nextKind);
+    if (onlyAvailable) next.set('available', '1');
+    else next.delete('available');
+    navigate({ search: next.toString(), hash: location.hash }, { replace: true, preventScrollReset: true });
+  };
   const field = Math.max(
     0,
     subjects.findIndex((entry) => entry.kind === kind),
@@ -200,16 +212,17 @@ export function Explore() {
       ),
     [data],
   );
-  const rows = devices
-    .filter((d) => kind === 'all' || d.manifest.kind === kind)
+  const matching = devices.filter((d) => kind === 'all' || d.manifest.kind === kind);
+  const available = matching.filter((device) => device.status === 'available').length;
+  const rows = matching
+    .filter((device) => !availableOnly || device.status === 'available')
     .map((device, i) => ({ device, no: i + 1 }));
-  const available = rows.filter((row) => row.device.status === 'available').length;
 
   const fieldDevices = devices.filter((device) => device.manifest.kind === subject.kind);
   const featured = fieldDevices[0];
   const directoryLink =
     kind === 'all' ? 'Browse instruments' : 'Browse ' + KINDS.find((entry) => entry.id === kind)!.label.toLowerCase();
-  const selectField = (index: number) => setKind(subjects[index]!.kind);
+  const selectField = (index: number) => updateFilter(subjects[index]!.kind);
 
   return (
     <div className="page page--index">
@@ -254,7 +267,7 @@ export function Explore() {
           </div>
           <a className="edition__browse" href="#index">
             {directoryLink}
-            <span aria-hidden="true">↓</span>
+            <Icon glyph={ArrowDown} />
           </a>
         </div>
         <div
@@ -269,10 +282,10 @@ export function Explore() {
           <div className="edition__top">
             <a className="edition__credit" href="/media/credits.html">
               Editorial · {subject.scene}
-              <span>{subject.credit} ↗</span>
+              <span>{subject.credit} <Icon glyph={ArrowUpRight} size={13} /></span>
             </a>
             <button className="edition__play" onClick={() => setFilm('editorial')}>
-              <span aria-hidden="true">▶</span> Play field film <small>0:20</small>
+              <Icon glyph={Play} /> Play field film <small>0:20</small>
             </button>
           </div>
           <AnimatePresence initial={false} mode="wait">
@@ -309,15 +322,13 @@ export function Explore() {
                             : featured.manifest.kind}
                       </span>
                     </div>
-                    <Link className="field-instrument__link" to={'/devices/' + featured.id}>
+                      <Link className="field-instrument__link" to={'/devices/' + featured.id} viewTransition>
                       <LivePreview device={featured} intervalMs={6000} />
                       <span>
                         <strong>{featured.manifest.name}</strong>
                         <Money shannons={featured.pricing.pricePerSecondShannons} unit="CKB/s" />
                       </span>
-                      <span className="field-instrument__arrow" aria-hidden="true">
-                        ↗
-                      </span>
+                      <Icon glyph={ArrowRight} className="field-instrument__arrow" />
                     </Link>
                   </>
                 ) : (
@@ -326,7 +337,7 @@ export function Explore() {
                       {data ? 'No instruments listed' : error ? 'Directory unavailable' : 'Checking availability'}
                     </p>
                     <button className="field-instrument__demo" type="button" onClick={() => setFilm('demo')}>
-                      Watch telescope demo <span aria-hidden="true">↗</span>
+                      Watch telescope demo <Icon glyph={Play} />
                     </button>
                   </>
                 )}
@@ -342,12 +353,13 @@ export function Explore() {
             <h2 id="directory-title">Instrument directory</h2>
             {data && (
               <p className="directory__status" data-testid="world-state">
-                {available} available · {rows.length} listed
+                {available} available · {matching.length} listed
               </p>
             )}
           </header>
           {data ? (
             <>
+              <div className="directory__filters">
               <nav className="filter" aria-label="Filter by kind">
                 {KINDS.map((entry) => {
                   const count =
@@ -360,7 +372,7 @@ export function Explore() {
                       className="filter__item"
                       type="button"
                       aria-pressed={kind === entry.id}
-                      onClick={() => setKind(entry.id)}
+                      onClick={() => updateFilter(entry.id)}
                     >
                       <span>{entry.label}</span>
                       {count > 0 && <span className="filter__count t-mono">{count}</span>}
@@ -369,6 +381,11 @@ export function Explore() {
                   );
                 })}
               </nav>
+              <label className="directory__available">
+                <input type="checkbox" checked={availableOnly} onChange={(event) => updateFilter(kind, event.target.checked)} />
+                Available now
+              </label>
+              </div>
               {error && <p role="status">Showing the last directory update. Reconnecting…</p>}
               {rows.length ? (
                 <Table
@@ -386,14 +403,16 @@ export function Explore() {
                 <PageNote
                   label="No listings"
                   action={
-                    kind !== 'all' ? (
-                      <Button onClick={() => setKind('all')}>Show all instruments</Button>
+                    availableOnly || kind !== 'all' ? (
+                      <Button onClick={() => updateFilter('all', false)}>Show all instruments</Button>
                     ) : (
                       <Button to="/host">List an instrument</Button>
                     )
                   }
                 >
-                  {kind === 'all'
+                  {availableOnly
+                    ? 'No matching instruments are available right now.'
+                    : kind === 'all'
                     ? 'There are no instruments in the directory yet.'
                     : 'No instruments of this kind are listed.'}
                 </PageNote>
@@ -401,7 +420,7 @@ export function Explore() {
               {rows.length > 0 && !available && (
                 <p className="directory__recovery">
                   These instruments are currently unavailable.{' '}
-                  <button onClick={() => setFilm('demo')}>Watch a recorded session ↗</button>
+                  <button onClick={() => setFilm('demo')}>Watch a recorded session <Icon glyph={Play} size={14} /></button>
                 </p>
               )}
             </>
@@ -415,22 +434,22 @@ export function Explore() {
           <header className="directory__head">
             <h2 id="guide-title">How renting works</h2>
             <button className="guide__demo" type="button" onClick={() => setFilm('demo')}>
-              Recorded demo <span aria-hidden="true">↗</span>
+              Recorded demo <Icon glyph={Play} />
             </button>
           </header>
           <ol>
             <li>
-              <span className="guide__no t-mono">01</span>
+              <Icon glyph={Telescope} size={22} />
               <h3>Choose an instrument</h3>
               <p>Check its availability, capabilities and rate. Simulated instruments are labelled.</p>
             </li>
             <li>
-              <span className="guide__no t-mono">02</span>
+              <Icon glyph={Clock3} size={22} />
               <h3>Reserve your time</h3>
               <p>Select a duration and review the cost. Hold to confirm an exclusive lease.</p>
             </li>
             <li>
-              <span className="guide__no t-mono">03</span>
+              <Icon glyph={Camera} size={22} />
               <h3>Control and capture</h3>
               <p>
                 Operate the instrument from the cockpit. Save frames to Field notes and release the machine when you

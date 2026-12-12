@@ -107,6 +107,20 @@ input[type='range']:active {
 }
 
 @supports (view-transition-name: observation) {
+  .site-header {
+    view-transition-name: site-header;
+  }
+  ::view-transition-group(site-header) {
+    animation: none;
+    z-index: 2;
+  }
+  ::view-transition-old(site-header) {
+    display: none;
+  }
+  ::view-transition-new(site-header) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
   .device-page .specimen__stage,
   .cockpit__stage {
     view-transition-name: observation;
@@ -174,10 +188,25 @@ input[type='range']:active {
   display: none;
 }
 
+.site-header .wallet-trigger {
+  position: relative;
+  flex: 0 0 9rem;
+  justify-content: center;
+}
+
+.site-header .wallet-trigger__state {
+  position: absolute;
+  inset: 5px 5px auto auto;
+}
+
+.site-header .wallet-trigger__full {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .wallet-sheet {
-  width: min(100vw, 460px);
-  height: 100dvh;
-  max-height: 100dvh;
+  width: min(100%, 460px);
+  height: calc(100dvh - var(--header-h));
   margin: 0 0 0 auto;
   padding: 28px 28px 36px;
   background: var(--paper);
@@ -189,7 +218,7 @@ input[type='range']:active {
 
 .wallet-sheet::backdrop {
   background: rgb(8 11 12 / 0.68);
-  backdrop-filter: blur(4px);
+  backdrop-filter: none;
 }
 
 .wallet-sheet__head {
@@ -262,6 +291,15 @@ input[type='range']:active {
   border-top: 1px solid var(--rule);
 }
 
+.wallet-budget summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 9px;
+  font-size: 14px;
+}
+
+.wallet-budget summary strong { float: inline-end; font-size: 13px; }
+
 .wallet-hint {
   font-size: 12px !important;
   color: var(--ink-3) !important;
@@ -315,6 +353,13 @@ input[type='range']:active {
   color: var(--ink-3);
 }
 
+.wallet-guest[data-primary] {
+  margin-top: 0;
+  padding: 0 0 18px;
+  border-top: 0;
+  border-bottom: 1px solid var(--rule);
+}
+
 .wallet-loading {
   position: fixed;
   right: 24px;
@@ -355,11 +400,15 @@ input[type='range']:active {
     padding: 0 10px;
     font-size: 12px;
   }
+  .site-header .wallet-trigger {
+    flex-basis: auto;
+    gap: 5px;
+    padding-inline: 8px;
+  }
   .wallet-sheet {
     width: 100%;
     max-width: none;
     height: auto;
-    max-height: 91svh;
     margin: auto 0 0;
     border-left: 0;
     border-top: 1px solid var(--rule-strong);

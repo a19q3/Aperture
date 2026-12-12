@@ -338,6 +338,29 @@
   gap: 8px 24px;
 }
 
+.directory__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 24px;
+  margin-bottom: 18px;
+}
+
+.directory__available {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--fg-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.directory__available input {
+  accent-color: var(--fg);
+}
+
 .directory__head h2,
 .guide h2,
 .masthead__title,
@@ -399,11 +422,7 @@
   border-top: 1px solid var(--hairline);
 }
 
-.guide__no {
-  font-size: var(--t-11);
-  color: var(--fg-3);
-  letter-spacing: var(--track-label);
-}
+.guide li > .ui-icon { margin-bottom: 4px; }
 
 .guide h3 {
   font: 500 19px/1.25 var(--font-sans);
@@ -419,8 +438,8 @@
 /* ── Film screening dialog ────────────────────────────────────────────── */
 .screening {
   padding: 0;
-  width: min(94vw, 1120px);
-  max-height: 94svh;
+  width: min(94%, 1120px);
+  max-height: calc(100dvh - var(--header-h) - 16px);
   border: 1px solid var(--darkroom-rule-strong);
   background: var(--darkroom-2);
   color: var(--darkroom-ink);
@@ -478,6 +497,31 @@
   font-size: 13px;
 }
 
+.screening__chapters button[aria-current='step'] {
+  color: var(--signal-soft);
+  text-decoration-thickness: 2px;
+}
+
+.archive-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: clamp(18px, 4vw, 58px);
+  align-items: center;
+  margin-block: clamp(22px, 4vw, 54px);
+}
+
+.archive-intro img { width: 100%; height: auto; }
+.archive-intro figcaption { margin-top: 10px; }
+.archive-intro__copy h2 { font-size: clamp(29px, 4vw, 56px); }
+.archive-intro__copy p { margin-block: 12px 22px; color: var(--fg-2); max-width: 33ch; }
+.archive-intro__actions,
+.viewer__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.viewer__navigation { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 13px; }
+
+@media (max-width: 700px) {
+  .archive-intro { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* ── Shared archive, host, viewer refinements ─────────────────────────── */
 .masthead__title {
   max-width: none;
@@ -501,9 +545,9 @@
 
 .viewer[open] {
   box-sizing: border-box;
-  width: 100vw;
+  width: 100%;
   max-width: none;
-  height: 100dvh;
+  height: calc(100dvh - var(--header-h));
   max-height: none;
   color: var(--fg);
   border: 0;

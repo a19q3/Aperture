@@ -1,4 +1,6 @@
-import { useState, type CSSProperties } from 'react';
+import { ArrowDown, ArrowRight, ArrowUpRight, ChevronsLeftRight, Columns2 } from 'lucide-react';
+import { Icon } from '../design/Icon';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import type { Device } from '@aperture/shared';
 import { StatusDot } from '../design';
@@ -48,7 +50,7 @@ export function StudyPlate({ division, onChange }: { division: number; onChange?
       <i className="split-rule" aria-hidden="true" />
       {onChange && (
         <span className="split-handle" aria-hidden="true">
-          ‹ ›
+          <Icon glyph={ChevronsLeftRight} size={18} />
         </span>
       )}
       {onChange && (
@@ -77,14 +79,16 @@ export function FocusStudy({ device }: { device?: Device }) {
     }
     return 50;
   });
-  const compare = (value: number) => {
-    setMix(value);
-    try {
-      window.sessionStorage.setItem('aperture.focusDivision', String(value));
-    } catch {
-      /* Best effort. */
-    }
-  };
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        window.sessionStorage.setItem('aperture.focusDivision', String(mix));
+      } catch {
+        /* The slider also works without browser storage. */
+      }
+    }, 160);
+    return () => window.clearTimeout(timer);
+  }, [mix]);
   const sample = mix > 50 ? 0 : 1;
   return (
     <section className="focus-study shell" id="focus-study" tabIndex={-1} aria-labelledby="study-name">
@@ -96,18 +100,18 @@ export function FocusStudy({ device }: { device?: Device }) {
       </header>
       <div className="observation-layout">
         <div>
-          <StudyPlate division={mix} onChange={compare} />
+          <StudyPlate division={mix} onChange={setMix} />
           <FrameCaption
             name={device?.manifest.name ?? 'Orion telescope simulator'}
             source="Recorded simulation · 15 s · Visual filter"
           />
           <a className="study-source" href="/media/optics/vista-orion.webp" target="_blank" rel="noreferrer">
-            Open the VISTA source photograph ↗
+            Open the VISTA source photograph <Icon glyph={ArrowUpRight} size={14} />
           </a>
         </div>
         <aside className="study-side">
-          <h3>Watch this star.</h3>
-          <p>Drag across the field or select a frame. The brackets mark the same star in both exposures.</p>
+          <h3>Bring Orion into focus.</h3>
+          <p>Drag the divider over the marked star to see what changes as the lens comes into focus.</p>
           <div className="focus-options">
             {plates.map((f, i) => (
               <button
@@ -115,7 +119,7 @@ export function FocusStudy({ device }: { device?: Device }) {
                 type="button"
                 aria-label={'Show frame ' + f.id + ', ' + f.focus + ' micrometres'}
                 aria-pressed={mix === (i ? 0 : 100)}
-                onClick={() => compare(i ? 0 : 100)}
+                onClick={() => setMix(i ? 0 : 100)}
               >
                 <span className="star-detail">
                   <img src={f.src} alt="" />
@@ -128,8 +132,10 @@ export function FocusStudy({ device }: { device?: Device }) {
             ))}
           </div>
           <div className="study-measure-row">
-            <span className="study-measure">Star width (FWHM)</span>
-            <span className="study-delta t-mono">3.7× tighter at 50 µm</span>
+            <button type="button" className="study-compare icon-text" onClick={() => setMix(50)} aria-pressed={mix > 0 && mix < 100}>
+              <Icon glyph={Columns2} /> Compare
+            </button>
+            <span className="study-delta t-mono">Star width 8.44″ to 2.27″</span>
           </div>
           {device ? (
             <div className="study-cta">
@@ -137,7 +143,7 @@ export function FocusStudy({ device }: { device?: Device }) {
                 className="ink-action"
                 to={'/devices/' + device.id + '?frame=' + plates[sample].id + '&division=' + mix}
               >
-                View this telescope <span>→</span>
+                View this telescope <Icon glyph={ArrowRight} />
               </Link>
               <div className="study-status">
                 <StatusDot status={device.status} />
@@ -146,7 +152,7 @@ export function FocusStudy({ device }: { device?: Device }) {
             </div>
           ) : (
             <a className="ink-action" href="#index">
-              Browse instruments <span>↓</span>
+              Browse instruments <Icon glyph={ArrowDown} />
             </a>
           )}
         </aside>

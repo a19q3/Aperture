@@ -5,6 +5,7 @@
  */
 
 :root {
+  scrollbar-gutter: stable;
   --paper: #f2efe8;
   --paper-2: #e8e4da;
   --paper-bright: #faf8f3;
@@ -47,31 +48,57 @@ body {
 }
 
 .head {
+  --bg: var(--darkroom);
+  --fg: #f4f1ea;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  height: 64px;
+  color: var(--fg);
+  background: var(--bg);
+  border-bottom: 1px solid rgb(244 241 234 / 0.14);
+}
+
+.head__inner {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--ink);
+  gap: 12px;
+  height: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: clamp(18px, 4vw, 56px);
 }
 
 .wordmark {
+  display: flex;
+  align-items: center;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
-.wordmark span {
+.wordmark a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.wordmark > span {
   margin-left: 10px;
   font-family: var(--mono);
   font-size: 11px;
   font-weight: 400;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--ink-soft);
+  color: rgb(244 241 234 / 0.72);
 }
 
 .status {
   display: flex;
   align-items: center;
+  width: 126px;
+  flex: none;
   gap: 8px;
   font-family: var(--mono);
   font-size: 11px;
@@ -169,8 +196,30 @@ body {
 }
 
 .choice__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
   font-size: 19px;
   font-weight: 500;
+}
+
+.actions button,
+.change-instrument {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 8px;
+}
+
+.change-instrument {
+  margin-top: 8px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
 }
 
 .choice__kind {
@@ -343,12 +392,22 @@ button {
 }
 
 @media (max-width: 720px) {
+  .head {
+    height: 56px;
+  }
+
   .live {
     grid-template-columns: 1fr;
   }
 
   .title {
     font-size: 28px;
+  }
+}
+
+@media (max-width: 390px) {
+  .wordmark > span {
+    display: none;
   }
 }
 

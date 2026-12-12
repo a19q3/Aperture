@@ -1,3 +1,6 @@
+import { Wallet } from 'lucide-react';
+import { Aperture } from '../design/Aperture';
+import { Icon } from '../design/Icon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ccc } from '@ckb-ccc/connector-react';
@@ -170,11 +173,16 @@ function ApprovalWindow() {
   };
   const amount = useMemo(() => (request ? shannonsToCkb(request.amountShannons, 4) : ''), [request]);
   return (
-    <main className="approval-page">
-      <a className="approval-brand" href="/" target="_blank" rel="noopener">
-        Aperture
-      </a>
-      <section>
+    <>
+      <header className="site-header" data-room="darkroom">
+        <div className="shell site-header__inner">
+          <a className="site-header__brand" href="/" target="_blank" rel="noopener" aria-label="Aperture home">
+            <Aperture open={0} size={20} />
+            <span className="site-header__word">Aperture</span>
+          </a>
+        </div>
+      </header>
+      <main className="approval-page">
         <h1>{phase === 'submitted' ? 'Funding submitted' : 'Your payment channel'}</h1>
         {!bus ? (
           <p>Open the signing window from your Aperture wallet.</p>
@@ -190,7 +198,7 @@ function ApprovalWindow() {
             )}
             {!signer ? (
               <button className="btn btn--primary" onClick={() => connector.open()}>
-                Connect CKB wallet
+                <Icon glyph={Wallet} /> Connect CKB wallet
               </button>
             ) : (
               <>
@@ -240,8 +248,8 @@ function ApprovalWindow() {
             )}
           </>
         )}
-      </section>
-    </main>
+      </main>
+    </>
   );
 }
 createRoot(document.getElementById('root')!).render(

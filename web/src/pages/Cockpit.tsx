@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Camera, Check, Clock3, Plus, SlidersHorizontal, Square } from 'lucide-react';
+import { Icon } from '../design/Icon';
+import { useParams } from 'react-router-dom';
 import {
   formatDuration,
   formatLatency,
@@ -21,7 +23,7 @@ import { formatState, initialControlValue, realPlace, saysSimulation, telemetryR
 import { usePoll, useQueryFlag, useReducedMotion } from '../lib/hooks';
 import { cue } from '../lib/sound';
 import { useLease } from '../lib/useLease';
-import { approvedLeaseBudget, approveLeaseBudget, openWallet } from '../wallet/state';
+import { approvedLeaseBudget, approveLeaseBudget } from '../wallet/state';
 
 /**
  * Frames 4 to 7 — First light, The Work, The Record, The Handover.
@@ -246,11 +248,7 @@ export function Cockpit() {
       data-ended={ended || undefined}
       data-operating={controllable || undefined}
     >
-      <header className="cockpit__bar">
-        <Link to="/" className="cockpit__brand">
-          <Aperture open={0} size={18} />
-          Aperture
-        </Link>
+      <div className="cockpit__bar" aria-label="Instrument connection" role="group">
         <span className="cockpit__device t-label">
           {manifest ? `${manifest.name}${place ? ` · ${place}` : ''}${simulationTag}` : '—'}
         </span>
@@ -263,11 +261,7 @@ export function Cockpit() {
           <Latency label="Control" ms={controlRtt.latest} testId="control-rtt" />
           <Latency label="Link" ms={linkRtt} />
         </span>
-        <button type="button" className="wallet-trigger" onClick={openWallet} aria-label="Open wallet">
-          <span className="wallet-trigger__state" data-ready={current?.wallet?.mode === 'browser'} aria-hidden="true" />
-          <span>Wallet</span>
-        </button>
-      </header>
+      </div>
 
       <header className="observing-title cockpit-title">
         <p className="optical-label">
@@ -392,9 +386,9 @@ export function Cockpit() {
         {!ended && (
           <aside className="cockpit__side">
             <nav className="cockpit__jump" aria-label="Cockpit panels">
-              <a href="#lease-meter">Time &amp; cost</a>
-              <a href="#controls">Controls</a>
-              <a href="#capture">Capture</a>
+              <a href="#lease-meter"><Icon glyph={Clock3} size={15} /> Time &amp; cost</a>
+              <a href="#controls"><Icon glyph={SlidersHorizontal} size={15} /> Controls</a>
+              <a href="#capture"><Icon glyph={Camera} size={15} /> Capture</a>
             </nav>
             {current ? (
               <section id="lease-meter" className="panel panel--meter" aria-label="Lease meter">
@@ -416,7 +410,7 @@ export function Cockpit() {
                     data-testid="renew"
                     size="sm"
                   >
-                    Renew {formatDuration(lastBlock)}
+                    <Icon glyph={Plus} /> Renew {formatDuration(lastBlock)}
                   </Button>
                   <Button
                     variant="text"
@@ -425,7 +419,7 @@ export function Cockpit() {
                     data-testid="release"
                     size="sm"
                   >
-                    End session
+                    <Icon glyph={Square} size={13} /> End session
                   </Button>
                 </Meter>
 
@@ -486,9 +480,10 @@ export function Cockpit() {
                 className="capture"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  const text = caption.trim();
-                  setCaption('');
-                  void sendCapture(text);
+                  const draft = caption;
+                  void sendCapture(draft.trim()).then((saved) => {
+                    if (saved) setCaption((current) => current === draft ? '' : current);
+                  });
                 }}
               >
                 <Field label="Caption" className="capture__field">
@@ -502,11 +497,12 @@ export function Cockpit() {
                     onChange={(event) => setCaption(event.target.value)}
                   />
                 </Field>
-                <Button type="submit" disabled={!controllable || busy === 'capture'} data-testid="capture" size="sm">
-                  {busy === 'capture' ? 'Capturing' : 'Capture'}
+                <Button variant="primary" type="submit" disabled={!controllable || busy === 'capture'} data-testid="capture" size="sm">
+                  <Icon glyph={Camera} /> {busy === 'capture' ? 'Saving…' : 'Capture'}
                 </Button>
               </form>
 
+              {captures.length > 0 && <p className="capture__saved icon-text"><Icon glyph={Check} size={14} /> {captures.length} {captures.length === 1 ? 'frame' : 'frames'} saved to Field notes</p>}
               {captures.length > 0 ? (
                 <div className="strip" data-testid="capture-strip">
                   {captures.map((capture) => (
@@ -742,9 +738,9 @@ function Receipt({ lease, onDone }: { lease: Lease; onDone: () => void }) {
 
       <div className="receipt__actions">
         <Button variant="primary" onClick={onDone} data-testid="receipt-done">
-          Back to the index
+          <Icon glyph={ArrowLeft} /> Back to the index
         </Button>
-        <Button to={'/devices/' + lease.deviceId}>Use this instrument again</Button>
+        <Button to={'/devices/' + lease.deviceId}>Use this instrument again <Icon glyph={ArrowRight} /></Button>
         <Button to="/captures">Field notes</Button>
       </div>
     </section>

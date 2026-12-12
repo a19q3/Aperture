@@ -1,3 +1,5 @@
+import { ArrowUpRight, Fingerprint, FlaskConical, LockKeyhole, Wallet, X } from 'lucide-react';
+import { Icon } from '../design/Icon';
 import { useFundingBridge } from './funding-bridge';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFiberNode } from '@fiber-pay/react';
@@ -326,14 +328,15 @@ function WalletContents({ config }: { config: WalletConfig }) {
     >
       {!config.supported ? (
         <>
-          <p>Your own wallet uses CKB Testnet. This edition uses the local guest payment network.</p>
+          <GuestMode primary />
+          <p>Use a passkey and your own CKB wallet in the Testnet edition.</p>
           <Button
             to={undefined}
             onClick={() => {
               location.href = config.testnetUrl;
             }}
           >
-            Open CKB Testnet
+            Open CKB Testnet <Icon glyph={ArrowUpRight} />
           </Button>
         </>
       ) : location.hostname !== 'localhost' && /^\d+\.\d+\.\d+\.\d+$/.test(location.hostname) ? (
@@ -354,6 +357,7 @@ function WalletContents({ config }: { config: WalletConfig }) {
             onClick={() => void start()}
             disabled={!relay || fiber.isStarting || state.phase === 'starting'}
           >
+            <Icon glyph={Fingerprint} />
             {fiber.isStarting || state.phase === 'starting'
               ? 'Unlocking wallet…'
               : fiber.hasPasskeyConfigured
@@ -397,7 +401,8 @@ function WalletContents({ config }: { config: WalletConfig }) {
             </p>
             <p className="wallet-network t-mono">CKB Testnet · {state.nodePubkey?.slice(0, 12)}…</p>
           </div>
-          <div className="wallet-section">
+          <details className="wallet-section wallet-budget">
+            <summary><span>Session budget</span><strong className="t-mono">{shannonsToCkb(state.budgetShannons, 2)} CKB</strong></summary>
             <Field label="New session budget · CKB">
               <input
                 id="wallet-budget"
@@ -419,11 +424,8 @@ function WalletContents({ config }: { config: WalletConfig }) {
                 }}
               />
             </Field>
-            <p className="wallet-hint">
-              This limit covers each session and its renewals, including the routing fee limit. Your first reservation
-              approves that budget.
-            </p>
-          </div>
+            <p className="wallet-hint">Caps the next reservation and its renewals, including routing fees.</p>
+          </details>
           <div className="wallet-channel-list">
             {channels.map((channel) => (
               <div className="wallet-channel" key={channel.channel_id}>
@@ -452,7 +454,9 @@ function WalletContents({ config }: { config: WalletConfig }) {
               </div>
             ))}
           </div>
-          <Button onClick={fundingBridge.open}>
+          {channels.length === 0 && <p>Connect a CKB wallet to open and fund your first payment channel.</p>}
+          <Button onClick={fundingBridge.open} variant={channels.length === 0 && !fundingBridge.account ? 'primary' : 'quiet'}>
+            <Icon glyph={Wallet} />
             {fundingBridge.account ? 'Open signing window' : 'Connect CKB wallet'}
           </Button>
           {fundingBridge.url && !fundingBridge.account && (
@@ -505,34 +509,39 @@ function WalletContents({ config }: { config: WalletConfig }) {
                 .catch((e) => setError(e.message));
             }}
           >
-            Lock wallet
+            <Icon glyph={LockKeyhole} /> Lock wallet
           </Button>
         </>
       )}
-      <GuestMode />
+      {config.supported && <GuestMode />}
     </WalletSheet>
   ) : null;
 }
 
-function GuestMode() {
+function GuestMode({ primary = false }: { primary?: boolean }) {
   const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
   return (
-    <div className="wallet-guest">
+    <div className="wallet-guest" data-primary={primary || undefined}>
+      <p>Use shared demo funds to try a session. No passkey or deposit needed.</p>
       <Button
-        variant="text"
+        variant={primary ? 'primary' : 'quiet'}
+        disabled={pending}
         onClick={() => {
+          setError('');
+          setPending(true);
           void request<{ token: string }>('/api/wallet/guest', { method: 'POST' })
             .then((value) => {
               setRenterToken(value.token);
               save('aperture.wallet.mode', 'guest');
               updateWallet({ mode: 'guest', open: false });
             })
-            .catch((e) => setError(e.message));
+            .catch((e) => setError(e.message))
+            .finally(() => setPending(false));
         }}
       >
-        Continue as guest
+        <Icon glyph={FlaskConical} /> {pending ? 'Starting guest session…' : 'Continue as guest'}
       </Button>
-      <p>Guest mode uses Aperture’s shared demo funds.</p>
       {error && <p role="alert">{error}</p>}
     </div>
   );
@@ -540,7 +549,7 @@ function GuestMode() {
 
 function WalletSheet({ title, error, children }: { title: string; error: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const close = useDialogMotion(ref, () => updateWallet({ open: false }));
+  const close = useDialogMotion(ref, () => updateWallet({ open: false }), 'sheet');
   return (
     <dialog
       className="wallet-sheet"
@@ -557,7 +566,7 @@ function WalletSheet({ title, error, children }: { title: string; error: string;
           <h2 id="wallet-title">{title}</h2>
         </div>
         <Button variant="text" size="sm" onClick={close}>
-          Close
+          Close <Icon glyph={X} />
         </Button>
       </header>
       {error && (

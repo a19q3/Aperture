@@ -48,7 +48,7 @@
  */
 .lights {
   position: fixed;
-  inset: 0;
+  inset: var(--header-h) 0 0;
   z-index: 40;
   background: var(--darkroom);
   opacity: var(--lights, 0);
@@ -216,18 +216,15 @@
 }
 
 @media (min-width: 721px) {
-  .index .table__row--link .table__cell--status::after {
-    content: '→';
-    font-family: var(--font-mono);
-    font-size: 13px;
+  .index__row-arrow {
     color: var(--fg-3);
     opacity: 0;
     transform: translateX(-4px);
     transition: opacity var(--dur-state) var(--ease-in), transform var(--dur-state) var(--ease-in);
   }
 
-  .index .table__row--link:hover .table__cell--status::after,
-  .index .table__row--link:focus-within .table__cell--status::after {
+  .index .table__row--link:hover .index__row-arrow,
+  .index .table__row--link:focus-within .index__row-arrow {
     opacity: 1;
     transform: translateX(0);
     color: var(--fg);
@@ -370,6 +367,10 @@
     grid-row: 3;
   }
 
+  .index__row-arrow {
+    display: none;
+  }
+
   .index .table__cell--place,
   .index .table__cell--kind,
   .index .table__cell--latency {
@@ -419,7 +420,7 @@
  */
 .specimen__stage {
   position: sticky;
-  top: var(--s-5);
+  top: calc(var(--header-h) + var(--s-5));
   padding: var(--s-5);
   background: var(--bg);
 }
@@ -707,7 +708,7 @@
 
 .viewer {
   position: fixed;
-  inset: 0;
+  inset: var(--header-h) 0 0;
   z-index: 60;
   display: grid;
   place-items: start center;
@@ -780,8 +781,9 @@
 /* ── Iris: the move between the two rooms ──────────────────────────────── */
 
 .iris {
+  --dur-aperture: 125ms;
   position: fixed;
-  inset: 0;
+  inset: var(--header-h) 0 0;
   z-index: 100;
   display: grid;
   place-items: center;
@@ -1132,23 +1134,19 @@
 .cockpit {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  min-height: calc(100dvh - var(--header-h));
 }
 
 .cockpit__bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-3) var(--s-4);
-  min-height: 56px;
+  gap: var(--s-4);
+  min-height: 44px;
   padding-inline: var(--page-margin);
   border-bottom: var(--hair) solid var(--hairline);
 }
 
 @media (min-width: 960px) {
-  .cockpit__bar {
-    flex-wrap: nowrap;
-  }
   .cockpit__state,
   .cockpit__latency {
     flex-shrink: 0;
@@ -1156,14 +1154,17 @@
   }
 }
 
-.cockpit__brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-size: var(--t-15);
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  flex-shrink: 0;
+@media (max-width: 650px) {
+  .cockpit__bar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--s-1) var(--s-3);
+    padding-block: var(--s-1);
+  }
+
+  .cockpit__bar .cockpit__state {
+    margin-left: 0;
+  }
 }
 
 .cockpit__device {
@@ -1674,7 +1675,7 @@
 
 .host {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: var(--s-8);
   padding-block: var(--s-7);
 }

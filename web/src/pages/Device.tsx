@@ -1,3 +1,5 @@
+import { ArrowLeft, ArrowLeftRight, Play, Wallet } from 'lucide-react';
+import { Icon } from '../design/Icon';
 import { openWallet, useWalletState } from '../wallet/state';
 import { SelectionIndicator } from '../lib/interaction';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -211,13 +213,11 @@ export function DevicePage() {
         }
         setPhase('locked');
         cue('lock');
-        // The aperture finishes opening on the lock, and the room irises over it
-        // only once the blades have parted: the move follows the money instead
-        // of racing it.
+        // Let the locked state register before opening the live room.
         irisTimer.current = window.setTimeout(() => {
           irisTimer.current = null;
           if (mounted.current) iris.transition(`/cockpit/${paid.id}`, 'darkroom');
-        }, 420);
+        }, 120);
       } catch (error) {
         // A press that has been superseded must not speak for the newer one.
         // This invoice was cancelled when the renter let go, and the newer
@@ -346,6 +346,7 @@ export function DevicePage() {
    */
   const showKey = canLease || hold !== 'idle';
   const routeMissing = currentQuote !== null && shownRoute === null;
+  const quoteStatus = quote.error ? 'Quote unavailable' : routeMissing ? 'No payment route' : 'Checking route…';
   const fieldLog = [...(detail.data?.fieldLog ?? [])].sort((a, b) => b.capturedAt - a.capturedAt);
 
   // The ring is the hold: it opens a little as the press lasts, runs with the
@@ -388,7 +389,7 @@ export function DevicePage() {
         <header className="observing-title device-title">
           <div className="observing-title__meta">
             <Link className="back-link t-label" to="/#index">
-              ← Instrument directory
+              <Icon glyph={ArrowLeft} size={14} /> Instrument directory
             </Link>
             <p className="optical-label">
               Reservation <span>/</span> {manifest.kind} <span>/</span> {manifest.place.label}
@@ -417,10 +418,10 @@ export function DevicePage() {
             {fromStudy && (
               <div className="frame-switches">
                 <Link className="view-switch" to="/#focus-study">
-                  ← Focus study
+                  <Icon glyph={ArrowLeft} size={14} /> Focus study
                 </Link>
                 <button className="view-switch" onClick={() => setHostView(!hostView)}>
-                  {recorded ? 'See current host preview' : 'Return to recorded study'} ↔
+                  {recorded ? 'See current host preview' : 'Return to recorded study'} <Icon glyph={ArrowLeftRight} size={14} />
                 </button>
               </div>
             )}
@@ -469,7 +470,7 @@ export function DevicePage() {
                 <Money shannons={pricing.pricePerSecondShannons} unit="CKB/s" size="lg" />
                 {canLease && !token && (
                   <button className="device-demo" type="button" onClick={() => setShowDemo(true)}>
-                    Watch rental demo ↗
+                    Watch rental demo <Icon glyph={Play} size={14} />
                   </button>
                 )}
               </div>
@@ -518,22 +519,20 @@ export function DevicePage() {
                   ))}
                 </div>
 
-                {shownRoute && (
-                  <dl className="quote-breakdown">
-                    <div>
-                      <dt>Rental · {formatDuration(blockSeconds)}</dt>
-                      <dd>
-                        <Money shannons={blockShannons} />
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{shownRoute?.feeIsCap ? 'Routing fee limit' : 'Routing fee'}</dt>
-                      <dd>
-                        <Money shannons={shownRoute.feeShannons} />
-                      </dd>
-                    </div>
-                  </dl>
-                )}
+                <dl className="quote-breakdown" aria-label="Rental estimate">
+                  <div>
+                    <dt>Rental · {formatDuration(blockSeconds)}</dt>
+                    <dd>
+                      <Money shannons={blockShannons} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{shownRoute?.feeIsCap ? 'Routing fee limit' : 'Routing fee'}</dt>
+                    <dd aria-live="polite">
+                      {shownRoute ? <Money shannons={shownRoute.feeShannons} /> : <span>{quoteStatus}</span>}
+                    </dd>
+                  </div>
+                </dl>
                 <div className="reservation-bar" data-guest={!token || undefined}>
                   <p className="key__total">
                     <span>
@@ -604,6 +603,7 @@ export function DevicePage() {
                       (wallet.phase !== 'ready' ||
                         BigInt(wallet.spendableShannons) < BigInt(shownRoute?.totalShannons ?? blockShannons)))) && (
                     <Button onClick={openWallet} variant="primary" className="reservation-bar__unlock">
+                      <Icon glyph={Wallet} />
                       {!token ? 'Connect wallet' : 'Prepare your wallet'}
                     </Button>
                   )}

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import gsap from 'gsap';
 import { Aperture } from '../design';
 import { useReducedMotion } from '../lib/hooks';
 
@@ -34,11 +35,12 @@ export function IrisProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const reduced = useReducedMotion();
   const [state, setState] = useState<IrisState | null>(null);
-  const timers = useRef<number[]>([]);
+  const animation = useRef<gsap.core.Timeline | null>(null);
+  const destination = useRef('');
 
   useEffect(
     () => () => {
-      for (const id of timers.current) window.clearTimeout(id);
+      animation.current?.kill();
     },
     [],
   );
@@ -46,26 +48,21 @@ export function IrisProvider({ children }: { children: ReactNode }) {
   const transition = useCallback(
     (to: string, tone: IrisTone) => {
       if (reduced) {
+        animation.current?.kill();
+        animation.current = null;
+        setState(null);
         navigate(to);
         return;
       }
-      for (const id of timers.current) window.clearTimeout(id);
-      timers.current = [];
-
+      destination.current = to;
+      if (animation.current?.isActive() && animation.current.time() < 0.17) return;
+      animation.current?.kill();
       setState({ tone, open: 1 });
-      // Two frames, so the browser paints the retracted blades before they move.
-      window.requestAnimationFrame(() =>
-        window.requestAnimationFrame(() => setState((current) => (current ? { ...current, open: 0 } : current))),
-      );
-
-      timers.current.push(
-        window.setTimeout(() => {
-          navigate(to);
-          // Give the new room a moment to paint, then let the blades retract.
-          timers.current.push(window.setTimeout(() => setState((current) => (current ? { ...current, open: 1 } : current)), 32));
-          timers.current.push(window.setTimeout(() => setState(null), 32 + 240));
-        }, 220),
-      );
+      animation.current = gsap.timeline()
+        .call(() => setState({ tone, open: 0 }), [], 0.034)
+        .call(() => navigate(destination.current), [], 0.17)
+        .call(() => setState({ tone, open: 1 }), [], 0.185)
+        .call(() => { setState(null); animation.current = null; }, [], 0.32);
     },
     [navigate, reduced],
   );

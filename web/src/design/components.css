@@ -21,6 +21,18 @@
 
 /* ── Button ───────────────────────────────────────────────────────────── */
 
+.ui-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: -0.18em;
+}
+
+.icon-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
@@ -643,30 +655,24 @@
 /* ── Site header ──────────────────────────────────────────────────────── */
 
 .site-header {
-  position: sticky;
-  top: 0;
-  z-index: 35;
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--header-h);
+  z-index: 50;
   color: var(--fg);
-  background: rgb(242 239 232 / 0.94);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  background: var(--darkroom);
   border-bottom: var(--hair) solid var(--hairline);
 }
 
-/* On the index, the header floats transparently over the full-bleed optical entrance
-   so the Canon iris occupies 100svh edge-to-edge while keeping navigation pinned. */
-.site-header[data-room='darkroom'] {
-  position: fixed;
-  inset: 0 0 auto;
-  background: rgb(13 16 17 / 0.92);
-  border-bottom-color: rgba(244, 241, 234, 0.1);
+.site-main:not([data-full-bleed]) {
+  padding-top: var(--header-h);
 }
 
 .site-header__inner {
   display: flex;
   align-items: center;
   gap: var(--s-5);
-  height: var(--header-h);
+  height: 100%;
 }
 
 .site-header__brand {
@@ -710,9 +716,9 @@
   border-bottom-color: var(--accent-indicator);
 }
 
-/* Sound is a preference, not a status: it says on or off with an acoustic dot. */
 .site-header__sound {
   display: inline-flex;
+  flex: 0 0 108px;
   align-items: center;
   gap: 7px;
   min-height: 44px;
@@ -727,15 +733,6 @@
     border-color var(--dur-state) var(--ease-in);
 }
 
-.site-header__sound-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.45;
-  transition: opacity var(--dur-state) var(--ease-in), background-color var(--dur-state) var(--ease-in);
-}
-
 .site-header__sound:hover {
   color: var(--fg);
 }
@@ -745,22 +742,25 @@
   border-bottom-color: var(--accent-indicator);
 }
 
-.site-header__sound[aria-pressed='true'] .site-header__sound-dot {
-  background: var(--accent);
-  opacity: 1;
-}
-
 .site-header__net {
   display: none;
+  flex: 0 0 250px;
   align-items: center;
   gap: 8px;
   padding-left: var(--s-4);
   border-left: var(--hair) solid var(--hairline);
+  white-space: nowrap;
+}
+
+.site-header__net-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .site-header__net-dot {
   width: 6px;
   height: 6px;
+  flex: none;
   border-radius: 50%;
   background: var(--fg-3);
 }
@@ -795,7 +795,7 @@
   }
 }
 
-@media (max-width: 350px) {
+@media (max-width: 380px) {
   .site-header__word {
     position: absolute;
     width: 1px;

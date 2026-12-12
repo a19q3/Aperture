@@ -6,7 +6,7 @@ import { IrisProvider } from './components/Iris';
 import { PageNote } from './components/PageNote';
 import { SiteHeader } from './components/SiteHeader';
 import { Aperture, Button } from './design';
-import { applySpace, themeColorFor } from './design/space';
+import { applySpace } from './design/space';
 import { Cockpit } from './pages/Cockpit';
 import { DevicePage } from './pages/Device';
 import { Explore } from './pages/Explore';
@@ -16,14 +16,12 @@ import { Host } from './pages/Host';
 /**
  * Two lighting conditions in the product's own stylesheets — daylight for
  * reading and deciding, the darkroom while a machine is yours — and three
- * spaces on top of them (design/space.ts). Both live on <html>, so the whole
- * document, including the browser chrome's theme colour, follows them.
+ * spaces on top of them (design/space.ts). The shared header sets its own room.
  */
 function useRoom(dark: boolean, pathname: string): void {
   useEffect(() => {
     document.documentElement.dataset.room = dark ? 'darkroom' : 'daylight';
-    const theme = document.querySelector('meta[name="theme-color"]');
-    if (theme) theme.setAttribute('content', themeColorFor(applySpace(pathname)));
+    applySpace(pathname);
   }, [dark, pathname]);
 }
 
@@ -46,8 +44,8 @@ function Shell() {
       <a className="skip" href="#main">
         Skip to content
       </a>
-      {dark ? null : <SiteHeader room={opening ? 'darkroom' : undefined} />}
-      <main id="main">
+      <SiteHeader />
+      <main id="main" className="site-main" data-full-bleed={opening || undefined}>
         <Routes>
           <Route path="/" element={<Explore />} />
           <Route path="/devices/:deviceId" element={<DevicePage />} />
@@ -89,11 +87,11 @@ function SiteFooter() {
 export function App() {
   return (
     <MotionConfig reducedMotion="user" transition={{ duration: .24, ease: [0.22, 1, 0.36, 1] }}>
-    <BrowserRouter>
-      <IrisProvider>
-        <Shell />
-      </IrisProvider>
-    </BrowserRouter>
+      <BrowserRouter>
+        <IrisProvider>
+          <Shell />
+        </IrisProvider>
+      </BrowserRouter>
     </MotionConfig>
   );
 }

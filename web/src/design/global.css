@@ -14,6 +14,7 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  scrollbar-gutter: stable;
   background: var(--bg);
 }
 
@@ -142,7 +143,14 @@ hr {
   overscroll-behavior: contain;
 }
 
+:where(dialog:modal) {
+  position: fixed;
+  inset: var(--header-h) 0 0;
+  max-height: calc(100dvh - var(--header-h));
+}
+
 :where(dialog)::backdrop {
+  clip-path: inset(var(--header-h) 0 0);
   background: rgb(8 11 12 / 0.72);
   backdrop-filter: blur(4px);
 }

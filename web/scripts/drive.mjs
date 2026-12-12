@@ -354,8 +354,13 @@ try {
     await renter.locator('.optical-track').evaluate((rail, t) => {
       window.scrollTo({top: rail.offsetTop + (rail.offsetHeight - rail.firstElementChild.clientHeight) * t, behavior:'instant'});
     }, fraction);
-    await renter.waitForFunction(t => Math.abs(Number(document.querySelector('.optical-stage').dataset.progress) - t) < .004, fraction).catch(async error => {throw new Error('Hero progress ' + fraction + ': ' + await opticalStage.evaluate(e => JSON.stringify({data:e.dataset,scroll:scrollY,hidden:document.hidden,rail:e.parentElement.offsetHeight,stage:e.clientHeight})) + ' ' + error.message);});
-    await renter.waitForFunction(() => { const stage=document.querySelector('.optical-stage'); return stage.dataset.frameReady === 'true' && stage.dataset.scrub === 'settled'; }).catch(async error => {throw new Error('Hero frame: '+ await opticalStage.evaluate(e=>JSON.stringify(e.dataset)) + ' ' + error.message);});
+    await renter.waitForFunction((target) => {
+      const { progress, frameReady, scrub } = document.querySelector('.optical-stage').dataset;
+      return Math.abs(Number(progress) - target) < .004 && frameReady === 'true' && scrub === 'settled';
+    }, fraction).catch(async error => {
+      throw new Error('Hero frame at ' + fraction + ': ' + await opticalStage.evaluate(e => JSON.stringify(e.dataset)) + ' ' + error.message);
+    });
+    await renter.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     return opticalStage.locator('canvas').evaluate(canvas => canvas.toDataURL('image/jpeg', .12));
   }
   const irisMiddle = await opticalFrame(.45);
@@ -369,7 +374,7 @@ try {
   await renter.locator('.study-side .ink-action').click();
   await renter.getByRole('button', {name: /See current host preview/}).waitFor();
   check('the registered study follows the visitor into the real instrument listing', await renter.locator('.focus-frame').count() === 1);
-  await renter.getByRole('link', {name:'← Focus study'}).click();
+  await renter.getByRole('link', {name:'Focus study', exact: true}).click();
   const cover = renter.locator('.edition__photo');
   await cover.evaluate(img => img.decode());
   await renter.getByRole('button', { name: 'Play field film' , exact: false }).click();
@@ -406,19 +411,29 @@ try {
   check('the recorded walkthrough plays and seeks to a chapter', await renter.locator('dialog video').evaluate(v => v.currentTime > 5));
   await renter.keyboard.press('Escape');
   await fieldNavigation.getByRole('tab', { name: 'Night sky' }).click();
-  await renter.getByRole('button', {name:'All', exact:true}).click();
+  const instrumentFilters = renter.getByRole('navigation', { name: 'Filter by kind' });
+  const allInstruments = instrumentFilters.getByRole('button', { name: /^All(?: \d+)?$/ });
+  await allInstruments.click();
   await renter.getByTestId('row-' + camera.id).waitFor();
   const world = await renter.getByTestId('world-state').innerText();
   check('the directory reports actual availability', world.startsWith(devices.filter(d => d.status === 'available').length + ' available'), world);
-  await renter.getByRole('button', {name: 'Telescopes', exact:true}).click();
+  await instrumentFilters.getByRole('button', { name: /^Telescopes(?: \d+)?$/ }).click();
   await renter.getByTestId('row-' + camera.id).waitFor({state: 'detached'});
   check('category selection exposes the matching machine', await renter.getByTestId('row-' + telescope.id).isVisible()
     && !(await renter.getByTestId('row-' + camera.id).count()));
-  await renter.getByRole('button', {name:'All', exact:true}).click();
+  await allInstruments.click();
   await renter.getByTestId('row-' + camera.id).waitFor();
 
   const soundPressed = await renter.getByTestId('sound-toggle').getAttribute('aria-pressed');
   check('sound is off until it is turned on', soundPressed === 'false', `aria-pressed=${soundPressed}`);
+  const readTopbar = () => renter.locator('.site-header').evaluate(header =>
+    [header, ...header.querySelectorAll('a, button')].map(element => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return [x, y, width, height, getComputedStyle(element).backgroundColor];
+    }),
+  );
+  await renter.evaluate(() => document.fonts.ready);
+  const exploreTopbar = await readTopbar();
   // Playwright centres whatever it clicks, so stepping the window has left the
   // page scrolled past the header. The first frame of the evidence is the
   // composition as a visitor meets it, from the top, and whole: at 1440×900 the
@@ -545,6 +560,9 @@ try {
     );
   }
   check('holding the key opens the cockpit', leaseId.startsWith('lease_'), leaseId);
+  check('the black topbar stays fixed from explore to cockpit',
+    exploreTopbar[0][1] === 0 && exploreTopbar[0][4] === 'rgb(13, 16, 17)' &&
+    JSON.stringify(await readTopbar()) === JSON.stringify(exploreTopbar));
   facts.leaseId = leaseId;
 
   await renter.waitForSelector('[data-testid="cockpit"]', { timeout: 10_000 }).catch(() => undefined);

@@ -1,5 +1,7 @@
+import { X } from 'lucide-react';
+import { Icon } from '../design/Icon';
 import { useDialogMotion } from '../lib/interaction';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 const chapters = [
   { title: 'Focus study', time: 0 },
@@ -18,12 +20,13 @@ export function FilmViewer({ film, onClose }: { film: Film; onClose: () => void 
   const dialog = useRef<HTMLDialogElement>(null);
   const close = useDialogMotion(dialog, onClose);
   const editorial = film === 'editorial';
+  const [activeChapter, setActiveChapter] = useState(0);
   return (
     <dialog ref={dialog} className="screening" aria-labelledby="film-title" onCancel={event => { event.preventDefault(); close(); }}>
       <header>
         <h2 id="film-title">{editorial ? 'Editorial film' : 'Recorded demo'}</h2>
         <button type="button" onClick={close}>
-          Close ×
+          Close <Icon glyph={X} />
         </button>
       </header>
       <video
@@ -32,6 +35,11 @@ export function FilmViewer({ film, onClose }: { film: Film; onClose: () => void 
         autoPlay
         playsInline
         preload="metadata"
+        onTimeUpdate={(event) => {
+          if (editorial) return;
+          const next = chapters.findIndex((chapter) => chapter.time > event.currentTarget.currentTime);
+          setActiveChapter(next < 0 ? chapters.length - 1 : next - 1);
+        }}
         aria-label={editorial ? 'Twenty seconds of scientific field footage' : 'A recorded local rental session'}
       >
         {editorial && <source media="(max-width: 700px) and (max-resolution: 1dppx)" src="/media/field-film-small.mp4" type="video/mp4" />}
@@ -45,9 +53,11 @@ export function FilmViewer({ film, onClose }: { film: Film; onClose: () => void 
       </video>
       {!editorial && (
         <nav className="screening__chapters" aria-label="Recorded session chapters">
-          {chapters.map((chapter) => (
+          {chapters.map((chapter, index) => (
             <button
               key={chapter.time}
+              type="button"
+              aria-current={index === activeChapter ? 'step' : undefined}
               onClick={() => {
                 if (player.current) player.current.currentTime = chapter.time;
               }}

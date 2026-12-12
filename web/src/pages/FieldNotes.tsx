@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { ArrowRight, ScanLine } from 'lucide-react';
+import { Icon } from '../design/Icon';
 import { shortHash, type Capture, type DeviceKind } from '@aperture/shared';
 import { PageNote } from '../components/PageNote';
 import { PlateViewer } from '../components/PlateViewer';
@@ -42,6 +44,7 @@ export function FieldNotes() {
   );
 
   const opened = openPlate ? (byId.get(openPlate.deviceId) ?? null) : null;
+  const openPosition = openPlate ? plates.findIndex((plate) => plate.id === openPlate.id) : -1;
 
   return (
     <div className="page archive-page">
@@ -88,6 +91,21 @@ export function FieldNotes() {
           </PageNote>
         ) : captures.loading && !captures.data ? (
           <PageNote label="Field notes">Reading the log.</PageNote>
+        ) : allPlates.length === 0 ? (
+          <section className="archive-intro" aria-labelledby="archive-intro-title">
+            <figure>
+              <img src="/media/optics/focus-50.jpg" alt="A recorded focus study of the Orion Nebula" width="960" height="540" />
+              <figcaption className="t-label">Recorded focus study · Orion Nebula</figcaption>
+            </figure>
+            <div className="archive-intro__copy">
+              <h2 id="archive-intro-title">Keep what you see.</h2>
+              <p>Save a frame during a session and its instrument settings will appear here with it.</p>
+              <div className="archive-intro__actions">
+                <Button variant="primary" to="/#index">Find an instrument <Icon glyph={ArrowRight} /></Button>
+                <Button variant="text" to="/#focus-study"><Icon glyph={ScanLine} /> Try the focus study</Button>
+              </div>
+            </div>
+          </section>
         ) : plates.length === 0 ? (
           <PageNote
             label="Field notes"
@@ -131,6 +149,11 @@ export function FieldNotes() {
           imageUrl={api.captureImageUrl(openPlate.id)}
           deviceName={opened?.manifest.name ?? shortHash(openPlate.deviceId, 10, 4)}
           state={formatState(opened?.manifest, openPlate.telemetry, 10)}
+          navigation={openPosition >= 0 && plates.length > 1 ? {
+            index: openPosition,
+            total: plates.length,
+            go: (index) => { if (plates[index]) setOpenPlate(plates[index]); },
+          } : undefined}
           onClose={() => setOpenPlate(null)}
         />
       ) : null}
