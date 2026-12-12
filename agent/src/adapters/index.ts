@@ -1,3 +1,4 @@
+import { PhotographicSim } from './photographic-sim.js';
 import type { DeviceKind } from '@aperture/shared';
 import type { DeviceAdapter } from './types.js';
 import { MicroscopeSimAdapter } from './microscope-sim.js';
@@ -7,7 +8,7 @@ import { TelescopeSimAdapter } from './telescope-sim.js';
 
 export * from './types.js';
 
-export type AdapterId = 'phone' | 'telescope' | 'rover' | 'microscope';
+export type AdapterId = 'phone' | 'telescope' | 'rover' | 'microscope' | 'moon' | 'diatom';
 
 export interface AdapterChoice {
   id: AdapterId;
@@ -19,6 +20,8 @@ export interface AdapterChoice {
 
 /** The machines a host can put online from this console. */
 export const ADAPTER_CHOICES: AdapterChoice[] = [
+  {id:'moon', label:'Moon', kind:'telescope', simulation:true, blurb:'Focus on Tycho crater in a lunar orbital photograph.'},
+  {id:'diatom', label:'Diatom', kind:'microscope', simulation:true, blurb:'Study a 400× slide of Arachnoidiscus in false colour.'},
   {
     id: 'phone',
     label: 'Phone camera',
@@ -53,10 +56,11 @@ export function isAdapterId(value: string): value is AdapterId {
   return ADAPTER_CHOICES.some((choice) => choice.id === value);
 }
 
-export function createAdapter(id: AdapterId): DeviceAdapter {
+export function createAdapter(id: AdapterId, preview?: HTMLVideoElement | null): DeviceAdapter {
   switch (id) {
+    case 'moon': case 'diatom': return new PhotographicSim(id);
     case 'phone':
-      return new PhoneCameraAdapter();
+      return new PhoneCameraAdapter(preview);
     case 'telescope':
       return new TelescopeSimAdapter();
     case 'rover':

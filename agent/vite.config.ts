@@ -11,6 +11,7 @@ import react from '@vitejs/plugin-react';
 const serverTarget = process.env.APERTURE_DEV_SERVER ?? 'http://localhost:8787';
 
 const proxy = {
+  '/media': { target: serverTarget, changeOrigin: true },
   '/api': { target: serverTarget, changeOrigin: true },
   // `ws: true` lets Vite upgrade the agent socket to the real server.
   '/ws': { target: serverTarget, ws: true, changeOrigin: true },

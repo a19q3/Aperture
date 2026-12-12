@@ -9,6 +9,6 @@ export function applySpace(pathname: string): Space {
 export function spaceFor(pathname: string): Space {
   if (pathname.startsWith('/cockpit')) return 'control';
   if (pathname.startsWith('/host')) return 'workshop';
-  if (pathname.startsWith('/captures')) return 'archive';
+  if (pathname.startsWith('/captures') || pathname.startsWith('/pairs')) return 'archive';
   return 'observatory';
 }

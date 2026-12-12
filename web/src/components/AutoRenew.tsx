@@ -15,7 +15,7 @@ export interface AutoRenewProps {
 }
 
 /**
- * "Keep me in control": the lease buys another block by itself when the time
+ * "Auto-renew": the lease buys another block by itself when the time
  * runs low, up to a cap the renter sets. The cap is the whole point — an
  * automatic payment without a ceiling is not a feature, it is a trap.
  */
@@ -62,7 +62,7 @@ export function AutoRenew({
       </button>
 
       {checked ? (
-        <Field label="Stop renewing at" hint="A ceiling on everything this lease may ever spend, in CKB.">
+        <Field label="Spending limit (CKB)" hint="Includes your initial reservation and all renewals.">
           <input
             className="field__input field__mono"
             type="number"

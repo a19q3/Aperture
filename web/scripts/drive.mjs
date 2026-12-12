@@ -566,7 +566,7 @@ try {
   }
   check('holding the key opens the cockpit', leaseId.startsWith('lease_'), leaseId);
   check('the black topbar stays fixed from explore to cockpit',
-    exploreTopbar[0][1] === 0 && exploreTopbar[0][4] === 'rgb(13, 16, 17)' &&
+    exploreTopbar[0][1] === 0 && exploreTopbar[0][4] === 'rgb(0, 0, 0)' &&
     JSON.stringify(await readTopbar()) === JSON.stringify(exploreTopbar));
   facts.leaseId = leaseId;
 
@@ -856,6 +856,11 @@ try {
     const interrupted = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     watch(interrupted, 'renter');
     await interrupted.goto(withToken('/'), { waitUntil: 'commit' });
+    const openIris = interrupted.getByRole('link', { name: 'Open the iris' });
+    await openIris.waitFor();
+    check('the secondary Orion sequence is deferred until requested',
+      await interrupted.locator('.optical-stage').count() === 0);
+    await openIris.click();
     const routeStage = interrupted.locator('.optical-stage');
     await routeStage.evaluate(stage => {
       const rail = stage.parentElement;

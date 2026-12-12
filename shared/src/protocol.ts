@@ -400,7 +400,7 @@ export interface LedgerSummary {
 
 /** Messages the agent sends to the server. */
 export type AgentToServer =
-  | { type: 'agent.hello'; deviceKey: string; manifest: DeviceManifest; agentInfo: AgentInfo }
+  | { type: 'agent.hello'; deviceKey: string; manifest: DeviceManifest; pricing?: DevicePricing; agentInfo: AgentInfo }
   | { type: 'agent.heartbeat'; ts: number; telemetry?: TelemetryValues }
   | { type: 'agent.preview'; jpegBase64: string; ts: number }
   | { type: 'agent.telemetry'; leaseId: string; values: TelemetryValues; agentTs: number }
@@ -414,6 +414,7 @@ export type AgentToServer =
 export type ServerToAgent =
   | { type: 'agent.welcome'; deviceId: string; deviceKey: string; serverTs: number; pricing: DevicePricing }
   | { type: 'agent.ping'; ts: number }
+  | { type: 'agent.heartbeat.ack'; ts: number }
   | { type: 'agent.lease.grant'; leaseId: string; expiresAt: number; renterId: string }
   | { type: 'agent.lease.revoke'; leaseId: string; reason: string }
   | { type: 'agent.control'; leaseId: string; command: ControlCommand }
@@ -489,4 +490,26 @@ export interface RenewLeaseResponse {
 export interface ApiError {
   error: string;
   detail?: string;
+}
+
+/** Pair links only expose public photographic information, never lease credentials. */
+export interface PairPlate {
+  id: string;
+  plate: number;
+  deviceId: string;
+  instrument: string;
+  simulation: boolean;
+  subject: string;
+  capturedAt: number;
+  caption: string;
+  telemetry: TelemetryValues;
+  byline: string;
+}
+export interface PhotoPair {
+  revision: number;
+  id: string;
+  status: 'open' | 'proposed' | 'published';
+  role: 'creator' | 'contributor' | 'viewer';
+  first: PairPlate;
+  second: PairPlate | null;
 }

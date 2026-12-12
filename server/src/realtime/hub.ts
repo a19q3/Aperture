@@ -141,6 +141,14 @@ export class RealtimeHub implements LeaseHubPort {
     this.liveness.unref();
   }
 
+  listenForPhones(server: HubDeps['server']): void {
+    server.on('upgrade', (req, socket, head) => {
+      const url = new URL(req.url ?? '/', 'https://localhost');
+      if (url.pathname !== '/ws/agent') { socket.destroy(); return; }
+      this.acceptAgent(req, socket, head, url);
+    });
+  }
+
   close(): void {
     clearInterval(this.liveness);
     for (const session of this.agents.values()) session.ws.close(1001, 'server shutting down');
@@ -265,11 +273,8 @@ export class RealtimeHub implements LeaseHubPort {
           if (!session.helloDone) ws.close(4002, 'no agent.hello received');
         }, HELLO_TIMEOUT_MS),
       };
-      // A known key attaches immediately, so heartbeats keep the device alive
-      // even before the agent re-sends its manifest.
-      const known = this.deps.registry.getByKey(deviceKey);
-      if (known) this.attachAgent(session, known.id);
-
+      // Wait for the validated manifest and pricing before attaching. An
+      // unconfirmed reconnect must never expose an old set of permissions.
       ws.on('message', (data) => this.onAgentMessage(session, data));
       ws.on('pong', () => {
         session.lastPongAt = Date.now();
@@ -337,6 +342,7 @@ export class RealtimeHub implements LeaseHubPort {
     const previous = this.agents.get(deviceId);
     if (previous && previous !== session) {
       // One socket per machine: a reconnecting agent replaces its old socket.
+      this.deps.manager.onAgentDisconnected(deviceId, 'a new connection replaced the agent');
       previous.closed = true;
       previous.ws.close(4003, 'replaced by a newer connection');
     }
@@ -347,6 +353,7 @@ export class RealtimeHub implements LeaseHubPort {
   }
 
   private onAgentMessage(session: AgentSession, data: RawData): void {
+    if (session.closed) return;
     const raw = decodeJson(data);
     if (raw === undefined) {
       console.warn(`[hub] agent ${session.deviceId ?? session.deviceKey} sent malformed JSON`);
@@ -361,13 +368,14 @@ export class RealtimeHub implements LeaseHubPort {
 
     switch (message.type) {
       case 'agent.hello':
-        this.onAgentHello(session, message.deviceKey, message.manifest);
+        this.onAgentHello(session, message.deviceKey, message.manifest, message.pricing);
         return;
       case 'agent.heartbeat': {
         const deviceId = session.deviceId;
         if (!deviceId) return;
         this.deps.registry.touch(deviceId, Date.now());
         this.deps.manager.onAgentHeartbeat(deviceId);
+        this.sendAgent(session, { type: 'agent.heartbeat.ack', ts: message.ts });
         const leaseId = this.currentLease(deviceId);
         if (leaseId && message.telemetry) {
           this.forwardTelemetry(leaseId, message.telemetry, message.ts, false);
@@ -378,6 +386,7 @@ export class RealtimeHub implements LeaseHubPort {
         const deviceId = session.deviceId;
         if (!deviceId) return;
         const jpeg = Buffer.from(message.jpegBase64, 'base64');
+        if (this.currentLease(deviceId)) return;
         if (jpeg.length === 0 || jpeg.length > MAX_PREVIEW_BYTES) return;
         this.deps.registry.setPreview(deviceId, jpeg, Date.now());
         return;
@@ -433,15 +442,20 @@ export class RealtimeHub implements LeaseHubPort {
     }
   }
 
-  private onAgentHello(session: AgentSession, deviceKey: string, manifest: Device['manifest']): void {
+  private onAgentHello(
+    session: AgentSession,
+    deviceKey: string,
+    manifest: Device['manifest'],
+    pricing?: Device['pricing'],
+  ): void {
     if (deviceKey !== session.deviceKey) {
       session.ws.close(4003, 'deviceKey does not match the connection');
       return;
     }
     const existing = this.deps.registry.getByKey(session.deviceKey);
     const device = existing
-      ? this.deps.registry.update(existing.id, { manifest })
-      : this.deps.registry.register({ deviceKey: session.deviceKey, manifest }).device;
+      ? this.deps.registry.update(existing.id, { manifest, pricing })
+      : this.deps.registry.register({ deviceKey: session.deviceKey, manifest, pricing }).device;
 
     this.attachAgent(session, device.id);
     session.helloDone = true;

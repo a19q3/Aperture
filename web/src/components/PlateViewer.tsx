@@ -6,6 +6,7 @@ import { formatRelative, formatStamp, shortHash, type Capture } from '@aperture/
 import { Button, Label, type PlateStateEntry } from '../design';
 
 export interface PlateViewerProps {
+  operating?: boolean;
   navigation?: { index: number; total: number; go: (index: number) => void };
   capture: Capture;
   imageUrl: string;
@@ -18,7 +19,7 @@ export interface PlateViewerProps {
  * A plate at full size with everything the server recorded about it. The image
  * is uncropped and the frame is the only chrome.
  */
-export function PlateViewer({ capture, imageUrl, deviceName, state, navigation, onClose }: PlateViewerProps) {
+export function PlateViewer({ capture, imageUrl, deviceName, state, navigation, operating, onClose }: PlateViewerProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = useDialogMotion(dialog, onClose);
 
@@ -85,7 +86,10 @@ export function PlateViewer({ capture, imageUrl, deviceName, state, navigation, 
             </>
           ) : null}
           <div className="viewer__actions">
+            {!operating && <>
+            <Button to={"/pairs/new?plate="+capture.id}>Invite a friend</Button>
             <Button to={'/devices/' + capture.deviceId}>Use this instrument again <Icon glyph={ArrowRight} /></Button>
+            </>}
             <a className="btn btn--text" href={imageUrl} download={`aperture-${capture.id}.jpg`}><Icon glyph={Download} /> Download frame</a>
           </div>
         </div>

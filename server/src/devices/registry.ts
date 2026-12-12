@@ -149,7 +149,10 @@ export class DeviceRegistry {
 
   setConnected(id: string, connected: boolean): void {
     if (connected) this.connected.add(id);
-    else this.connected.delete(id);
+    else {
+      this.connected.delete(id);
+      if (this.get(id)?.manifest.kind === 'camera') this.previews.delete(id);
+    }
     this.persistStatus(id);
   }
 
@@ -163,6 +166,7 @@ export class DeviceRegistry {
   }
 
   setCurrentLease(id: string, leaseId: string | null): void {
+    if (leaseId && this.get(id)?.manifest.kind === 'camera') this.previews.delete(id);
     run('UPDATE devices SET current_lease_id = ? WHERE id = ?', leaseId, id);
     this.persistStatus(id);
   }
@@ -182,7 +186,12 @@ export class DeviceRegistry {
   }
 
   preview(id: string): PreviewFrame | null {
-    return this.previews.get(id) ?? null;
+    const frame = this.previews.get(id);
+    if (!frame) return null;
+    const row = this.row(id);
+    if (!row) return null;
+    if (this.statusOf(row) !== 'available' && parseJson<Partial<DeviceManifest>>(row.manifest_json, {}).kind === 'camera') return null;
+    return frame;
   }
 
   /** A device may be leased only when it is alive, idle and past its handshake. */

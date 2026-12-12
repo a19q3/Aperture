@@ -43,7 +43,7 @@ export abstract class CanvasSimAdapter implements DeviceAdapter {
   }
 
   /** Draw one frame. `dt` is seconds since the previous frame. */
-  protected abstract render(dt: number, now: number): void;
+  protected abstract render(dt: number, now: number): void | false;
 
   /** Manifest copy and the controls/telemetry this instrument exposes. */
   protected abstract describe(): SimDescription;
@@ -150,8 +150,12 @@ export abstract class CanvasSimAdapter implements DeviceAdapter {
   }
 
   private paint(dt: number, now: number): void {
-    this.render(dt, now);
-    burnSimulationLabel(this.ctx, this.width, this.height, this.labelTone());
+    if (this.render(dt, now) !== false) {
+      burnSimulationLabel(this.ctx, this.width, this.height, this.labelTone());
+    } else {
+      // A stationary plate still needs a video heartbeat. Keep the existing stamp.
+      this.ctx.drawImage(this.canvas,0,0,1,1,0,0,1,1);
+    }
     this.frameCount += 1;
   }
 }

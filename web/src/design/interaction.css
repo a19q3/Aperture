@@ -121,8 +121,10 @@ input[type='range']:active {
     animation: none;
     mix-blend-mode: normal;
   }
-  .observatory__mount,
-  .device-page .specimen__stage,
+  .page--index:not(:has(.half-stage[data-inside=true])) .observatory__mount,
+  .half-stage[data-inside=true] .trial-field canvas,
+  .device-page:not([data-subject]) .specimen__stage,
+  .device-page[data-subject] .specimen__stage canvas,
   .cockpit__stage {
     view-transition-name: observation;
   }

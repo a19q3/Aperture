@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./protocol": "./src/protocol.ts",
+    "./sound": "./src/sound.ts",
     "./format": "./src/format.ts"
   },
   "scripts": {

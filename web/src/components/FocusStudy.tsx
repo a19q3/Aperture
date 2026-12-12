@@ -1,3 +1,5 @@
+import { cue } from '../lib/sound';
+import { plannedOptics } from '@aperture/shared';
 import { ArrowDown, ArrowRight, ArrowUpRight, Aperture, Columns2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -20,7 +22,7 @@ export function isStudyInstrument(device: Device) {
 }
 
 export function studyFocus(device: Device | null, frame: string | null) {
-  if (!device || !isStudyInstrument(device)) return undefined;
+  if (!device || !isStudyInstrument(device)) return plannedOptics(device,frame);
   const control = device.manifest.controls.find((item) => item.id === 'focus' && item.type === 'range' && !item.readonly);
   const focus = plates.find((plate) => plate.id === frame)?.focus;
   if (focus === undefined || !control || focus < (control.min ?? 0) || focus > (control.max ?? 100)) return undefined;
@@ -65,6 +67,7 @@ export function FocusStudy({ device }: { device?: Device }) {
   const [mix, setMix] = useState(storedDivision);
   const selected = mix > 50 ? plates[0] : plates[1];
   const changeDivision = (division: number) => {
+    if(Math.round(division/5)!==Math.round(mix/5)) cue('detent',division/50-1);
     setMix(division);
     try {
       sessionStorage.setItem('aperture.focusDivision', String(division));
@@ -78,10 +81,10 @@ export function FocusStudy({ device }: { device?: Device }) {
     <section className="observatory" id="focus-study" tabIndex={-1} data-room="darkroom" aria-labelledby="observatory-title">
       <div className="observatory__layout shell">
         <header className="observatory__intro">
-          <h1 id="observatory-title">Borrow<br />a view<span>.</span></h1>
-          <p>Take control of a remote instrument. Pay by the second. Keep what you find.</p>
+          <h2 id="observatory-title">Orion<br />study<span>.</span></h2>
+          <p>Compare two recorded settings from a simulated telescope on the same patch of sky.</p>
           <div className="observatory__links">
-            <a className="observatory__browse" href="#index">Find an instrument <Icon glyph={ArrowDown} /></a>
+            {device && <a className="observatory__browse" href="#index">All instruments <Icon glyph={ArrowDown} /></a>}
             <a className="observatory__film" href="#iris"><Icon glyph={Aperture} /> Open the iris</a>
           </div>
         </header>

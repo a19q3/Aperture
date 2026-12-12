@@ -59,6 +59,9 @@ function describeCameraError(error: unknown): Error {
 export class PhoneCameraAdapter implements ProbeableAdapter, StreamSwitchingAdapter {
   readonly kind = 'camera' as const;
 
+  constructor(private readonly viewfinder?: HTMLVideoElement | null) {}
+
+  private generation = 0;
   private stream: MediaStream | null = null;
   private track: MediaStreamTrack | null = null;
   private video: HTMLVideoElement | null = null;
@@ -117,6 +120,7 @@ export class PhoneCameraAdapter implements ProbeableAdapter, StreamSwitchingAdap
       },
     };
 
+    const generation = this.generation;
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia(constraints);
@@ -124,6 +128,10 @@ export class PhoneCameraAdapter implements ProbeableAdapter, StreamSwitchingAdap
       throw describeCameraError(error);
     }
 
+    if (this.generation !== generation) {
+      for (const candidate of stream.getTracks()) candidate.stop();
+      throw new Error('Camera request cancelled.');
+    }
     const track = stream.getVideoTracks()[0];
     if (!track) {
       for (const candidate of stream.getTracks()) candidate.stop();
@@ -137,17 +145,16 @@ export class PhoneCameraAdapter implements ProbeableAdapter, StreamSwitchingAdap
     this.track = track;
     this.imageCapture = this.createImageCapture(track);
 
-    const video = this.video ?? document.createElement('video');
+    const video = this.viewfinder ?? document.createElement('video');
     video.playsInline = true;
     video.muted = true;
     video.autoplay = true;
     video.srcObject = stream;
     this.video = video;
-    try {
-      await video.play();
-    } catch {
-      // A frame will still arrive; `waitForFrame` covers the gap.
-    }
+    // WebKit can defer playback until a visible video has a frame. Never
+    // gate permission or camera setup on that promise. The visible viewfinder
+    // checks actual frames before enabling publication.
+    void video.play().catch(() => {});
 
     const settings = track.getSettings();
     if (settings.facingMode === 'environment' || settings.facingMode === 'user') {
@@ -288,7 +295,9 @@ export class PhoneCameraAdapter implements ProbeableAdapter, StreamSwitchingAdap
     }
 
     // Torch.
-    if (caps.torch !== true) {
+    if (this.viewfinder) {
+      this.reject('torch', 'the phone preview never probes the flash');
+    } else if (caps.torch !== true) {
       this.reject('torch', 'the camera reports no torch');
     } else {
       const current = settings.torch ?? false;
@@ -576,6 +585,7 @@ export class PhoneCameraAdapter implements ProbeableAdapter, StreamSwitchingAdap
   }
 
   async stop(): Promise<void> {
+    this.generation++;
     this.releaseStream();
     this.prepared = false;
   }
@@ -710,8 +720,8 @@ export class PhoneCameraAdapter implements ProbeableAdapter, StreamSwitchingAdap
     try {
       await this.openStream(facing, true);
     } catch (error) {
-      // Never leave the host without a camera because a lens switch failed.
-      await this.openStream(previous, false);
+      // A failed request leaves the original track intact. Do not reopen after Stop.
+      if (this.prepared && this.track?.readyState === 'ended') await this.openStream(previous, false);
       throw error;
     }
     this.facing = facing;

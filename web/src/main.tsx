@@ -15,6 +15,8 @@ import './design/frontier.css';
 import './design/optical.css';
 import './design/interaction.css';
 import './design/studio.css';
+import './design/half.css';
+import './design/pairs.css';
 import { App } from './App';
 import { applySpace } from './design/space';
 import { adoptTokenFromUrl } from './lib/auth';

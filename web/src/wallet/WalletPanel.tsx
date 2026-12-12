@@ -1,3 +1,4 @@
+import { cue } from '../lib/sound';
 import { ArrowUpRight, Fingerprint, FlaskConical, LockKeyhole, Wallet, X } from 'lucide-react';
 import { Icon } from '../design/Icon';
 import { useFundingBridge } from './funding-bridge';
@@ -178,6 +179,7 @@ function WalletContents({ config }: { config: WalletConfig }) {
       if (walletState().mode === 'guest' && renterToken()) save('aperture.wallet.guest-token', renterToken()!);
       save('aperture.wallet.browser-token', session.token);
       setRenterToken(session.token);
+      cue('wallet');
       save('aperture.wallet.mode', 'browser');
       updateWallet({ mode: 'browser', phase: 'ready', nodePubkey: info.pubkey });
       await refresh();
@@ -533,10 +535,11 @@ function GuestMode({ primary = false }: { primary?: boolean }) {
           void request<{ token: string }>('/api/wallet/guest', { method: 'POST' })
             .then((value) => {
               setRenterToken(value.token);
+              cue('wallet');
               save('aperture.wallet.mode', 'guest');
               updateWallet({ mode: 'guest', open: false });
             })
-            .catch((e) => setError(e.message))
+            .catch((e) => {cue('error');setError(e.message)})
             .finally(() => setPending(false));
         }}
       >

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Bot, Camera, Microscope, Power, Save, Square, Telescope } from 'lucide-react';
+import { cue, subscribe, setSoundEnabled, soundEnabled } from '@aperture/shared/sound';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Volume2, VolumeX, Aperture as Mark, ArrowLeft, ArrowRight, Bot, Camera, Microscope, Power, Save, Square, Telescope } from 'lucide-react';
 import type { ControlSpec } from '@aperture/shared';
 import { ADAPTER_CHOICES, type AdapterId } from './adapters/index.js';
 import { readBootParams, resolveServerBase } from './lib/boot.js';
@@ -7,6 +8,7 @@ import { loadHost, saveHost, validateHost, type HostConfig } from './lib/host-co
 import { openStorage } from './lib/storage.js';
 import { AgentRuntime, type AgentSnapshot } from './runtime.js';
 import { Aperture } from './design/Aperture.js';
+import { PhoneStudio } from './PhoneStudio.js';
 
 const PHASE_LABEL: Record<AgentSnapshot['phase'], string> = {
   idle: 'Offline',
@@ -17,7 +19,7 @@ const PHASE_LABEL: Record<AgentSnapshot['phase'], string> = {
   error: 'Error',
 };
 
-const ADAPTER_GLYPH = { phone: Camera, telescope: Telescope, rover: Bot, microscope: Microscope };
+const ADAPTER_GLYPH = { moon: Telescope, diatom: Microscope, phone: Camera, telescope: Telescope, rover: Bot, microscope: Microscope };
 
 function ckb(shannons: string | null | undefined): string {
   if (!shannons) return '0.0000';
@@ -178,8 +180,19 @@ export function App() {
   };
 
   const phase = snapshot?.phase ?? 'idle';
+  const sound = useSyncExternalStore(subscribe, soundEnabled, () => false);
+  const previous = useRef(phase);
+  useEffect(() => {
+    if (phase === previous.current) return;
+    if (phase === 'leased') cue('live');
+    else if (phase === 'error' || phase === 'offline') cue('error');
+    else if (previous.current === 'leased') cue('ended');
+    else if (phase === 'online') cue('ack');
+    previous.current = phase;
+  }, [phase]);
   const listingUrl = snapshot?.deviceId ? `${serverBase}/devices/${snapshot.deviceId}` : null;
 
+  if (adapterId==='phone' && !params.autostart) return <PhoneStudio/>;
   const controls = (
     <main className="console">
       {snapshot?.lease && (
@@ -367,11 +380,15 @@ export function App() {
         <div className="head__inner">
           <div className="wordmark">
             <a href="/">
-              <Aperture open={0} size={20} />
+              <Mark size={27} strokeWidth={2.25} />
               Aperture
             </a>
             <span>Host workshop</span>
           </div>
+          <button className="host-sound" type="button" aria-pressed={sound} aria-label={sound ? 'Mute sound' : 'Enable sound'}
+            onClick={() => setSoundEnabled(!sound)}>
+            {sound ? <Volume2 size={18}/> : <VolumeX size={18}/>}
+          </button>
           <div className="status" data-testid="agent-status" data-phase={phase}>
             <Aperture
               open={leaseOpen}

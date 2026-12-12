@@ -1,3 +1,7 @@
+import { cue } from '../lib/sound';
+import { SplitDisc } from '../components/SplitDisc';
+import { OpticalField } from '../components/OpticalField';
+import { MyPairs } from './Pair';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowRight, Columns2, ScanLine } from 'lucide-react';
@@ -49,7 +53,9 @@ export function FieldNotes() {
 
   const opened = openPlate ? (byId.get(openPlate.deviceId) ?? null) : null;
   const openPosition = openPlate ? plates.findIndex((plate) => plate.id === openPlate.id) : -1;
-  const selectedPlates = allPlates.filter((plate) => selected.includes(plate.id));
+  const selectedPlates = selected
+    .map((id) => allPlates.find((plate) => plate.id === id))
+    .filter((plate): plate is Capture => !!plate);
   const comparisonLink = params.get('compare');
   const comparisonIds = comparisonLink?.split(',');
   const first = comparisonIds?.length === 2 ? allPlates.find((plate) => plate.id === comparisonIds[0]) : undefined;
@@ -70,12 +76,14 @@ export function FieldNotes() {
         <header className="observing-title">
           <h1 className="t-display masthead__title">Field notes</h1>
           <p className="t-lead measure">
-            {captures.data ? allPlates.length + (allPlates.length === 1 ? ' observation' : ' observations') + ' · ' : ''}
-            Frames saved by operators, with the instrument settings at the moment of capture.
+            {allPlates.length
+              ? allPlates.length + (allPlates.length === 1 ? ' observation' : ' observations') + ' · Open a frame to inspect its settings.'
+              : 'Photographs and settings from instrument sessions appear here.'}
           </p>
         </header>
 
         <Rule weight="ink" />
+        <MyPairs />
 
         {comparisonLink !== null && captures.data && !(first && second) && (
           <PageNote label="Comparison unavailable" action={<Button size="sm" onClick={() => setComparison()}>Clear comparison</Button>}>
@@ -98,7 +106,7 @@ export function FieldNotes() {
                     className="filter__item"
                     type="button"
                     aria-pressed={kind === entry.id}
-                    onClick={() => setKind(entry.id)}
+                    onClick={() => {if(kind!==entry.id) cue('select');setKind(entry.id)}}
                   >
                     <span>{entry.label}</span>
                     <span className="filter__count t-mono">{count}</span>
@@ -107,15 +115,6 @@ export function FieldNotes() {
                 );
               })}
             </nav>
-            {allPlates.length > 1 && (
-              <div className="archive-tools__compare">
-                <span role="status">{selectedPlates.length} of 2 frames selected</span>
-                <Button size="sm" disabled={selectedPlates.length !== 2}
-                  onClick={() => setComparison([selectedPlates[1]!, selectedPlates[0]!])}>
-                  <Icon glyph={Columns2} /> Compare frames
-                </Button>
-              </div>
-            )}
           </div>
         )}
 
@@ -127,16 +126,15 @@ export function FieldNotes() {
           <PageNote label="Field notes">Reading the log.</PageNote>
         ) : allPlates.length === 0 ? (
           <section className="archive-intro" aria-labelledby="archive-intro-title">
-            <figure>
-              <img src="/media/optics/focus-50.jpg" alt="A recorded focus study of the Orion Nebula" width="960" height="540" />
-              <figcaption className="t-label">Recorded focus study · Orion Nebula</figcaption>
-            </figure>
+            <div className="pair-art">
+              <SplitDisc label="Reveal the two sample photographs" left={<OpticalField subject="moon" focus={50}/>} right={<OpticalField subject="diatom" focus={50}/>}/>
+            </div>
             <div className="archive-intro__copy">
-              <h2 id="archive-intro-title">Keep what you see.</h2>
-              <p>Save a frame during a session and its instrument settings will appear here with it.</p>
+              <h2 id="archive-intro-title">Two of a kind.</h2>
+              <p>Capture a frame. Invite a friend to shoot the other half. Publish the pair when you both approve.</p>
               <div className="archive-intro__actions">
                 <Button variant="primary" to="/#index">Find an instrument <Icon glyph={ArrowRight} /></Button>
-                <Button variant="text" to="/#focus-study"><Icon glyph={ScanLine} /> Try the focus study</Button>
+                <Button variant="text" to="/#trial"><Icon glyph={ScanLine} /> Try a view</Button>
               </div>
             </div>
           </section>
@@ -169,11 +167,30 @@ export function FieldNotes() {
                   state={formatState(device?.manifest, capture.telemetry, 6)}
                   deviceName={device?.manifest.name ?? shortHash(capture.deviceId, 10, 4)}
                   priority={index === 0}
-                  compare={allPlates.length > 1 ? { selected: selected.includes(capture.id), toggle: () => selectPlate(capture.id) } : undefined}
+                  compare={allPlates.length > 1 && (selectedPlates.length < 2 || selected.includes(capture.id)) ? { selected: selected.includes(capture.id), toggle: () => selectPlate(capture.id) } : undefined}
                   onOpen={() => setOpenPlate(capture)}
                 />
               );
             })}
+          </div>
+        )}
+        {selectedPlates.length > 0 && (
+          <div className="archive-tools__compare" role="region" aria-label="Selected photographs">
+            <div className="comparison-picks">
+              {selectedPlates.map(plate => (
+                <button key={plate.id} onClick={() => selectPlate(plate.id)}
+                  aria-label={'Remove plate ' + plate.plate + ' from comparison'}>
+                  <img src={api.captureImageUrl(plate.id)} alt="" />
+                  <span aria-hidden="true">×</span>
+                </button>
+              ))}
+            </div>
+            <span role="status">{selectedPlates.length === 1 ? 'Choose one more frame' : '2 selected'}</span>
+            {selectedPlates.length === 2 && (
+              <Button size="sm" variant="primary" onClick={() => setComparison([selectedPlates[0]!, selectedPlates[1]!])}>
+                <Icon glyph={Columns2} /> Compare frames
+              </Button>
+            )}
           </div>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { Pair } from './pages/Pair';
 import { WalletHost } from './wallet/WalletHost';
 import { useEffect, useRef } from 'react';
 import { MotionConfig } from 'motion/react';
@@ -13,23 +14,10 @@ import { Explore } from './pages/Explore';
 import { FieldNotes } from './pages/FieldNotes';
 import { Host } from './pages/Host';
 
-/**
- * Two lighting conditions in the product's own stylesheets — daylight for
- * reading and deciding, the darkroom while a machine is yours — and three
- * spaces on top of them (design/space.ts). The shared header sets its own room.
- */
-function useRoom(dark: boolean, pathname: string): void {
-  useEffect(() => {
-    document.documentElement.dataset.room = dark ? 'darkroom' : 'daylight';
-    applySpace(pathname);
-  }, [dark, pathname]);
-}
-
 function Shell() {
   const location = useLocation();
-  const dark = location.pathname.startsWith('/cockpit');
   const opening = location.pathname === '/';
-  useRoom(dark, location.pathname);
+  useEffect(() => { applySpace(location.pathname); }, [location.pathname]);
   const previousPath = useRef<string | null>(null);
 
   useEffect(() => {
@@ -51,6 +39,7 @@ function Shell() {
           <Route path="/devices/:deviceId" element={<DevicePage />} />
           <Route path="/cockpit/:leaseId" element={<Cockpit />} />
           <Route path="/captures" element={<FieldNotes />} />
+          <Route path="/pairs/:pairId" element={<Pair />} />
           <Route path="/host" element={<Host />} />
           <Route
             path="*"
@@ -64,7 +53,7 @@ function Shell() {
           />
         </Routes>
       </main>
-      {dark ? null : <SiteFooter />}
+      {location.pathname.startsWith('/cockpit') ? null : <SiteFooter />}
       <WalletHost />
     </>
   );
@@ -75,7 +64,7 @@ function SiteFooter() {
     <footer className="site-footer">
       <div className="shell site-footer__inner">
         <span className="site-footer__mark">
-          <Aperture open={0} size={14} />
+          <a href="/media/credits.html">Image credits</a> · <Aperture open={0} size={14} />
           Aperture — The Internet of Machines
         </span>
         <span className="t-label">Time on a machine, paid per second over the Fiber Network in native CKB</span>

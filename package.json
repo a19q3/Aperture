@@ -28,7 +28,9 @@
     "demo": "node web/scripts/drive.mjs",
     "reset": "tsx scripts/reset.ts",
     "tls": "tsx scripts/tls.ts",
-    "start:tls": "APERTURE_TLS_CERT=server/tls/cert.pem APERTURE_TLS_KEY=server/tls/key.pem pnpm start"
+    "phone": "tsx scripts/phone.ts",
+    "check:phone": "node web/scripts/phone-check.mjs",
+    "start:tls": "APERTURE_TLS_CERT=server/tls/cert.pem APERTURE_TLS_KEY=server/tls/key.pem tsx server/src/index.ts"
   },
   "devDependencies": {
     "tsx": "^4.19.2",

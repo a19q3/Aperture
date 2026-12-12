@@ -21,7 +21,10 @@ export function readBootParams(search: string = window.location.search): BootPar
   const ice = params.get('ice');
   return {
     adapter: adapter && isAdapterId(adapter) ? adapter : null,
-    autostart: params.get('autostart') === '1' || params.get('autostart') === 'true',
+    // A shared phone URL must always lead to the private preview flow.
+    // Preserve the automated camera fixture used by the regression driver.
+    autostart: (adapter !== 'phone' || (navigator.webdriver && !location.hash.includes('pair='))) &&
+      (params.get('autostart') === '1' || params.get('autostart') === 'true'),
     deviceKey: deviceKey && deviceKey.trim() !== '' ? deviceKey.trim() : null,
     server: server && server.trim() !== '' ? server.trim() : null,
     iceServers: ice

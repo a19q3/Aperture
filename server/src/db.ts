@@ -131,6 +131,24 @@ CREATE TABLE IF NOT EXISTS captures (
 );
 CREATE INDEX IF NOT EXISTS captures_device_idx ON captures (device_id, plate DESC);
 CREATE INDEX IF NOT EXISTS captures_lease_idx ON captures (lease_id);
+
+CREATE TABLE IF NOT EXISTS guest_authors (
+  lease_id TEXT PRIMARY KEY REFERENCES leases(id),
+  editor TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS photo_pairs (
+  id TEXT PRIMARY KEY,
+  creator TEXT NOT NULL,
+  first_id TEXT NOT NULL REFERENCES captures(id),
+  first_name TEXT NOT NULL,
+  contributor TEXT,
+  second_id TEXT REFERENCES captures(id),
+  second_name TEXT,
+  published INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS pairs_creator_idx ON photo_pairs (creator, updated_at DESC);
+CREATE INDEX IF NOT EXISTS pairs_contributor_idx ON photo_pairs (contributor, updated_at DESC);
 `;
 
 export interface DeviceRow {

@@ -1,0 +1,475 @@
+.handset {
+  --accent: #ff671d;
+  --gap: clamp(18px, 4.8vw, 44px);
+  min-height: 100svh;
+  background: #000;
+  color: #faf9f6;
+}
+.handset button,
+.handset summary {
+  font: inherit;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  padding: 0;
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    transform 0.14s;
+}
+.handset button:focus-visible,
+.handset :is(summary, input):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.handset button:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+.handset button:active {
+  transform: scale(0.98);
+}
+.phone-bar,
+.phone-bar > div,
+.phone-bar span,
+.phone-eyebrow,
+.phone-caption,
+.phone-session,
+.phone-settings summary,
+.phone-settings label,
+.phone-actions button,
+.handset .phone-secondary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.phone-bar {
+  background: black;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  border-bottom: 1px solid #2d2d2d;
+  min-height: calc(58px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) var(--gap) 0;
+}
+.phone-bar > div {
+  font-size: 22px;
+  letter-spacing: -0.06em;
+  font-weight: 600;
+}
+.phone-bar button {
+  margin-left: auto;
+  width: 44px;
+  min-height: 46px;
+  display: grid;
+  place-items: center;
+  color: #bdbdbd;
+}
+.phone-bar button svg {
+  width: 18px;
+}
+.phone-bar span {
+  font: 500 11px var(--mono);
+  color: #ccc;
+}
+.phone-bar span:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  background: #868686;
+  border-radius: 50%;
+}
+.handset[data-live='true'] .phone-bar span:before {
+  background: #b9f7b0;
+}
+.handset[data-stage='paused'] .phone-bar span:before {
+  background: var(--accent);
+}
+.phone-main {
+  display: grid;
+  align-content: center;
+  gap: clamp(19px, 4.2svh, 40px);
+  padding: 24px var(--gap) max(25px, env(safe-area-inset-bottom));
+  margin: auto;
+  min-height: calc(100svh - 60px - env(safe-area-inset-top));
+  max-width: 570px;
+}
+.phone-glass {
+  justify-self: center;
+  position: relative;
+  width: min(100%, 42svh);
+  aspect-ratio: 1;
+  isolation: isolate;
+  overflow: hidden;
+}
+.phone-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.phone-cover:before {
+  border-radius: 50%;
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: repeating-conic-gradient(#949494 0 0.45deg, transparent 0.45deg 4.5deg);
+  mask: radial-gradient(closest-side, transparent 95%, black 96%);
+}
+.phone-cover canvas {
+  position: absolute;
+  inset: 5%;
+  width: 90%;
+  height: 90%;
+  border-radius: 50%;
+  background: #101010;
+}
+.phone-cover svg {
+  position: relative;
+  background: black;
+  box-sizing: content-box;
+  border-radius: 50%;
+  padding: 7%;
+  stroke-width: 1.35;
+}
+.phone-glass video {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  object-fit: contain;
+  background: #080808;
+  opacity: 0;
+}
+.phone-glass[data-show='true'] {
+  width: 100%;
+  aspect-ratio: var(--view-ratio, 1.24);
+  max-height: 39svh;
+}
+.phone-glass[data-show='true'] video {
+  opacity: 1;
+}
+.phone-glass[data-show='true'] .phone-cover {
+  display: none;
+}
+.phone-sights {
+  position: absolute;
+  inset: 1px;
+  display: none;
+  pointer-events: none;
+}
+.phone-glass[data-show='true'] .phone-sights {
+  display: block;
+}
+.phone-sights i {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 20px;
+  height: 20px;
+  border-top: 2px solid var(--accent);
+  border-left: 2px solid var(--accent);
+}
+.phone-sights i:nth-child(2) {
+  inset: 0 0 auto auto;
+  transform: rotate(90deg);
+}
+.phone-sights i:nth-child(3) {
+  inset: auto 0 0 auto;
+  transform: rotate(180deg);
+}
+.phone-sights i:nth-child(4) {
+  inset: auto auto 0 0;
+  transform: rotate(270deg);
+}
+.phone-caption {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  background: rgba(0, 0, 0, 0.78);
+  padding: 5px 8px;
+  font: 500 11px var(--mono);
+}
+.phone-eyebrow {
+  font: 500 12px/1.4 var(--mono);
+  color: #ccc;
+}
+.phone-eyebrow svg {
+  color: var(--accent);
+}
+.phone-story {
+  min-width: 0;
+}
+.phone-story h1 {
+  font: 500 clamp(38px, 11vw, 60px) / 1.02 var(--sans);
+  margin: 13px 0;
+  letter-spacing: -0.064em;
+  text-wrap: balance;
+}
+.handset:lang(zh) h1 {
+  letter-spacing: -0.035em;
+  font-size: clamp(34px, 9vw, 52px);
+  line-height: 1.23;
+}
+.phone-about,
+.phone-note {
+  font-size: 16px;
+  line-height: 1.45;
+  color: #bbb;
+  margin: 0;
+  max-width: 45ch;
+  text-wrap: pretty;
+}
+.phone-note {
+  font-size: 14px;
+  margin-top: 9px;
+}
+.phone-settings,
+.phone-session {
+  font-size: 15px;
+  border-block: 1px solid #383838;
+  margin-top: 16px;
+}
+.phone-session {
+  justify-content: space-between;
+  min-height: 54px;
+}
+.phone-session strong,
+.phone-settings summary span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.phone-session span,
+.phone-settings b {
+  font: 500 13px var(--mono);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.phone-settings summary {
+  min-height: 51px;
+  gap: 7px;
+}
+.phone-settings b {
+  margin-left: auto;
+  max-width: 48%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.phone-settings summary::-webkit-details-marker {
+  display: none;
+}
+.phone-settings[open] summary svg {
+  transform: rotate(180deg);
+}
+.phone-fields input {
+  display: block;
+  min-width: 0;
+  width: 52%;
+  margin-left: auto;
+  background: #101010;
+  color: white;
+  border: 1px solid #535353;
+  border-radius: 0;
+  padding: 11px;
+  font: 16px var(--sans);
+}
+.phone-fields label {
+  margin: 10px 0;
+}
+.phone-settings fieldset {
+  border: 0;
+  padding: 0;
+  margin: 20px 0 4px;
+}
+.phone-settings legend {
+  color: #aaa;
+  margin-bottom: 4px;
+}
+.phone-settings fieldset label {
+  min-height: 44px;
+}
+.phone-settings input[type='checkbox'] {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--accent);
+}
+.phone-actions {
+  margin-top: 22px;
+}
+.phone-actions button,
+.handset .phone-secondary {
+  font-size: 17px;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  font-weight: 500;
+}
+.phone-actions svg {
+  width: 20px;
+}
+.phone-actions .phone-primary {
+  padding-inline: 18px;
+  background: #faf9f6;
+  color: #090909;
+  min-height: 58px;
+}
+.phone-primary svg:last-child:not(:first-child) {
+  margin-left: auto;
+}
+.handset .phone-secondary {
+  font-size: 15px;
+  color: #c7c7c7;
+}
+.handset p[role='alert'] {
+  color: #ff9557;
+}
+@media (hover: hover) {
+  .handset button:hover {
+    color: var(--accent);
+  }
+  .phone-actions .phone-primary:hover {
+    color: #000;
+    background: var(--accent);
+  }
+}
+@media (min-width: 850px), (max-height: 520px) and (orientation: landscape) {
+  .phone-main {
+    max-width: 1260px;
+    grid-template-columns: 1.1fr 1fr;
+    align-items: center;
+    gap: 6vw;
+  }
+  .phone-glass,
+  .phone-glass[data-show='true'] {
+    width: 100%;
+    max-height: 70svh;
+  }
+  .phone-glass {
+    width: min(100%, 68svh);
+  }
+  .phone-story h1 {
+    font-size: clamp(42px, 6vw, 79px);
+  }
+}
+@media (max-height: 760px) {
+  .phone-main {
+    gap: 16px;
+    padding-top: 16px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .phone-glass,
+  .phone-glass[data-show='true'] {
+    width: min(100%, 35svh);
+  }
+  .phone-glass[data-show='true'] {
+    width: 100%;
+    max-height: 31svh;
+  }
+  .phone-story h1 {
+    font-size: 35px;
+    margin: 10px 0;
+  }
+  .phone-actions,
+  .phone-settings,
+  .phone-session {
+    margin-top: 12px;
+  }
+  .phone-about {
+    font-size: 15px;
+  }
+  .phone-actions .phone-primary {
+    min-height: 51px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .phone-glass,
+  .phone-glass[data-show='true'] {
+    width: min(100%, 58svh);
+    max-height: 58svh;
+  }
+  .phone-glass[data-show='true'] {
+    width: 100%;
+  }
+  .phone-main {
+    gap: 22px;
+    grid-template-columns: 1fr 1.4fr;
+  }
+  .phone-story h1 {
+    font-size: 30px;
+  }
+}
+@media (max-height: 600px) and (orientation: portrait) {
+  .phone-glass[data-show='true'] {
+    max-height: 26svh;
+  }
+  .phone-main {
+    gap: 12px;
+    padding-top: 12px;
+  }
+}
+@media (max-width: 365px) {
+  .phone-bar {
+    gap: 3px;
+    padding-inline: 12px;
+  }
+  .phone-bar > div {
+    font-size: 19px;
+  }
+  .phone-bar span {
+    font-size: 10px;
+    gap: 5px;
+  }
+  .phone-bar button {
+    width: 42px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .phone-glass[data-show='true'] video {
+    animation: phone-shutter 0.38s cubic-bezier(0.2, 0.78, 0.16, 1);
+  }
+  @keyframes phone-shutter {
+    from {
+      clip-path: circle(14%);
+    }
+    to {
+      clip-path: circle(73%);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .handset button {
+    transition: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .handset[data-stage='opening'] .phone-cover:before {
+    animation: phone-wait 9s linear infinite;
+  }
+  .handset[data-stage='joining'] .phone-bar span:before {
+    animation: phone-confirm 0.8s ease alternate infinite;
+  }
+  @keyframes phone-wait {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+  @keyframes phone-confirm {
+    from {
+      background: #868686;
+    }
+    to {
+      background: var(--accent);
+    }
+  }
+}
+.phone-url {
+  width: 100%;
+  padding: 12px;
+  background: #141414;
+  border: 1px solid #545454;
+  color: white;
+  font: 16px var(--sans);
+  margin-top: 10px;
+}

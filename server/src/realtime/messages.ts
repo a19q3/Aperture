@@ -9,7 +9,7 @@
  */
 import { z } from 'zod';
 import type { AgentToServer, RenterToServer } from '@aperture/shared';
-import { ControlCommandSchema, DeviceManifestSchema } from '../devices/manifest.js';
+import { ControlCommandSchema, DeviceManifestSchema, DevicePricingSchema } from '../devices/manifest.js';
 
 const TelemetryValueSchema = z.union([
   z.number(),
@@ -48,6 +48,7 @@ export const AgentToServerSchema = z.discriminatedUnion('type', [
     type: z.literal('agent.hello'),
     deviceKey: z.string().min(1),
     manifest: DeviceManifestSchema,
+    pricing: DevicePricingSchema.optional(),
     agentInfo: AgentInfoSchema,
   }),
   z.object({

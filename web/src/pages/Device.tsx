@@ -1,3 +1,5 @@
+import { subjectFor } from '@aperture/shared';
+import { OpticalField } from '../components/OpticalField';
 import { ArrowLeft, ArrowLeftRight, Crosshair, Play, Wallet } from 'lucide-react';
 import { Icon } from '../design/Icon';
 import { openWallet, useWalletState } from '../wallet/state';
@@ -8,7 +10,7 @@ import { formatDuration, type Capture, type Lease, type RoutePreview } from '@ap
 import { AutoRenew } from '../components/AutoRenew';
 import { FilmViewer } from '../components/FilmViewer';
 import { useIris } from '../components/Iris';
-import { FrameCaption, isStudyInstrument, studyFocus, StudyPlate } from '../components/FocusStudy';
+import { isStudyInstrument, studyFocus, StudyPlate } from '../components/FocusStudy';
 import { LivePreview } from '../components/LivePreview';
 import { PageNote } from '../components/PageNote';
 import { PlateViewer } from '../components/PlateViewer';
@@ -179,20 +181,7 @@ export function DevicePage() {
   const travel = useTravel(hold === 'paying', TRAVEL_MS, hopCount);
   const holdProgress = useHoldProgress(hold === 'holding', HOLD_COMMIT_MS);
 
-  // A tick each time the payment reaches the next node: the sound says what the
-  // diagram shows, and nothing more.
-  const legRef = useRef(0);
-  useEffect(() => {
-    if (hold !== 'paying') {
-      legRef.current = 0;
-      return;
-    }
-    const leg = Math.floor(travel * Math.max(1, hopCount - 1));
-    if (leg > legRef.current) {
-      legRef.current = leg;
-      cue('hop');
-    }
-  }, [hold, travel, hopCount]);
+  useEffect(()=>{ if(failure) cue('error') },[failure]);
 
   const abort = useCallback(async (leaseId: string) => {
     try {
@@ -241,6 +230,7 @@ export function DevicePage() {
     setReleased(null);
     setFailure(null);
     setPhase('holding');
+    cue('hold');
     // A press that starts while an older invoice is still being issued must not
     // inherit it: clear the reference and take a token of our own.
     leaseRef.current = null;
@@ -300,6 +290,7 @@ export function DevicePage() {
       payTimer.current = null;
     }
     setPhase('idle');
+    cue('cancel');
     setReleased(
       phase === 'holding'
         ? 'Let go. The invoice is cancelled and nothing was charged.'
@@ -340,7 +331,8 @@ export function DevicePage() {
 
   const { manifest, pricing, stats } = device;
   const fromStudy = isStudyInstrument(device) && (frame === 'A' || frame === 'B');
-  const recorded = fromStudy && !hostView;
+  const subject = subjectFor(device);
+  const recorded = (fromStudy || (subject && plannedFocus !== undefined)) && !hostView;
   const canLease = device.status === 'available';
   /**
    * The key must not vanish from under a press. The machine stops being available
@@ -382,11 +374,11 @@ export function DevicePage() {
         : hold === 'locked'
           ? 'Connecting to the instrument.'
           : token
-            ? 'Press and hold to lock funds & start.'
+            ? 'Release before the ring fills to cancel.'
             : 'Connect wallet or use a guest token below.';
 
   return (
-    <div className="page device-page">
+    <div className="page device-page" data-subject={subject}>
       <div className="lights" style={{ '--lights': lights } as CSSProperties} aria-hidden="true" />
 
       <div className="shell">
@@ -396,7 +388,7 @@ export function DevicePage() {
               <Icon glyph={ArrowLeft} size={14} /> Instrument directory
             </Link>
             <p className="optical-label">
-              Reservation <span>/</span> {manifest.kind} <span>/</span> {manifest.place.label}
+              {manifest.place.label}
             </p>
           </div>
           <h1>{manifest.name}</h1>
@@ -407,36 +399,31 @@ export function DevicePage() {
             data-room="darkroom"
             aria-label={recorded ? 'Recorded focus study' : 'Latest instrument preview'}
           >
-            {recorded ? (
+            {recorded && subject ? <OpticalField subject={subject} focus={plannedFocus} /> : recorded ? (
               <StudyPlate division={Number.isFinite(division) ? Math.max(0, Math.min(100, division)) : 0} />
             ) : (
               <LivePreview device={device} fit="contain" className="preview--plate" testId="device-preview" />
             )}
-            <FrameCaption
-              name={manifest.name}
-              source={
-                recorded
-                  ? 'Recorded simulation · focus study'
-                  : (manifest.simulation ? 'Simulation · ' : '') + (canLease ? 'Host preview' : 'Last host frame')
-              }
-            />
-            {fromStudy && (
+            {(fromStudy || (subject && plannedFocus !== undefined)) && (
               <div className="frame-switches">
-                <Link className="view-switch" to="/#focus-study" viewTransition>
+                <Link className="view-switch" to={subject ? '/#trial' : '/#focus-study'} viewTransition>
                   <Icon glyph={ArrowLeft} size={14} /> Focus study
                 </Link>
-                <button className="view-switch" onClick={() => setHostView(!hostView)}>
+                <button className="view-switch" onClick={() => {cue('select'); setHostView(!hostView)}}>
                   {recorded ? 'See current host preview' : 'Return to recorded study'} <Icon glyph={ArrowLeftRight} size={14} />
                 </button>
               </div>
             )}
             <div className="specimen__caption">
               <StatusDot status={device.status} testId="device-status" />
-              <span className="t-label" hidden={recorded}>
-                {device.status === 'available' ? 'Preview' : 'Last frame'} · {manifest.media.width} ×{' '}
-                {manifest.media.height} · {manifest.media.fps} fps
+              <span className="t-label">
+                {recorded
+                  ? 'Recorded focus study'
+                  : device.previewUpdatedAt
+                    ? (canLease ? 'Host preview' : 'Last frame') + ' · ' + manifest.media.width + ' × ' +
+                      manifest.media.height + ' · ' + manifest.media.fps + ' fps'
+                    : 'No preview'}
               </span>
-              {manifest.simulation ? <span className="t-label t-signal">Simulation</span> : null}
             </div>
             {controlGroups.length > 0 && (
               <div className="specimen__controls">
@@ -466,7 +453,7 @@ export function DevicePage() {
 
           <aside className="specimen__side">
             <header className="specimen__head">
-              <h2>Reserve time</h2>
+              <span className="field-kind">{manifest.kind} {manifest.simulation ? ' / Simulation' : ''}</span><h2>Reserve time</h2>
             </header>
 
             {plannedFocus !== undefined && (
@@ -491,7 +478,7 @@ export function DevicePage() {
                 )}
               </div>
               <p className="t-small">
-                Time starts when the instrument grants control, including while you wait for its first frame.
+                Billing starts when you get control, before the first frame appears.
               </p>
             </div>
 
@@ -522,12 +509,13 @@ export function DevicePage() {
                                 : null;
                         if (next === null) return;
                         event.preventDefault();
+                        cue('select');
                         setSeconds(durations[next]!);
                         event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('button')[next]?.focus();
                       }}
                       className="duration__option"
                       disabled={hold !== 'idle'}
-                      onClick={() => setSeconds(option)}
+                      onClick={() => {if(option!==blockSeconds) cue('select'); setSeconds(option);}}
                     >
                       {formatDuration(option)}
                       {blockSeconds === option && <SelectionIndicator group="duration" />}
@@ -537,7 +525,7 @@ export function DevicePage() {
 
                 <dl className="quote-breakdown" aria-label="Rental estimate">
                   <div>
-                    <dt>Rental · {formatDuration(blockSeconds)}</dt>
+                    <dt>Rental</dt>
                     <dd>
                       <Money shannons={blockShannons} />
                     </dd>
@@ -604,7 +592,7 @@ export function DevicePage() {
                       animate={hold === 'idle' || hold === 'locked'}
                       label={`${holdLabel}. ${holdHint}`}
                     >
-                      <img src={api.previewUrl(device.id, device.previewUpdatedAt ?? undefined)} alt="" />
+                      {device.previewUpdatedAt && <img src={api.previewUrl(device.id, device.previewUpdatedAt)} alt="" />}
                     </Aperture>
                     <span className="hold__label" aria-hidden="true">
                       {holdLabel}
@@ -682,7 +670,7 @@ export function DevicePage() {
                   budgetShannons={budgetShannons}
                   defaultBudgetShannons={defaultBudgetShannons}
                   disabled={hold !== 'idle'}
-                  hint="Buys the next block by itself when the time runs low, up to a cap you set."
+                  hint="Add time automatically up to your spending limit."
                   onChange={(checked, budget) => {
                     setAutoRenew(checked);
                     setBudgetShannons(budget);
@@ -769,14 +757,11 @@ export function DevicePage() {
               Field log
             </h2>
             <p className="t-small measure">
-              Every plate anyone has taken with this machine, numbered in the order it was taken. The log is public; the
-              frame is the machine&rsquo;s, the caption is the operator&rsquo;s.
+              {fieldLog.length ? 'Public photographs taken with this instrument.' : 'No public photographs yet.'}
             </p>
           </header>
 
-          {fieldLog.length === 0 ? (
-            <PageNote label="Field log">No plates yet. The first one is yours to take.</PageNote>
-          ) : (
+          {fieldLog.length > 0 && (
             <div className="plates">
               {fieldLog.map((capture) => (
                 <Plate

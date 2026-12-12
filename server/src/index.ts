@@ -22,6 +22,7 @@ import { PaymentService } from './payments/service.js';
 import { LeaseManager } from './leases/manager.js';
 import { RenterAuth } from './auth/tokens.js';
 import { RealtimeHub } from './realtime/hub.js';
+import { phoneListener } from './http/phone-listener.js';
 import { createRouter } from './http/routes.js';
 
 // Node's fetch ignores HTTP(S)_PROXY; the Fiber nodes and the dev chain are on
@@ -53,8 +54,12 @@ app.use((req, res, next) => {
 app.use(cors);
 app.use(express.json({ limit: '2mb' }));
 
+const mobile = phoneListener(app, hub);
 const startedAt = Date.now();
-app.use('/api', createRouter({ config, registry, manager, payments, captures, hub, auth, startedAt }));
+app.use('/api', createRouter({
+  config, registry, manager, payments, captures, hub, auth, startedAt,
+  phoneOrigin: mobile?.origin, phoneCertificate: mobile?.fingerprint,
+}));
 
 // Static builds are optional: the API works without them.
 if (fs.existsSync(config.webDist)) {
@@ -127,6 +132,14 @@ async function main(): Promise<void> {
     server.listen(config.port, config.bindHost, () => resolve());
   });
 
+  if (mobile) {
+    await new Promise<void>((resolve, reject) => {
+      mobile.server.once('error', reject);
+      mobile.server.listen(mobile.port, mobile.host, () => resolve());
+    });
+    console.log('  phone camera  ' + mobile.origin + '/agent/?adapter=phone');
+  }
+
   const scheme = tlsEnabled(config) ? 'https' : 'http';
   const host = config.bindHost === '0.0.0.0' ? 'localhost' : config.bindHost;
   const base = `${scheme}://${host}:${config.port}`;
@@ -153,6 +166,7 @@ function shutdown(signal: string): void {
   console.log(`\n[server] ${signal}: shutting down`);
   manager.stop();
   hub.close();
+  mobile?.server.close();
   server.close();
   closeDatabase();
   // Give in-flight sockets a moment, then leave.

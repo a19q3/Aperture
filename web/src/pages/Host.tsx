@@ -1,7 +1,8 @@
-import { ArrowLeftRight, ArrowRight, Camera, Microscope, Telescope, Bot } from 'lucide-react';
+import { OpticalField } from '../components/OpticalField';
+import { ArrowLeftRight, ArrowRight, Microscope, Telescope, Bot } from 'lucide-react';
 import { Icon } from '../design/Icon';
-import { useEffect, useMemo, useState } from 'react';
-import QRCode from 'qrcode';
+import { useState } from 'react';
+import { PhoneLink } from '../components/PhoneLink';
 import { formatDuration, formatRelative, shortHash, type LedgerSummary, type NetworkStatus } from '@aperture/shared';
 import { PageNote } from '../components/PageNote';
 import { Button, Field, Label, Money, Rule, Table, type TableColumn } from '../design';
@@ -10,36 +11,14 @@ import { setRenterToken, useRenterToken } from '../lib/auth';
 import { usePoll } from '../lib/hooks';
 
 /**
- * Frames H1 to H3 — Plug in, Set the price, The night shift. The host's side of
- * the marketplace, in the same daylight room as the index: one page that says
+ * Frames H1 to H3 — Plug in, Set the price, Earnings ledger. The host's side of
+ * the marketplace, in the same room as the index: one page that says
  * how to list a machine, and then shows exactly what the machines have earned.
  */
 
-const STEPS = [
-  {
-    no: '01',
-    title: 'Open the agent on the machine',
-    body: 'A phone, a laptop, anything with a camera and a browser. There is no app to install and no account to make.',
-  },
-  {
-    no: '02',
-    title: 'Let the browser use the camera',
-    body: 'The agent shows the picture it will stream, and only the controls the hardware really supports.',
-  },
-  {
-    no: '03',
-    title: 'Name it, place it, price it',
-    body: 'A price per second, in CKB. Untick anything you would rather strangers did not touch.',
-  },
-  {
-    no: '04',
-    title: 'It is in the index',
-    body: 'Within a second. Every lease is exclusive, every payment is held until the machine delivers, and you can end one at any moment.',
-  },
-];
-
 const HOST_ADAPTERS = [
-  { id: 'phone', label: 'Phone camera', detail: 'Camera · WebRTC', glyph: Camera },
+  { id:'moon',label:'Moon',detail:'Tycho · Simulation',glyph:Telescope },
+  { id:'diatom',label:'Diatom',detail:'400× · Simulation',glyph:Microscope },
   { id: 'telescope', label: 'Telescope', detail: 'Focus · Exposure', glyph: Telescope },
   { id: 'rover', label: 'Rover', detail: 'Drive · Gimbal', glyph: Bot },
   { id: 'microscope', label: 'Microscope', detail: 'Stage · Objectives', glyph: Microscope },
@@ -102,36 +81,6 @@ export function Host() {
   const network = usePoll(() => api.network(), 15000, 'network');
   const health = usePoll(() => api.health(), 60000, 'health');
 
-  // A phone cannot open "localhost", so the QR prefers an address the server
-  // says it is reachable on, and falls back to the page's own origin.
-  const agentUrl = useMemo(() => {
-    const candidates = [new URL('/agent/', window.location.href).href, ...(health.data?.lanUrls ?? [])];
-    return candidates.find(value => {
-      const url = new URL(value);
-      return url.protocol === 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-    }) ?? null;
-  }, [health.data]);
-
-  const [qr, setQr] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    if (!agentUrl) { setQr(null); return; }
-    void QRCode.toDataURL(agentUrl, {
-      margin: 4,
-      width: 200,
-      color: { dark: '#0C0C0E', light: '#F3F1EC' },
-    })
-      .then((url) => {
-        if (!cancelled) setQr(url);
-      })
-      .catch(() => {
-        if (!cancelled) setQr(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [agentUrl]);
-
   const summary = ledger.data;
   const nodes = network.data?.nodes ?? [];
   const nodeName = (id: string) => nodes.find((node) => node.id === id)?.name ?? id;
@@ -183,65 +132,38 @@ export function Host() {
   return (
     <div className="page host-page">
       <div className="shell">
-        <header className="masthead">
-          <h1 className="t-display masthead__title">Put an instrument online.</h1>
-          <p className="t-lead measure">
-            Connect an instrument, set its rate and choose which controls to share.
-          </p>
-        </header>
-
+        <PhoneLink health={health.data} failed={!!health.error}/>
         <Rule weight="ink" />
-
-        <section className="host" aria-label="Connect and list an instrument">
-
-
-          <aside className="host__open">
-            <h2 className="t-h4">Connect an instrument</h2>
-            <a className="btn btn--primary" href="/agent/" data-testid="open-agent">
-              Set up this device <Icon glyph={ArrowRight} />
-            </a>
-            {qr ? (
-              <img className="qr" src={qr} alt={`QR code for ${agentUrl}`} width={200} height={200} />
-            ) : null}
+        <section className="other-hosts" aria-label="Other instruments">
+          <div>
+            <h2 className="t-h4">Simulators</h2>
+            <p className="t-small">Run a virtual instrument in this browser.</p>
+          </div>
             <ul className="instrument-setup" aria-label="Set up by instrument kind">
               {HOST_ADAPTERS.map((adapter) => (
                 <li key={adapter.id}>
                   <a href={'/agent/?adapter=' + adapter.id}>
-                    <Icon glyph={adapter.glyph} size={22} />
+                    {adapter.id==='moon'||adapter.id==='diatom' ? <OpticalField subject={adapter.id} thumbnail/> : <Icon glyph={adapter.glyph} size={22} />}
                     <span><strong>{adapter.label}</strong><small>{adapter.detail}</small></span>
                     <Icon glyph={ArrowRight} size={15} />
                   </a>
                 </li>
               ))}
-            </ul>
-            {agentUrl && (
-              <p className="host__url t-mono" data-testid="agent-url">
-                {agentUrl}
-              </p>
-            )}
-
-            <p className="t-small">
-              {agentUrl
-                ? 'Scan on the machine you want to connect.'
-                : 'For another device, open the workshop at an HTTPS address reachable from that device.'}
-            </p>
-          </aside>
-          <ol className="steps">
-            {STEPS.map((step) => (
-              <li className="step" key={step.no}>
-                <span className="step__no t-mono">{step.no}</span>
-                <h2 className="t-h4 step__title">{step.title}</h2>
-                <p className="t-small">{step.body}</p>
+              <li>
+                <a href="/agent/" data-testid="open-agent">
+                  <Icon glyph={ArrowLeftRight} size={22} />
+                  <span><strong>Workshop</strong><small>Manage your listing</small></span>
+                  <Icon glyph={ArrowRight} size={15} />
+                </a>
               </li>
-            ))}
-          </ol>
+            </ul>
         </section>
 
         <section className="ledger" aria-labelledby="ledger-title">
           <Rule weight="ink" />
           <header className="section-head">
             <h2 id="ledger-title" className="t-h3">
-              The night shift
+              Earnings ledger
             </h2>
             <p className="t-small measure">
               {summary?.scope === 'renter'
@@ -262,14 +184,14 @@ export function Host() {
                 }
               }}
             >
-              <Field label="Access your ledger" className="ledger-access__field">
+              <Field label="Renter access token" className="ledger-access__field">
                 <input
                   className="field__input field__mono"
                   type="password"
                   autoComplete="off"
                   value={access}
                   onChange={(e) => setAccess(e.target.value)}
-                  placeholder="Renter access token"
+                  placeholder="Paste token"
                 />
               </Field>
               <Button type="submit" disabled={!access.trim()}>

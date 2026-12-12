@@ -97,7 +97,7 @@
   pointer-events: none;
 }
 
-.optical-title h1,
+.optical-title h2,
 .optical-display {
   font: 500 clamp(58px, min(8.6vw, 13.5svh), 132px)/0.92 var(--font-sans);
   letter-spacing: -0.038em;
@@ -419,14 +419,13 @@
 .price__row {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
 }
 
 .device-demo {
-  align-self: flex-start;
-  min-height: 36px;
+  min-height: 44px;
   font-size: 13px;
   color: var(--fg-2);
   text-decoration: underline;
@@ -1077,7 +1076,7 @@
   .optical-text {
     bottom: 74px;
   }
-  .optical-title h1,
+  .optical-title h2,
   .optical-display {
     font-size: clamp(54px, 16vw, 96px);
     margin-top: 14px;
@@ -1120,7 +1119,7 @@
   .optical-stage {
     min-height: 290px;
   }
-  .optical-title h1,
+  .optical-title h2,
   .optical-display {
     font-size: 52px;
   }

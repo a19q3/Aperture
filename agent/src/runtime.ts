@@ -59,6 +59,7 @@ export interface AgentSnapshot {
 }
 
 export interface RuntimeOptions {
+  preview?: HTMLVideoElement | null;
   adapterId: AdapterId;
   serverBase: string;
   /** Reuse a key so a restart keeps the same listing. */
@@ -81,6 +82,9 @@ function effectiveManifest(manifest: DeviceManifest, host: HostConfig): DeviceMa
     ...manifest,
     name: host.name.trim() || manifest.name,
     place: { ...manifest.place, label: host.place.trim() || manifest.place.label },
+    capture: manifest.kind === 'camera' && exposed && !exposed.includes('capture')
+      ? { ...manifest.capture, supported: false }
+      : manifest.capture,
     controls: exposed ? manifest.controls.filter((control) => exposed.includes(control.id)) : manifest.controls,
   };
 }
@@ -101,6 +105,9 @@ export class AgentRuntime {
   private lease: AgentLease | null = null;
   private timers: Array<ReturnType<typeof setInterval>> = [];
   private missedHeartbeats = 0;
+  private confirmedAt = 0;
+  private connecting = false;
+  private retired = false;
   private previewBusy = false;
   private stopped = true;
   private reconnectAttempt = 0;
@@ -155,42 +162,53 @@ export class AgentRuntime {
 
   // ── Lifecycle ─────────────────────────────────────────────────────────────
 
-  /** Prepare the machine, start media and go online. Resolves when registered. */
-  async start(): Promise<void> {
-    if (!this.stopped) return;
+  /** Open local media without creating a listing, publishing a preview or connecting. */
+  async prepare(): Promise<void> {
+    if (this.adapter || this.retired) return;
     this.stopped = false;
     this.patch({ phase: 'starting', message: null });
-
-    const adapter = createAdapter(this.options.adapterId);
+    const adapter = createAdapter(this.options.adapterId, this.options.preview);
     this.adapter = adapter;
     if (isProbeable(adapter)) {
       await adapter.prepare();
+      if (this.stopped) { await adapter.stop(); return; }
       this.patch({ probeNotes: adapter.probeNotes() });
     }
     this.stream = await adapter.start();
+    if (this.stopped) { await adapter.stop(); this.stream = null; return; }
     this.manifest = effectiveManifest(adapter.manifest(), this.host);
     this.patch({ manifest: this.manifest, telemetry: adapter.telemetry() });
 
     if (isStreamSwitching(adapter)) {
       this.unsubscribeStream = adapter.onStreamChange((stream) => {
         this.stream = stream;
+        this.patch({ telemetry: adapter.telemetry() });
         const track = stream.getVideoTracks()[0];
         if (this.videoSender && track) void this.videoSender.replaceTrack(track);
       });
     }
+  }
 
+  async start(): Promise<void> {
+    if (this.connecting || this.retired || this.ws) return;
+    this.connecting = true;
+    if (!this.adapter) await this.prepare();
+    if (this.stopped) return;
     await this.connect();
-
+    if (this.stopped) return;
     this.timers.push(setInterval(() => this.tick(), HEARTBEAT_MS));
     this.timers.push(setInterval(() => void this.sendPreview(), PREVIEW_MS));
-    this.timers.push(setInterval(() => void this.pollEarnings(), EARNINGS_MS));
+    if (!this.options.preview) {
+      this.timers.push(setInterval(() => void this.pollEarnings(), EARNINGS_MS));
+      void this.pollEarnings();
+    }
     void this.sendPreview();
-    void this.pollEarnings();
   }
 
   /** Take the machine offline and release the camera. */
   async stop(): Promise<void> {
     this.stopped = true;
+    this.retired = true;
     for (const timer of this.timers) clearInterval(timer);
     this.timers = [];
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
@@ -204,9 +222,12 @@ export class AgentRuntime {
       /* already closed */
     }
     this.ws = null;
+    this.stream = null;
     try {
-      await this.adapter?.safeState();
-      await this.adapter?.stop();
+      if (this.options.preview) await this.adapter?.stop();
+      else {
+        try { await this.adapter?.safeState(); } finally { await this.adapter?.stop(); }
+      }
     } catch {
       /* the machine is already quiet */
     }
@@ -227,7 +248,7 @@ export class AgentRuntime {
     if (!this.adapter) return;
     this.manifest = effectiveManifest(this.adapter.manifest(), host);
     this.patch({ manifest: this.manifest });
-    await this.syncHost();
+    if (this.snapshot.connected) await this.syncHost();
   }
 
   // ── Connection ────────────────────────────────────────────────────────────
@@ -240,19 +261,28 @@ export class AgentRuntime {
       );
       const ws = new WebSocket(url);
       this.ws = ws;
+      const timeout = setTimeout(() => {
+        if (this.ws === ws && !this.stopped) {
+          fail('The host did not respond. Check your connection.');
+          ws.close();
+        }
+      },8000);
       let settled = false;
       const fail = (reason: string): void => {
         if (settled) return;
+        clearTimeout(timeout);
         settled = true;
         reject(new Error(reason));
       };
 
       ws.onopen = () => {
+        if (this.stopped || this.ws !== ws) { ws.close(); return; }
         if (!this.manifest) return fail('the machine has no manifest');
         this.send({
           type: 'agent.hello',
           deviceKey: this.deviceKey,
           manifest: this.manifest,
+          pricing: this.options.preview ? hostPricing(this.host, this.pricing) : undefined,
           agentInfo: {
             userAgent: navigator.userAgent,
             platform: navigator.platform,
@@ -262,13 +292,20 @@ export class AgentRuntime {
         });
       };
       ws.onmessage = (event) => {
+        if (this.ws !== ws || this.stopped) return;
         let message: ServerToAgent;
         try {
           message = JSON.parse(String(event.data)) as ServerToAgent;
         } catch {
           return;
         }
+        if (message.type === 'agent.heartbeat.ack') {
+          this.confirmedAt = Date.now();
+          return;
+        }
         if (message.type === 'agent.welcome') {
+          clearTimeout(timeout);
+          this.confirmedAt = Date.now();
           this.options.storage.store.set(STORAGE_KEYS.deviceId, message.deviceId);
           this.pricing = message.pricing;
           this.reconnectAttempt = 0;
@@ -281,7 +318,7 @@ export class AgentRuntime {
             deviceId: message.deviceId,
             message: null,
           });
-          void this.syncHost();
+          if (!this.options.preview) void this.syncHost();
           if (!settled) {
             settled = true;
             resolve();
@@ -292,25 +329,51 @@ export class AgentRuntime {
       };
       ws.onerror = () => fail('the server refused the agent connection');
       ws.onclose = (event) => {
-        this.patch({ connected: false, streamUp: false });
         fail(event.reason || 'the agent connection closed');
-        if (!this.stopped) this.scheduleReconnect();
+        if (this.ws !== ws || this.stopped) return;
+        this.ws = null;
+        this.disconnected(event.code === 4003);
       };
     });
   }
 
-  private scheduleReconnect(): void {
-    if (this.reconnectTimer) return;
-    const delay = Math.min(10_000, 1_000 * 2 ** this.reconnectAttempt);
-    this.reconnectAttempt += 1;
-    this.patch({ phase: 'offline', message: `reconnecting in ${Math.round(delay / 1000)} s` });
-    // A machine nobody is watching must not keep moving.
-    void this.adapter?.safeState();
+  private disconnected(replaced = false): void {
     this.closePeerConnection();
+    this.lease = null;
+    void this.adapter?.safeState().catch(() => {});
+    this.patch({
+      phase: replaced ? 'error' : 'offline',
+      connected: false, streamUp: false, lease: null,
+      message: replaced ? 'This camera was opened in another window.' : 'Waiting for the host connection.',
+    });
+    if (!replaced) this.scheduleReconnect();
+  }
+
+  /** A captive portal or network handover may leave a half-open socket. */
+  networkLost(): void {
+    if (!this.ws || this.stopped || !this.snapshot.connected) return;
+    const socket = this.ws;
+    this.ws = null;
+    socket.close();
+    this.disconnected();
+  }
+
+  reconnectNow(): void {
+    if (!this.reconnectTimer || this.stopped) return;
+    clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    this.scheduleReconnect(0);
+  }
+
+  private scheduleReconnect(delay = Math.min(10_000, 1000 * 2 ** this.reconnectAttempt)): void {
+    if (this.stopped || this.reconnectTimer) return;
+    this.reconnectAttempt += 1;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      if (this.stopped) return;
-      this.connect().catch(() => this.scheduleReconnect());
+      if (this.stopped || this.ws) return;
+      this.connect().catch(() => {
+        if (this.snapshot.phase === 'offline') this.scheduleReconnect();
+      });
     }, delay);
   }
 
@@ -382,7 +445,8 @@ export class AgentRuntime {
   }
 
   private async onControl(leaseId: string, command: ControlCommand): Promise<void> {
-    if (!this.adapter) return;
+    if (!this.adapter || this.lease?.id !== leaseId) return;
+    if (!this.manifest?.controls.some(control => control.id === command.controlId)) return;
     try {
       const changed = await this.adapter.apply(command);
       const values: TelemetryValues = {
@@ -402,6 +466,7 @@ export class AgentRuntime {
   private async onCapture(captureId: string): Promise<void> {
     if (!this.adapter) return;
     try {
+      if (!this.lease || !this.manifest?.capture.supported) throw new Error('Capture is not enabled.');
       const blob = await this.adapter.capture();
       const [jpegBase64, size] = await Promise.all([blobToBase64(blob), blobDimensions(blob)]);
       this.send({
@@ -442,6 +507,7 @@ export class AgentRuntime {
       }
     };
     pc.onconnectionstatechange = () => {
+      if (this.pc !== pc) return;
       const state = pc.connectionState;
       if (state === 'connected') this.patch({ streamUp: true });
       if (state === 'failed') {
@@ -452,7 +518,9 @@ export class AgentRuntime {
     };
 
     const offer = await pc.createOffer();
+    if (this.pc !== pc) return;
     await pc.setLocalDescription(offer);
+    if (this.pc !== pc) return;
     this.send({ type: 'agent.signal', leaseId, signal: { kind: 'offer', sdp: offer.sdp ?? '' } });
   }
 
@@ -500,6 +568,11 @@ export class AgentRuntime {
       if (this.missedHeartbeats >= DEAD_MAN_MISSES) void this.deadMan();
       return;
     }
+    if (!this.snapshot.connected) return;
+    if (this.options.adapterId === 'phone' && Date.now() - this.confirmedAt > 4500) {
+      this.networkLost();
+      return;
+    }
     this.missedHeartbeats = 0;
     const telemetry = this.adapter?.telemetry() ?? {};
     this.send({ type: 'agent.heartbeat', ts: Date.now(), telemetry });
@@ -521,12 +594,13 @@ export class AgentRuntime {
   }
 
   private async sendPreview(): Promise<void> {
-    if (!this.adapter || this.lease || this.previewBusy) return;
+    if (!this.adapter || !this.snapshot.connected || this.lease || this.previewBusy) return;
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     this.previewBusy = true;
     try {
       const blob = await this.adapter.preview();
-      this.send({ type: 'agent.preview', jpegBase64: await blobToBase64(blob), ts: Date.now() });
+      const jpegBase64 = await blobToBase64(blob);
+      if (!this.stopped && this.snapshot.connected && !this.lease) this.send({ type: 'agent.preview', jpegBase64, ts: Date.now() });
     } catch {
       /* a preview is a nicety, never a heartbeat */
     } finally {

@@ -338,6 +338,8 @@
   gap: 8px 24px;
 }
 
+.index__simulation { display: none; }
+
 .directory__filters {
   display: flex;
   flex-wrap: wrap;
@@ -660,16 +662,27 @@
 
 @media (max-width: 720px) {
   .index .table__row {
-    grid-template-columns: clamp(56px, 18vw, 96px) minmax(0, 1fr) minmax(83px, 22%);
-    gap: 6px 10px;
+    grid-template-columns: clamp(64px, 20vw, 96px) minmax(0, 1fr) auto;
+    gap: 8px 12px;
   }
+  .index .table__cell--name { grid-column: 2 / -1; grid-row: 1; }
+  .index .table__cell--preview { grid-row: 1; }
+  .index .table__cell--price, .index .table__cell--status { grid-row: 2; align-self: center; }
   .index .table__cell--frame {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    align-self: center;
     white-space: normal;
+    text-align: left;
     font-size: 11px;
   }
   .index__frame-label {
-    display: inline;
+    position: absolute;
+    clip-path: inset(50%);
   }
+  .index__model { display: none; }
+  .index__simulation { display: inline; }
 }
 
 @media (max-width: 700px) {
@@ -758,4 +771,49 @@
     padding: 4px 0;
     border-top: 1px solid rgb(244 241 234 / 0.12);
   }
+}
+
+.study-invite {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  border-top: 1px solid var(--hairline);
+  padding-block: clamp(26px, 4vw, 64px);
+}
+.study-invite h2 {
+  font-size: clamp(28px, 3vw, 48px);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -.045em;
+}
+.study-invite p {
+  color: var(--fg-2);
+  font-size: 16px;
+  margin-top: 10px;
+}
+.study-invite .type-link {
+  color: var(--fg);
+  gap: 12px;
+}
+.directory .filter__item,
+.archive-tools .filter__item {
+  min-width: 44px;
+  justify-content: center;
+  align-items: center;
+}
+.directory__available input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+}
+@media (max-width: 700px) {
+  .directory .filter, .archive-tools .filter {
+    gap: 0 12px;
+    padding-block: 4px;
+  }
+  .directory__filters { margin-bottom: 8px; }
+  .directory .filter__item, .archive-tools .filter__item { font-size: 14px; }
+  .guide .pair-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .site-footer__mark a { display: inline-flex; align-items: center; min-height: 44px; }
 }

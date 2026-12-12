@@ -1,3 +1,4 @@
+import { editor } from './editor';
 import { walletState, payWithBrowserWallet, approveLeaseBudget } from '../wallet/state';
 import { describeCameraSource } from '@aperture/shared';
 import type {
@@ -145,6 +146,8 @@ export interface HealthResponse {
   agentUrl?: string;
   /** LAN addresses the agent page is reachable on, for the host's QR code. */
   lanUrls?: string[];
+  phoneOrigin?: string;
+  phoneCertificate?: string;
   /** ICE servers the renter's browser should use. */
   iceServers?: RTCIceServer[];
   [key: string]: unknown;
@@ -197,7 +200,7 @@ export const api = {
     const response = await request<CreateLeaseResponse>('/api/leases', {
       method: 'POST',
       body: JSON.stringify(own ? { ...body, autoRenewBudgetShannons: approved } : body),
-      headers: { 'idempotency-key': idempotencyKey() },
+      headers: { 'idempotency-key': idempotencyKey(), 'x-aperture-editor': editor() },
     });
     if (own && response.lease.wallet?.mode !== 'browser')
       throw new Error('Reconnect your wallet before reserving this instrument.');

@@ -12,7 +12,18 @@ see. Every lease is paid in native CKB over the
 [Fiber Network](https://fiber.world), through payment nodes we host ourselves —
 no public LSP. Browser wallets use a user-controlled node; Guest mode uses clearly labelled platform demo funds.
 
-The observing studio opens on an interactive viewfinder. Compare two recorded Orion settings, carry the chosen focus into a lease, and apply it after the simulator grants control. The reversible iris film is available from the opening screen. Use a saved plate as a reference over the live view, or compare two saved observations and their instrument readings in Field notes.
+**The Other Half** opens with two photographs in a single circle. Drag horizontally to compare the Moon with a diatom, then select a subject or scroll into a free focus trial. Follow that setting into a reservation. Apply the setting once the instrument grants control. The first stream frame, the paid clock, the selected focus and the instrument’s actual reading are distinct states.
+
+The photographic instruments use recorded sources and simulated optics. Their WebRTC streams and captures are 1920 × 1080 at the source. [Image credits and adaptations](web/public/media/credits.html) document the orbital mosaic and the diatom’s false colour. The Orion study and reversible iris sequence remain available below the directory.
+
+After a session, **Invite a friend** opens a two-author photograph. A partner can add a saved frame for free or rent another instrument. The second author submits a credited frame and the first author reviews it before publication. Either author can take down a published pair. The original captures remain in public Field notes. Invitations contain a pair ID and convey no wallet or device rights. Guests use a browser-local author ID. Clearing that browser's site data loses access to its guest editing rights. A localhost link works in another profile on that computer. Sharing with someone elsewhere requires a reachable installation.
+
+### Photographic preview
+
+With the server running and the web and agent builds available, run `node web/scripts/photographic-hosts.mjs 8787` to bring up both simulators. Replace 8787 with your local port. Each host uses a persistent Chromium profile under `~/.local/share/aperture/photographic-hosts/<port>`. Set `APERTURE_PROFILES` to isolate test profiles.
+
+Run `node web/scripts/field-check.mjs http://localhost:8787` for the free visual and Web Audio checks. On a disposable local Devnet with both photographic hosts available, `node web/scripts/other-half.mjs http://localhost:8787` rents both instruments with guest funds, checks full-resolution capture, publication and withdrawal, and leaves the two source photographs in the test archive.
+
 The browser walkthrough uses real Fiber payments and WebRTC with a telescope simulator
 and a recorded camera input. [Release screenshots and design review](docs/06-design-release.md)
 
@@ -157,21 +168,53 @@ re-read and written inside one transaction, a lease releases only the
 reservation it still owns, and the client ignores an invoice from a press that
 has already ended.
 
-### A real phone as the first rentable camera
+### Turn an iPhone or Android phone into a camera
 
-A browser only exposes the camera in a secure context, so serve HTTPS:
+Open **Host** on the desktop and scan the same QR with either phone. The phone
+opens in Safari or Chrome. **Open camera** requests video only. Check the
+private viewfinder, name, price and permitted controls. **Go online** publishes
+an idle preview and makes the camera rentable. Photos taken in a session can
+appear in Field notes. Use **Take offline** to stop.
+
+On a deployment with a trusted HTTPS origin, use `/host` directly. Forward
+`/agent/`, the API and the agent WebSocket on the same origin. No app install
+or separate QR for each operating system is needed.
+
+For a local Devnet test, start the Devnet dependencies described above, then run
 
 ```bash
-pnpm tls                          # self-signed certificate for this machine's LAN addresses
-pnpm start:tls
+pnpm build
+pnpm phone
 ```
 
-Open `https://<this-machine-on-your-network>:8787/agent/` on the phone and
-accept the certificate. The agent asks the camera what it can actually do and
-publishes only those controls — on the build machine's fake camera that was
-focus distance, resolution and capture; zoom, torch, exposure compensation,
-white balance and lens switching were reported as unavailable rather than
-invented.
+Open [Host](http://localhost:8818/host) on the computer. The renter interface
+stays on loopback. A separate HTTPS listener serves the phone on the LAN on
+port 8787. Both devices need a network that allows connections between them.
+Set `APERTURE_PHONE_HOST` to a private IPv4 address when multiple interfaces
+are available. Set `PORT` and `APERTURE_PHONE_PORT` to change the two ports.
+
+For a managed test device, **First visit · Local setup** offers the public test
+certificate and its fingerprint. Use your own desktop to verify the certificate.
+Stop at any unexpected warning. Remove the test trust after testing.
+See [Apple’s certificate guide](https://support.apple.com/en-us/102390) and
+[Google’s certificate guide](https://support.google.com/pixelphone/answer/2844832).
+The test issuer key is discarded when the single-address certificate is created.
+The server key stays on the desktop. You can also supply an existing certificate
+and key covering the LAN address with `APERTURE_PHONE_CERT` and `APERTURE_PHONE_KEY`.
+
+A code expires after ten minutes without a phone update. **New code** retires
+the old link. Pairing reports progress only and grants no camera or payment
+rights. Keep the phone in the foreground. A screen wake lock is requested
+where available. Leaving the tab, locking the screen or losing video frames
+stops sharing. Reopen the camera and confirm to resume. A short interruption
+can reconnect an idle listing. A dropped active session ends through the lease
+manager. The phone gives up on reconnecting after 45 seconds.
+
+For a disposable local Devnet, `pnpm check:phone` uses Playwright and
+`zbarimg` to read the rendered QR. Add `--webkit` for WebKit, `--failures`
+for connection and camera faults, `--rent` for a Devnet lease, or
+`--interrupt` to background the camera mid-session. These checks use browser
+test media. Override the desktop origin with `PHONE_TEST_BASE`.
 
 ## How it works
 
@@ -255,8 +298,9 @@ Verified on this machine, with the scripts in the repository:
 
 Not verified:
 
-- **A physical phone.** The camera path was exercised with Chromium's fake
-  media device, which reports a different capability set from a real phone.
+- **A physical phone.** Phone checks used an Android 16 emulator running Chrome
+  and the browser test cameras in Chromium and WebKit. Hardware camera controls,
+  iOS power management and real network transitions still need physical devices.
 - **The internet.** Everything ran on one machine, so there is no NAT
   traversal in the evidence. Set `APERTURE_ICE_SERVERS` to a STUN/TURN array
   for a deployment across networks.

@@ -1,4 +1,6 @@
-import { ArrowDown, ArrowRight, ArrowUpRight, Camera, Clock3, Play, Telescope } from 'lucide-react';
+import { cue } from '../lib/sound';
+import { OtherHalf } from '../components/OtherHalf';
+import { Aperture, ArrowDown, ArrowRight, ArrowUpRight, Camera, Clock3, Play, Telescope } from 'lucide-react';
 import { Icon } from '../design/Icon';
 import { AnimatePresence, motion } from 'motion/react';
 import { SelectionIndicator } from '../lib/interaction';
@@ -65,11 +67,12 @@ const COLUMNS: TableColumn<Row>[] = [
       return (
         <span className="index__name">
           <span className="index__title">{name}</span>
-          {line ? <span className="index__model t-small">{line}</span> : null}
+          {line && <span className="index__model t-small">{line}</span>}
           {/* On a narrow screen the place and kind columns fold into this line,
               and lower down the latency joins them. */}
           <span className="index__meta t-small">
-            {place.label} · {kind}
+            {place.label}{name.toLowerCase().includes(kind) ? '' : ' · ' + kind}
+            {simulation && !saysSimulation(name) && <span className="index__simulation"> · Simulation</span>}
             <span className="index__latency">
               {' · '}
               <Latency ms={row.device.stats.medianLatencyMs} />
@@ -188,10 +191,16 @@ export function Explore() {
   const { data, error, refresh } = usePoll(() => api.devices(), 4000, 'devices');
   const location = useLocation();
   const navigate = useNavigate();
+  // Keep the long, reversible Orion sequence available on demand. Once
+  // opened, leave it mounted so navigating within the index cannot jump.
+  const studyAnchor = location.hash === '#iris' || location.hash === '#focus-study';
+  const [studyOpened, openStudy] = useState(studyAnchor);
+  useEffect(() => { if (studyAnchor) openStudy(true); }, [studyAnchor]);
   const params = new URLSearchParams(location.search);
   const kind = KINDS.find((entry) => entry.id === params.get('kind'))?.id ?? 'all';
   const availableOnly = params.get('available') === '1';
   const updateFilter = (nextKind: typeof kind, onlyAvailable = availableOnly) => {
+    if (kind!==nextKind || onlyAvailable!==availableOnly) cue('select');
     const next = new URLSearchParams(location.search);
     if (nextKind === 'all') next.delete('kind');
     else next.set('kind', nextKind);
@@ -226,7 +235,7 @@ export function Explore() {
 
   return (
     <div className="page page--index">
-      <FocusStudy device={devices.find(isStudyInstrument)} />
+      <OtherHalf devices={devices} />
 
       <section id="fields" className="edition" data-room="darkroom" aria-labelledby="edition-title">
         <div className="edition__rail">
@@ -365,6 +374,7 @@ export function Explore() {
                     entry.id === 'all'
                       ? devices.length
                       : devices.filter((d) => d.manifest.kind === entry.id).length;
+                  if (entry.id !== 'all' && entry.id !== kind && !count) return null;
                   return (
                     <button
                       key={entry.id}
@@ -451,14 +461,28 @@ export function Explore() {
               <Icon glyph={Camera} size={22} />
               <h3>Control and capture</h3>
               <p>
-                Operate the instrument from the cockpit. Save frames to Field notes and release the machine when you
-                finish.
+                Save a frame to Field notes, then end your session. <Link to="/pairs/new" className="pair-link">Invite a friend</Link> to complete the other half.
               </p>
             </li>
           </ol>
         </section>
       </div>
-      <OpticalEntrance />
+      {studyOpened || studyAnchor ? (
+        <>
+          <OpticalEntrance />
+          <FocusStudy device={devices.find(isStudyInstrument)} />
+        </>
+      ) : (
+        <section className="shell study-invite" aria-labelledby="study-heading">
+          <div>
+            <h2 id="study-heading">Orion study</h2>
+            <p>Compare two recorded focus settings on the Orion Nebula.</p>
+          </div>
+          <Link className="type-link" to="#iris">
+            <Icon glyph={Aperture} /> Open the iris <Icon glyph={ArrowRight} />
+          </Link>
+        </section>
+      )}
       {film && <FilmViewer film={film} onClose={() => setFilm(null)} />}
     </div>
   );

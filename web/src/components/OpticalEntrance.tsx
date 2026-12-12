@@ -299,7 +299,7 @@ export function OpticalEntrance() {
             src={MEDIA + '/iris-portrait.webp'}
             srcSet={MEDIA + '/iris-portrait-small.webp 1080w, ' + MEDIA + '/iris-portrait.webp 2511w'}
             sizes="(max-width:650px) 100vh, 87vw"
-            fetchPriority="high"
+            loading="lazy" fetchPriority="low"
             alt="Macro photograph of seven iris blades inside a Canon lens, with a ring of reflected light on the glass."
           />
         </picture>
@@ -310,7 +310,7 @@ export function OpticalEntrance() {
             <p className="optical-label">
               Optical study <span>/</span> Orion
             </p>
-            <h1>Look<br />closer.</h1>
+            <h2>Look<br />closer.</h2>
             <p className="optical-deck">Take control of a remote instrument. Tune the view and keep the frame you find.</p>
           </div>
           <div className="optical-arrival" aria-hidden="true">

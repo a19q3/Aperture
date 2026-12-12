@@ -1,0 +1,442 @@
+.page.host-page {
+  padding-top: 0;
+}
+.lens-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  align-items: center;
+  column-gap: 5vw;
+  padding: clamp(40px, 6svh, 90px) 3vw;
+  min-height: min(820px, calc(100svh - var(--header-h)));
+  color: #faf9f7;
+}
+.lens-intro {
+  align-self: end;
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+.lens-index,
+.lens-flow b,
+.lens-address {
+  font:
+    500 12px/1.4 'IBM Plex Mono',
+    monospace;
+  letter-spacing: 0.03em;
+}
+.lens-index {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-transform: uppercase;
+}
+.lens-index span:first-child {
+  width: 8px;
+  height: 8px;
+  background: var(--signal);
+  border-radius: 50%;
+}
+.lens-intro h1 {
+  font:
+    500 clamp(68px, 7.4vw, 140px) / 0.94 'Instrument Sans',
+    sans-serif;
+  letter-spacing: -0.073em;
+  max-width: 9.4ch;
+  text-wrap: balance;
+  margin: 26px 0 22px;
+  overflow-wrap: anywhere;
+}
+.lens-intro p,
+.lens-foot details p {
+  font-size: clamp(16px, 1.38vw, 22px);
+  line-height: 1.43;
+  color: #bdbdbd;
+  max-width: 37ch;
+  text-wrap: pretty;
+}
+.lens-flow[hidden] {
+  display: none;
+}
+.lens-flow {
+  display: flex;
+  gap: clamp(12px, 2.1vw, 38px);
+  margin-top: 30px;
+}
+.lens-flow span {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: #a8a8a8;
+  font-weight: 500;
+  font-size: 15px;
+}
+.lens-flow b {
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  border-radius: 50%;
+  border: 1px solid #4d4d4d;
+  width: 28px;
+  height: 28px;
+}
+.lens-flow [aria-current],
+.lens-flow [data-done='true'] {
+  color: white;
+}
+.lens-flow [aria-current] b,
+.lens-flow [data-done='true'] b {
+  color: #000;
+  background: var(--signal);
+  border-color: transparent;
+}
+.lens-scope {
+  grid-column: 2;
+  grid-row: 1/3;
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: min(100%, 68svh, 730px);
+  aspect-ratio: 1;
+  justify-self: center;
+  isolation: isolate;
+}
+.lens-rim,
+.lens-disc,
+.lens-view {
+  position: absolute;
+  inset: 4.5%;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.lens-disc {
+  background: #111;
+  z-index: -1;
+}
+.lens-disc canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.lens-disc canvas + canvas {
+  clip-path: inset(0 0 0 50%);
+}
+.lens-rim {
+  inset: 0;
+  background:
+    repeating-conic-gradient(#666 0deg 0.24deg, transparent 0.24deg 3deg),
+    repeating-conic-gradient(var(--signal) 0deg 0.5deg, transparent 0.5deg 90deg);
+  mask: radial-gradient(closest-side, transparent 97%, #000 97.4%);
+  transform: rotate(-0.15deg);
+}
+.lens-code,
+.lens-core {
+  width: 48%;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: white;
+  outline: 7px solid #000;
+  image-rendering: pixelated;
+}
+.lens-code {
+  position: relative;
+}
+.lens-core {
+  background: #050505;
+  border-radius: 50%;
+  outline: 1px solid #b8b8b8;
+  color: var(--signal);
+}
+.lens-core svg {
+  width: 35%;
+  height: 35%;
+}
+.lens-view {
+  width: 91%;
+  height: 91%;
+  object-fit: cover;
+  outline: 1px solid #515151;
+}
+.lens-foot {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: start;
+  margin-top: 27px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.lens-foot :is(button, a, summary),
+.lens-intro .lens-here {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  min-height: 44px;
+  font-size: 16px;
+  line-height: 1.25;
+  font-weight: 500;
+  color: inherit;
+  background: none;
+  border: none;
+  transition:
+    color 0.15s,
+    background-color 0.15s,
+    transform 0.14s;
+  overflow-wrap: anywhere;
+}
+.lens-foot :is(button, a):active {
+  transform: scale(0.98);
+}
+.lens-tools {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+.lens-tools svg {
+  width: 18px;
+  height: 18px;
+}
+.lens-tools button:first-child {
+  min-width: 148px;
+  justify-content: center;
+}
+.lens-tools button:first-child,
+.lens-foot .lens-action,
+.lens-foot .lens-retry {
+  background: white;
+  color: #070707;
+  padding: 14px 23px;
+  min-height: 52px;
+  max-width: 100%;
+  text-align: left;
+}
+.lens-action svg {
+  flex: none;
+}
+.lens-foot .lens-here,
+.lens-foot summary {
+  color: #bdbdbd;
+  font-size: 15px;
+}
+.lens-foot details {
+  max-width: 100%;
+}
+.lens-foot summary::-webkit-details-marker {
+  display: none;
+}
+.lens-foot details[open] svg {
+  transform: rotate(180deg);
+}
+.lens-foot details p {
+  font-size: 15px;
+  max-width: 50ch;
+}
+.lens-address {
+  display: block;
+  margin-block: 9px;
+  word-break: break-word;
+}
+.lens-foot input {
+  max-width: 100%;
+  background: #181818;
+  min-height: 44px;
+}
+.other-hosts {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 40px;
+  padding-block: 56px;
+  align-items: start;
+}
+.other-hosts .instrument-setup {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+@media (hover: hover) {
+  .lens-foot :is(button, a, summary):hover {
+    color: var(--signal-soft);
+  }
+  .lens-tools button:first-child:hover,
+  .lens-foot .lens-action:hover,
+  .lens-foot .lens-retry:hover {
+    background: #ff742b;
+    color: black;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lens-scope :is(.lens-core, .lens-view) {
+    animation: lens-iris 0.34s cubic-bezier(0.22, 0.75, 0.23, 1);
+  }
+  @keyframes lens-iris {
+    from {
+      clip-path: circle(13%);
+      opacity: 0.45;
+    }
+    to {
+      clip-path: circle(72%);
+      opacity: 1;
+    }
+  }
+}
+@media (min-width: 791px) {
+  /* Keep the scan target and help trigger still as the instructions expand. */
+  .lens-scope {
+    align-self: start;
+    margin-block-start: clamp(0px, 10svh - 32px, 92px);
+  }
+  .lens-intro {
+    align-self: start;
+    margin-block-start: clamp(0px, 15svh - 94px, 100px);
+  }
+}
+@media (max-width: 1150px) {
+  .lens-link {
+    padding-inline: 0;
+    gap: 0 24px;
+  }
+  .lens-intro h1 {
+    font-size: clamp(50px, 7vw, 84px);
+  }
+  .other-hosts .instrument-setup {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 790px) {
+  .lens-link {
+    grid-template-columns: 100%;
+    grid-template-rows: auto auto auto;
+    min-height: auto;
+    padding-block: 28px 36px;
+    row-gap: 23px;
+  }
+  .lens-index {
+    font-size: 11px;
+  }
+  .lens-intro h1 {
+    max-width: 100%;
+    font-size: clamp(42px, 9.5vw, 66px);
+    margin: 14px 0;
+  }
+  .lens-intro p {
+    font-size: 16px;
+    max-width: 45ch;
+  }
+  .lens-flow {
+    margin-top: 16px;
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+  .lens-flow span {
+    font-size: 14px;
+    gap: 6px;
+  }
+  .lens-flow b {
+    width: 23px;
+    height: 23px;
+  }
+  .lens-scope {
+    grid-column: 1;
+    grid-row: 2;
+    width: min(100%, 370px);
+  }
+  .lens-code {
+    width: 55%;
+  }
+  .lens-foot {
+    grid-row: 3;
+    margin-top: 0;
+    align-items: center;
+  }
+  .lens-intro .lens-here {
+    margin-top: 20px;
+    background: white;
+    color: #000;
+    min-height: 52px;
+    justify-content: center;
+    width: 100%;
+    font-size: 17px;
+  }
+  .lens-tools button:first-child {
+    background: transparent;
+    color: white;
+    padding-inline: 0;
+    min-width: 108px;
+  }
+  .lens-intro .lens-here svg:last-child {
+    margin-left: 10px;
+  }
+  .other-hosts {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding-block: 32px;
+  }
+}
+@media (max-width: 470px) {
+  .other-hosts .instrument-setup {
+    grid-template-columns: 1fr;
+  }
+  .lens-flow {
+    gap: 12px;
+  }
+}
+.lens-setup {
+  display: grid;
+  max-width: 45ch;
+  gap: 9px;
+  margin: 6px 0 18px;
+  overflow-wrap: anywhere;
+}
+.lens-setup code {
+  font:
+    12px/1.5 'IBM Plex Mono',
+    monospace;
+  color: #ababab;
+}
+.lens-foot .lens-setup a {
+  display: inline;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  min-height: 0;
+  font-size: inherit;
+}
+.lens-foot .lens-setup > a {
+  color: var(--signal-soft);
+  font-size: 16px;
+  justify-self: start;
+  padding-block: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lens-flow b {
+    transition:
+      background-color 0.22s ease,
+      color 0.22s ease,
+      border-color 0.22s ease;
+  }
+  .lens-link[data-step='opened'] .lens-rim,
+  .lens-link[data-step='available'] .lens-rim {
+    animation: lens-register 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .lens-action svg,
+  .lens-tools svg {
+    transition: transform 0.22s ease;
+  }
+  .lens-action:hover svg {
+    transform: translateX(4px);
+  }
+  .lens-tools button:last-child:hover svg {
+    transform: rotate(45deg);
+  }
+  @keyframes lens-register {
+    from {
+      transform: rotate(-30deg);
+    }
+    to {
+      transform: rotate(0);
+    }
+  }
+}

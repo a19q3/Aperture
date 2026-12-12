@@ -38,6 +38,7 @@ import { walletRouter } from './wallet.js';
  */
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import os from 'node:os';
+import { mountPhone } from './phone.js';
 import { z } from 'zod';
 import type { CreateLeaseRequest, DeviceManifest, LeaseQuote } from '@aperture/shared';
 import { tlsEnabled, type Config } from '../config.js';
@@ -48,6 +49,7 @@ import { AuthError, type RenterAuth } from '../auth/tokens.js';
 import { PaymentError, type PaymentService } from '../payments/service.js';
 import { CaptureError, type RealtimeHub } from '../realtime/hub.js';
 import type { CaptureStore } from '../captures/store.js';
+import { mountPairs, recordGuestAuthor } from '../captures/pairs.js';
 import { ledgerSummary } from '../ledger.js';
 
 export interface RouteDeps {
@@ -59,6 +61,8 @@ export interface RouteDeps {
   hub: RealtimeHub;
   auth: RenterAuth;
   startedAt: number;
+  phoneOrigin?: string;
+  phoneCertificate?: string;
 }
 
 const RegisterBodySchema = z.object({
@@ -106,8 +110,10 @@ const ESCROW_NOTE =
 function lanAgentUrls(config: Config): string[] {
   const scheme = tlsEnabled(config) ? 'https' : 'http';
   const urls: string[] = [];
-  for (const entries of Object.values(os.networkInterfaces())) {
+  for (const [name, entries] of Object.entries(os.networkInterfaces())) {
+    if (/^(docker|br-|veth|tailscale|tun|utun|wg|virbr|vmnet|vbox|podman)/i.test(name)) continue;
     for (const entry of entries ?? []) {
+      if (!['::','0.0.0.0',entry.address].includes(config.bindHost)) continue;
       if (entry.family === 'IPv4' && !entry.internal) urls.push(`${scheme}://${entry.address}:${config.port}/agent/`);
     }
   }
@@ -117,6 +123,8 @@ function lanAgentUrls(config: Config): string[] {
 export function createRouter(deps: RouteDeps): Router {
   const router = express.Router();
   const { config, registry, manager, payments, captures, hub, auth } = deps;
+  mountPhone(router, registry);
+  mountPairs(router,deps,req=>{const token=renterTokenFrom(req);return token?auth.verify(token):null;});
   router.use('/wallet', walletRouter(auth, manager));
 
   // ── Health and network ───────────────────────────────────────────────────
@@ -133,7 +141,9 @@ export function createRouter(deps: RouteDeps): Router {
       iceServers: config.iceServers,
       // A phone cannot open "localhost", so the host page's QR code needs an
       // address this machine is actually reachable on.
-      lanUrls: lanAgentUrls(config),
+      lanUrls: deps.phoneOrigin ? [deps.phoneOrigin + '/agent/'] : lanAgentUrls(config),
+      phoneOrigin: deps.phoneOrigin,
+      phoneCertificate: deps.phoneCertificate,
     });
   });
 
@@ -331,6 +341,7 @@ export function createRouter(deps: RouteDeps): Router {
       const created = await manager.createLease(body as CreateLeaseRequest, identity, {
         idempotencyKey: idempotencyKeyFrom(req),
       });
+      if (identity.renterId === deps.config.renterId) recordGuestAuthor(req, identity.renterId, created.lease.id);
       res.status(201).json(created);
     } catch (err) {
       next(err);

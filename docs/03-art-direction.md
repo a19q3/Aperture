@@ -186,8 +186,12 @@ story.
 
 ## 9. Sound
 
-Off until the visitor turns it on, and then only six cues, each naming a fact
-the page already shows: a payment reaching the next node, the funds locking, the
-machine answering a control, a plate being taken, a second of purchased time
-being consumed, and ten seconds of it left. No ambience and no music, and no audio files — every cue is
-synthesised. The toggle sits in the daylight header and says on or off.
+The black header carries one sound preference across the marketplace and host console. Sound starts off. Each cue reinforces a visible change and all controls work in silence.
+
+- Dragging the divider moves a short mechanical sound across the stereo field. The centre has a distinct detent. The focus ring uses the same spacing and a distinct mark at 50 µm.
+- Pressing, releasing early and locking funds have separate cues. The payment animation has no success tone of its own. A live view sounds only on the first decoded frame.
+- Sending a command makes a soft click. A higher, short response follows the last acknowledged setting after the dial settles. A two-part shutter follows a saved plate.
+- Purchased time runs quietly. One double pulse marks ten seconds left. Renewal resets that warning. Closing a session has a descending sound.
+- An invitation and a reply each play one interval. Publication resolves both into a chord.
+
+The renderer uses a single Web Audio context per active page. Muting or hiding the tab fades and closes the output. Saved preferences become audible again after a user gesture. Short cooldowns limit intense drags. Media playback has its own controls.

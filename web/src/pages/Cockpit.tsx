@@ -1,3 +1,6 @@
+import { FocusRing } from '../components/FocusRing';
+import { formatCountdown, shannonsToCkb, subjectFor, subjects } from '@aperture/shared';
+import { pendingPair } from '../lib/pairs';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Camera, Check, Clock3, Crosshair, Grid3X3, Layers2, Plus, SlidersHorizontal, Square } from 'lucide-react';
 import { Icon } from '../design/Icon';
@@ -43,6 +46,9 @@ const LINK: Record<string, string> = {
 };
 
 export function Cockpit() {
+  const [tools,setTools]=useState(false);
+  const [fit,setFit]=useState(false);
+  const [invitation]=useState(()=>pendingPair());
   const [, setApprovedBudget] = useState('');
   const { leaseId = '' } = useParams();
   const [params] = useSearchParams();
@@ -120,6 +126,7 @@ export function Cockpit() {
     }
     if (wasLive.current) return;
     wasLive.current = true;
+    cue('live');
     if (reduced) return;
     setReveal('shut');
     const opening = window.setTimeout(() => setReveal('open'), 60);
@@ -140,14 +147,14 @@ export function Cockpit() {
   // Ten seconds of purchased time left, said once.
   useEffect(() => {
     const remaining = clock.remainingMs;
-    if (remaining > 10_000) {
+    if (current?.state !== 'active' || remaining > 10_000) {
       warned.current = false;
       return;
     }
     if (remaining <= 0 || warned.current) return;
     warned.current = true;
     cue('low');
-  }, [clock.remainingMs]);
+  }, [clock.remainingMs, current?.state]);
 
   useEffect(() => {
     if (!device) return;
@@ -169,10 +176,13 @@ export function Cockpit() {
     return merged;
   }, [values, telemetry, device, pendingControls]);
 
+  const lastCommand = useRef<Record<string, number>>({});
   const onControl = useCallback(
     (controlId: string, value: ControlValue) => {
       const seq = sendControl(controlId, value);
       if (seq === null) return;
+      lastCommand.current[controlId]=seq;
+      cue('send');
       setValues((previous) => ({ ...previous, [controlId]: value }));
       setPendingControls((previous) => ({ ...previous, [controlId]: seq }));
     },
@@ -182,6 +192,7 @@ export function Cockpit() {
   useEffect(() => {
     if (!lastAck?.controlId) return;
     const controlId = lastAck.controlId;
+    if (lastCommand.current[controlId] !== lastAck.seq) return;
     setPendingControls((previous) => {
       if ((previous[controlId] ?? 0) > lastAck.seq) return previous;
       const next = { ...previous };
@@ -190,15 +201,21 @@ export function Cockpit() {
     });
     setAckRtt((previous) => ({ ...previous, [controlId]: lastAck.rttMs }));
     setFlashId(controlId);
-    cue('ack');
+    // Let a drag settle before sounding the last confirmed adjustment.
+    const answer = window.setTimeout(() => {
+      if(lastCommand.current[controlId]===lastAck.seq) cue('ack');
+    },55);
     const timer = window.setTimeout(() => setFlashId(null), 700);
-    return () => window.clearTimeout(timer);
+    return () => {window.clearTimeout(timer);window.clearTimeout(answer)};
   }, [lastAck]);
 
   /* ── Words ─────────────────────────────────────────────────────────────── */
 
   const controllable = isControllable(current);
   const ended = isEnded(current);
+  const subject=subjectFor(device);
+  const immersive=!!subject && !ended;
+  const hasRing=immersive && device?.manifest.controls.some(c=>c.id==='focus'&&!c.readonly&&c.type==='range');
   const plannedFocus = studyFocus(device, params.get('frame'));
   const focusMatchesPlan = plannedFocus !== undefined && telemetry.focus === plannedFocus && !pendingControls.focus;
   const planAcknowledged =
@@ -215,19 +232,52 @@ export function Cockpit() {
   const latest = [...captures, ...(saved.data ?? [])]
     .filter((frame) => frame.leaseId === leaseId)
     .sort((a, b) => b.capturedAt - a.capturedAt)[0];
-  // A second of purchased time, consumed. The cue is the meter's hand moving
-  // and nothing else; it stops the moment the lease does.
-  const ticked = useRef(0);
+  const previousState=useRef(current?.state);
+  const previousTime=useRef(current?.purchasedSeconds);
+  useEffect(()=>{
+    if(previousState.current==='active' && ended) cue('ended');
+    if(previousState.current==='active' && current?.state==='active' && previousTime.current!==undefined &&
+      current.purchasedSeconds>previousTime.current) cue('lock');
+    previousState.current=current?.state;
+    previousTime.current=current?.purchasedSeconds;
+  },[current?.state,current?.purchasedSeconds,ended]);
+  useEffect(()=>{ if(failure?.message) cue('error') },[failure?.message]);
+
+  const toolsButton=useRef<HTMLButtonElement>(null);
+  const closeButton=useRef<HTMLButtonElement>(null);
+  function closeTools() {
+    setTools(false);
+    requestAnimationFrame(()=>toolsButton.current?.focus({preventScroll:true}));
+  }
   useEffect(() => {
-    const consumed = Math.floor(clock.consumedSeconds);
-    if (!controllable || ended) {
-      ticked.current = consumed;
+    if (!tools || !immersive) return;
+    const close = closeButton.current;
+    close?.parentElement?.scrollTo(0, 0);
+    close?.focus({ preventScroll: true });
+    // A touch outside dismisses the sheet. Keyboard navigation stays inside it.
+    const header = document.querySelector<HTMLElement>('.site-header');
+    const wasInert = header?.inert;
+    if (header) header.inert = true;
+    return () => { if (header) header.inert = Boolean(wasInert); };
+  }, [tools, immersive]);
+
+  function panelKeys(event: React.KeyboardEvent<HTMLElement>) {
+    if (!immersive || !tools || openPlate) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeTools();
       return;
     }
-    if (consumed <= ticked.current) return;
-    ticked.current = consumed;
-    cue('tick');
-  }, [clock.consumedSeconds, controllable, ended]);
+    if (event.key !== 'Tab') return;
+    const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+      'a[href],button:enabled,input:enabled,select:enabled,textarea:enabled,summary,[tabindex="0"]'
+    )).filter(el => el.tabIndex >= 0 && el.getClientRects().length && !el.closest('[inert]'));
+    const edge = event.shiftKey ? controls[0] : controls.at(-1);
+    if (document.activeElement === edge) {
+      event.preventDefault();
+      (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
+    }
+  }
 
   const stateLine = !current
     ? 'Reading the lease'
@@ -259,7 +309,7 @@ export function Cockpit() {
   return (
     <div
       className="cockpit"
-      data-room={ended ? 'daylight' : 'darkroom'}
+      data-room="darkroom" data-finder={immersive || undefined} data-tools={tools || undefined} data-fit={fit || undefined}
       data-ended={ended || undefined}
       data-operating={controllable || undefined}
     >
@@ -285,8 +335,9 @@ export function Cockpit() {
         <h1>{ended && latest ? latest.caption || 'Your observation' : (manifest?.name ?? 'Instrument session')}</h1>
       </header>
       <div className="cockpit__body">
-        <section className="cockpit__stage" aria-label="Live image">
-          <div className="stage" data-video={video} data-ended={ended ? 'true' : undefined}>
+        {immersive && tools && <button className="tools-backdrop" tabIndex={-1} aria-label="Dismiss controls" onClick={closeTools}/>}
+        <section inert={immersive && tools} className="cockpit__stage" aria-label={ended ? 'Session result' : 'Live image'}>
+          {!(ended && latest) && <div className="stage" data-video={video} data-ended={ended ? 'true' : undefined}>
             {ended ? (
               // The image is gone because the machine is. A closed aperture says
               // that better than a black rectangle holding the last frame.
@@ -310,6 +361,29 @@ export function Cockpit() {
                   onFirstFrame={setPaintedStream}
                   label="Live image from the machine"
                 />
+                {immersive && (
+                  <>
+                    {firstFrame && <i className="focus-target" aria-hidden="true"/>}
+                    <div className="finder-overlay">
+                      <div>
+                        <p className="field-kind">Simulation / {manifest?.kind}</p>
+                        <strong>{subjects[subject].title}</strong>
+                        <span className="finder-state" data-testid="field-state">{stateLine}{(controlRtt.median ?? linkRtt) != null ? ' · '+formatLatency(controlRtt.median ?? linkRtt):''}</span>
+                      </div>
+                      <div className="field-clock" data-low={clock.remainingMs>0 && clock.remainingMs<=10000 || undefined}>
+                        <strong>{formatCountdown(clock.remainingMs).split('.')[0]} <small>remaining</small></strong>
+                        <small>{shannonsToCkb(clock.costShannons,4)} CKB used</small>
+                      </div>
+                      <Button disabled={!controllable || busy==='release'} onClick={()=>void release()} data-testid="end-field">{busy==='release'?'Ending…':'End session'}</Button>
+                    </div>
+                    {firstFrame && <div className="finder-options">
+                      <button aria-pressed={fit} type="button" onClick={()=>{cue('select');setFit(!fit)}}>{fit?'Fill view':'Fit frame'}</button>
+                      {plannedFocus!==undefined && !planReady && <button disabled={!controllable || connection!=='open' || !!pendingControls.focus}
+                        onClick={()=>onControl('focus',plannedFocus)}>Apply {plannedFocus} µm</button>}
+                      <span role="status">{busy==='capture'?'Saving…':pendingControls.focus?'Awaiting instrument':planReady?'At planned focus':null}</span>
+                    </div>}
+                  </>
+                )}
                 {firstFrame && reference && (
                   <div className="stage-reference">
                     <img src={api.captureImageUrl(reference.id)} alt="" />
@@ -335,28 +409,41 @@ export function Cockpit() {
                 {reveal ? <Aperture className="stage__reveal" open={reveal === 'open' ? 1 : 0} size="260%" /> : null}
               </>
             )}
-          </div>
+          </div>}
 
           {!ended && manifest && (
-            <div className="viewfinder-actions">
+            <div className={immersive?"finder-tools":"viewfinder-actions"}>
               <div className="viewfinder-actions__tools" aria-label="Viewfinder tools" role="group">
-                <button type="button" aria-pressed={grid} onClick={() => setGrid(!grid)}>
+                <button type="button" aria-pressed={grid} onClick={() => {cue('select');setGrid(!grid)}}>
                   <Icon glyph={Grid3X3} /> Grid
                 </button>
                 <button type="button" aria-pressed={Boolean(reference)} disabled={!newestCapture || !firstFrame}
-                  onClick={() => setReference(reference ? null : newestCapture ?? null)}>
+                  onClick={() => {cue('select');setReference(reference ? null : newestCapture ?? null)}}>
                   <Icon glyph={Layers2} /> Reference
                 </button>
               </div>
+              {immersive && <>
+                {hasRing ? <FocusRing value={Number(controlValues.focus??50)} onChange={n=>onControl('focus',n)}
+                  disabled={!controllable||connection!=='open'} actual={typeof telemetry.focus==='number'?telemetry.focus:undefined}
+                  pending={!!pendingControls.focus}/> : <span>Fixed focus</span>}
+                <div className="finder-buttons">
+                  <button type="button" className="type-link" aria-expanded={tools} aria-haspopup="dialog" ref={toolsButton} aria-controls="instrument-tools" onClick={()=>{cue('select');setTools(!tools)}}>
+                    <Icon glyph={SlidersHorizontal} size={17}/> Controls
+                  </button>
+                  {newestCapture && <button className="finder-thumbnail" aria-label="Review latest plate" onClick={()=>setOpenPlate(newestCapture)}>
+                    <img src={api.captureImageUrl(newestCapture.id)} alt=""/>
+                  </button>}
+                </div>
+              </>}
               {manifest.capture.supported && (
                 <Button variant="primary" type="submit" form="capture-form" className="viewfinder-actions__capture"
-                  disabled={!controllable || !firstFrame || busy === 'capture'} data-testid="capture" size="sm">
+                  aria-label="Capture" disabled={!controllable || !firstFrame || busy === 'capture'} data-testid="capture" size="sm">
                   <Icon glyph={Camera} /> {busy === 'capture' ? 'Saving…' : 'Capture'}
                 </Button>
               )}
             </div>
           )}
-          {!ended && manifest && (
+          {!ended && manifest && !immersive && (
             <FrameCaption
               name={manifest.name}
               source={
@@ -406,6 +493,12 @@ export function Cockpit() {
 
           {ended && latest && (
             <div className="session-plate">
+              <div className="invite-line">
+                <Button variant="primary" to={'/pairs/'+(invitation||'new')+'?plate='+latest.id}>
+                  {invitation?'Complete the pair':'Invite a friend'} <Icon glyph={ArrowRight}/>
+                </Button>
+                <span>{invitation?'Review your photograph before sending.':'Let someone else shoot the other half.'}</span>
+              </div>
               <Plate
                 capture={latest}
                 imageUrl={api.captureImageUrl(latest.id)}
@@ -423,13 +516,16 @@ export function Cockpit() {
           )}
         </section>
 
-        {current && ended && <Receipt lease={current} onDone={() => iris.transition('/#index', 'paper')} />}
+        {current && ended && <Receipt lease={current} onDone={() => iris.transition('/#index', 'darkroom')} />}
         {!ended && (
-          <aside className="cockpit__side">
+          <aside onKeyDown={panelKeys} id="instrument-tools" className="cockpit__side" inert={immersive && !tools}
+            role={immersive ? 'dialog' : undefined} aria-modal={immersive && tools || undefined}
+            aria-label="Instrument controls">
+            {immersive && <button className="tools-close" type="button" ref={closeButton} onClick={closeTools}>Close controls ×</button>}
             <nav className="cockpit__jump" aria-label="Cockpit panels">
               <a href="#lease-meter"><Icon glyph={Clock3} size={15} /> Time &amp; cost</a>
               <a href="#controls"><Icon glyph={SlidersHorizontal} size={15} /> Controls</a>
-              <a href="#capture"><Icon glyph={Camera} size={15} /> Capture</a>
+              {manifest?.capture.supported && <a href="#capture"><Icon glyph={Camera} size={15} /> Capture</a>}
             </nav>
             {current ? (
               <section id="lease-meter" className="panel panel--meter" aria-label="Lease meter">
@@ -469,7 +565,7 @@ export function Cockpit() {
                   budgetShannons={current.autoRenewBudgetShannons}
                   defaultBudgetShannons={defaultBudget}
                   disabled={ended || busy === 'auto-renew'}
-                  hint="Buys the next block by itself when the time runs low, up to a cap you set."
+                  hint="Add time automatically up to your spending limit."
                   onChange={(checked, budget) => void setAutoRenew(checked, budget)}
                 />
               </section>
@@ -493,7 +589,7 @@ export function Cockpit() {
               )}
               {manifest ? (
                 <div className="controls-stack">
-                  {manifest.controls.some((c) => c.id === 'focus') && (
+                  {!hasRing && manifest.controls.some((c) => c.id === 'focus') && (
                     <div className="primary-optics">
                       <ControlSurface
                         controls={manifest.controls.filter((c) => c.id === 'focus')}
@@ -529,7 +625,7 @@ export function Cockpit() {
               )}
             </section>
 
-            <section id="capture" className="panel" aria-label="Capture">
+            {manifest?.capture.supported && <section id="capture" className="panel" aria-label="Capture">
               <Label as="h2">Capture</Label>
               <form
                 id="capture-form"
@@ -549,7 +645,7 @@ export function Cockpit() {
                     type="text"
                     maxLength={280}
                     value={caption}
-                    placeholder="first light, zoomed."
+                    placeholder="Optional caption for Field notes"
                     disabled={!controllable}
                     onChange={(event) => setCaption(event.target.value)}
                   />
@@ -575,7 +671,7 @@ export function Cockpit() {
                   Your saved frame, caption and instrument settings appear in public Field notes.
                 </p>
               )}
-            </section>
+            </section>}
 
             <section className="panel" aria-label="Instrument readout">
               <Label as="h2">Instrument</Label>
@@ -597,7 +693,7 @@ export function Cockpit() {
       </div>
 
       {openPlate ? (
-        <PlateViewer
+        <PlateViewer operating={!ended}
           capture={openPlate}
           imageUrl={api.captureImageUrl(openPlate.id)}
           deviceName={manifest?.name ?? 'Instrument'}
