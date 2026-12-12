@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Camera, Check, Clock3, Plus, SlidersHorizontal, Square } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Camera, Check, Clock3, Crosshair, Grid3X3, Layers2, Plus, SlidersHorizontal, Square } from 'lucide-react';
 import { Icon } from '../design/Icon';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import {
   formatDuration,
   formatLatency,
@@ -14,7 +14,7 @@ import { AutoRenew } from '../components/AutoRenew';
 import { ControlSurface } from '../components/ControlSurface';
 import { useIris } from '../components/Iris';
 import { PlateViewer } from '../components/PlateViewer';
-import { FrameCaption } from '../components/FocusStudy';
+import { FrameCaption, studyFocus } from '../components/FocusStudy';
 import { StreamVideo } from '../components/StreamVideo';
 import { Aperture, Button, Field, Label, Latency, Meter, Money, Plate, RouteDiagram, Shannons } from '../design';
 import { api } from '../lib/api';
@@ -45,6 +45,7 @@ const LINK: Record<string, string> = {
 export function Cockpit() {
   const [, setApprovedBudget] = useState('');
   const { leaseId = '' } = useParams();
+  const [params] = useSearchParams();
   const loopback = useQueryFlag('loopback');
   const reduced = useReducedMotion();
   const iris = useIris();
@@ -80,6 +81,8 @@ export function Cockpit() {
   const [flashId, setFlashId] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
   const [openPlate, setOpenPlate] = useState<Capture | null>(null);
+  const [grid, setGrid] = useState(false);
+  const [reference, setReference] = useState<Capture | null>(null);
   const [proofFrame, setProofFrame] = useState<Capture | null>(null);
   const newestCapture = captures[0];
   useEffect(() => {
@@ -168,9 +171,10 @@ export function Cockpit() {
 
   const onControl = useCallback(
     (controlId: string, value: ControlValue) => {
-      setValues((previous) => ({ ...previous, [controlId]: value }));
       const seq = sendControl(controlId, value);
-      if (seq !== null) setPendingControls((previous) => ({ ...previous, [controlId]: seq }));
+      if (seq === null) return;
+      setValues((previous) => ({ ...previous, [controlId]: value }));
+      setPendingControls((previous) => ({ ...previous, [controlId]: seq }));
     },
     [sendControl],
   );
@@ -195,6 +199,17 @@ export function Cockpit() {
 
   const controllable = isControllable(current);
   const ended = isEnded(current);
+  const plannedFocus = studyFocus(device, params.get('frame'));
+  const focusMatchesPlan = plannedFocus !== undefined && telemetry.focus === plannedFocus && !pendingControls.focus;
+  const planAcknowledged =
+    plannedFocus !== undefined && telemetry.focus === undefined && ackRtt.focus !== undefined &&
+    controlValues.focus === plannedFocus && !pendingControls.focus;
+  const planReady = focusMatchesPlan || planAcknowledged;
+  const focusStatus = focusMatchesPlan
+    ? 'Instrument at planned focus'
+    : planAcknowledged
+      ? 'Focus command acknowledged'
+      : pendingControls.focus ? 'Awaiting instrument' : 'From the recorded study';
 
   const saved = usePoll(() => (ended ? api.captures(leaseId) : Promise.resolve([])), null, ended ? leaseId : '');
   const latest = [...captures, ...(saved.data ?? [])]
@@ -295,6 +310,13 @@ export function Cockpit() {
                   onFirstFrame={setPaintedStream}
                   label="Live image from the machine"
                 />
+                {firstFrame && reference && (
+                  <div className="stage-reference">
+                    <img src={api.captureImageUrl(reference.id)} alt="" />
+                    <span>Plate {reference.plate} over live view</span>
+                  </div>
+                )}
+                {firstFrame && grid && <div className="stage-grid" aria-hidden="true"><i /><i /><i /><i /></div>}
                 {!firstFrame ? (
                   <p className="stage__wait t-label">
                     {current?.state === 'active'
@@ -315,6 +337,25 @@ export function Cockpit() {
             )}
           </div>
 
+          {!ended && manifest && (
+            <div className="viewfinder-actions">
+              <div className="viewfinder-actions__tools" aria-label="Viewfinder tools" role="group">
+                <button type="button" aria-pressed={grid} onClick={() => setGrid(!grid)}>
+                  <Icon glyph={Grid3X3} /> Grid
+                </button>
+                <button type="button" aria-pressed={Boolean(reference)} disabled={!newestCapture || !firstFrame}
+                  onClick={() => setReference(reference ? null : newestCapture ?? null)}>
+                  <Icon glyph={Layers2} /> Reference
+                </button>
+              </div>
+              {manifest.capture.supported && (
+                <Button variant="primary" type="submit" form="capture-form" className="viewfinder-actions__capture"
+                  disabled={!controllable || !firstFrame || busy === 'capture'} data-testid="capture" size="sm">
+                  <Icon glyph={Camera} /> {busy === 'capture' ? 'Saving…' : 'Capture'}
+                </Button>
+              )}
+            </div>
+          )}
           {!ended && manifest && (
             <FrameCaption
               name={manifest.name}
@@ -436,6 +477,20 @@ export function Cockpit() {
 
             <section id="controls" className="panel" aria-label="Controls">
               <Label as="h2">Controls</Label>
+              {plannedFocus !== undefined && (
+                <div className="shot-setting" data-matched={planReady || undefined}>
+                  <Icon glyph={planReady ? Check : Crosshair} size={20} />
+                  <div>
+                    <strong>Planned focus · {plannedFocus} µm</strong>
+                    <p role="status">{focusStatus}</p>
+                  </div>
+                  {!planReady && (
+                    <Button size="sm" disabled={!controllable || connection !== 'open' || Boolean(pendingControls.focus)} onClick={() => onControl('focus', plannedFocus)}>
+                      Apply focus
+                    </Button>
+                  )}
+                </div>
+              )}
               {manifest ? (
                 <div className="controls-stack">
                   {manifest.controls.some((c) => c.id === 'focus') && (
@@ -477,9 +532,11 @@ export function Cockpit() {
             <section id="capture" className="panel" aria-label="Capture">
               <Label as="h2">Capture</Label>
               <form
+                id="capture-form"
                 className="capture"
                 onSubmit={(event) => {
                   event.preventDefault();
+                  if (!controllable || !firstFrame || busy === 'capture' || !manifest?.capture.supported) return;
                   const draft = caption;
                   void sendCapture(draft.trim()).then((saved) => {
                     if (saved) setCaption((current) => current === draft ? '' : current);
@@ -497,9 +554,6 @@ export function Cockpit() {
                     onChange={(event) => setCaption(event.target.value)}
                   />
                 </Field>
-                <Button variant="primary" type="submit" disabled={!controllable || busy === 'capture'} data-testid="capture" size="sm">
-                  <Icon glyph={Camera} /> {busy === 'capture' ? 'Saving…' : 'Capture'}
-                </Button>
               </form>
 
               {captures.length > 0 && <p className="capture__saved icon-text"><Icon glyph={Check} size={14} /> {captures.length} {captures.length === 1 ? 'frame' : 'frames'} saved to Field notes</p>}

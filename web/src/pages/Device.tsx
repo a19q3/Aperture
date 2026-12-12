@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowLeftRight, Play, Wallet } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, Crosshair, Play, Wallet } from 'lucide-react';
 import { Icon } from '../design/Icon';
 import { openWallet, useWalletState } from '../wallet/state';
 import { SelectionIndicator } from '../lib/interaction';
@@ -8,7 +8,7 @@ import { formatDuration, type Capture, type Lease, type RoutePreview } from '@ap
 import { AutoRenew } from '../components/AutoRenew';
 import { FilmViewer } from '../components/FilmViewer';
 import { useIris } from '../components/Iris';
-import { FrameCaption, isStudyInstrument, StudyPlate } from '../components/FocusStudy';
+import { FrameCaption, isStudyInstrument, studyFocus, StudyPlate } from '../components/FocusStudy';
 import { LivePreview } from '../components/LivePreview';
 import { PageNote } from '../components/PageNote';
 import { PlateViewer } from '../components/PlateViewer';
@@ -104,6 +104,7 @@ export function DevicePage() {
 
   const detail = usePoll(() => api.device(deviceId), 3000, deviceId);
   const device = detail.data?.device ?? null;
+  const plannedFocus = studyFocus(device, frame);
 
   const [seconds, setSeconds] = useState<number | null>(null);
   const quote = usePoll(
@@ -216,7 +217,10 @@ export function DevicePage() {
         // Let the locked state register before opening the live room.
         irisTimer.current = window.setTimeout(() => {
           irisTimer.current = null;
-          if (mounted.current) iris.transition(`/cockpit/${paid.id}`, 'darkroom');
+          if (mounted.current) {
+            const plan = plannedFocus === undefined ? '' : '?frame=' + frame;
+            iris.transition(`/cockpit/${paid.id}${plan}`, 'darkroom');
+          }
         }, 120);
       } catch (error) {
         // A press that has been superseded must not speak for the newer one.
@@ -229,7 +233,7 @@ export function DevicePage() {
         setPhase('idle');
       }
     },
-    [currentPhase, iris, setPhase],
+    [currentPhase, frame, iris, plannedFocus, setPhase],
   );
 
   const begin = useCallback(async () => {
@@ -400,6 +404,7 @@ export function DevicePage() {
         <div className="specimen">
           <section
             className="specimen__stage"
+            data-room="darkroom"
             aria-label={recorded ? 'Recorded focus study' : 'Latest instrument preview'}
           >
             {recorded ? (
@@ -417,7 +422,7 @@ export function DevicePage() {
             />
             {fromStudy && (
               <div className="frame-switches">
-                <Link className="view-switch" to="/#focus-study">
+                <Link className="view-switch" to="/#focus-study" viewTransition>
                   <Icon glyph={ArrowLeft} size={14} /> Focus study
                 </Link>
                 <button className="view-switch" onClick={() => setHostView(!hostView)}>
@@ -452,16 +457,27 @@ export function DevicePage() {
                 </dl>
               </div>
             )}
+            <details className="specimen-description">
+              <summary>About this instrument</summary>
+              {manifest.model !== manifest.name && <p className="t-mono">{manifest.model}</p>}
+              <p>{manifest.description}</p>
+            </details>
           </section>
 
           <aside className="specimen__side">
             <header className="specimen__head">
-              <Label as="p">
-                {manifest.kind} · {manifest.place.label}
-              </Label>
-              {manifest.model !== manifest.name ? <p className="t-small specimen__model">{manifest.model}</p> : null}
-              <p className="t-body measure specimen__description">{manifest.description}</p>
+              <h2>Reserve time</h2>
             </header>
+
+            {plannedFocus !== undefined && (
+              <div className="shot-setting">
+                <Icon glyph={Crosshair} size={22} />
+                <div>
+                  <strong>Planned focus · {plannedFocus} µm</strong>
+                  <p>Apply this setting once the instrument grants control.</p>
+                </div>
+              </div>
+            )}
 
             <Rule />
 

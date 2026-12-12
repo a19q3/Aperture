@@ -29,6 +29,7 @@ try {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(base);
+    await page.getByRole('link', { name: 'Open the iris' }).click();
     await page.locator('.optical-stage').waitFor({ state: 'visible' });
     await page.waitForFunction(() =>
       [...document.querySelectorAll('.optical-poster img,.focus-frame img')].every((image) => image.naturalWidth > 0),

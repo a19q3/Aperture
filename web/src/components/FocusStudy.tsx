@@ -1,11 +1,12 @@
-import { ArrowDown, ArrowRight, ArrowUpRight, ChevronsLeftRight, Columns2 } from 'lucide-react';
-import { Icon } from '../design/Icon';
-import { useEffect, useState, type CSSProperties } from 'react';
+import { ArrowDown, ArrowRight, ArrowUpRight, Aperture, Columns2 } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Device } from '@aperture/shared';
 import { StatusDot } from '../design';
+import { Icon } from '../design/Icon';
+import { ImageDivider } from './ImageDivider';
 
-export const plates = [
+const plates = [
   { id: 'A', focus: 92, width: '8.44″', src: '/media/optics/focus-92.jpg' },
   { id: 'B', focus: 50, width: '2.27″', src: '/media/optics/focus-50.jpg' },
 ] as const;
@@ -18,6 +19,14 @@ export function isStudyInstrument(device: Device) {
   );
 }
 
+export function studyFocus(device: Device | null, frame: string | null) {
+  if (!device || !isStudyInstrument(device)) return undefined;
+  const control = device.manifest.controls.find((item) => item.id === 'focus' && item.type === 'range' && !item.readonly);
+  const focus = plates.find((plate) => plate.id === frame)?.focus;
+  if (focus === undefined || !control || focus < (control.min ?? 0) || focus > (control.max ?? 100)) return undefined;
+  return focus;
+}
+
 export function FrameCaption({ name, source }: { name: string; source: string }) {
   return (
     <div className="frame-caption">
@@ -27,135 +36,93 @@ export function FrameCaption({ name, source }: { name: string; source: string })
   );
 }
 
-export function StudyPlate({ division, onChange }: { division: number; onChange?: (n: number) => void }) {
+export function StudyPlate({ division, onChange }: { division: number; onChange?: (division: number) => void }) {
+  const [soft, sharp] = plates;
   return (
-    <div
-      className="focus-frame"
-      data-draggable={Boolean(onChange)}
-      style={{ '--division': division + '%' } as CSSProperties}
+    <ImageDivider
+      before={{ src: soft.src, alt: 'Orion Nebula at 92 micrometres focus', label: 'A · 92 µm' }}
+      after={{ src: sharp.src, alt: 'Orion Nebula at 50 micrometres focus', label: 'B · 50 µm' }}
+      division={division}
+      onChange={onChange}
+      label="Compare recorded focus frames"
     >
-      <img src={plates[1].src} alt="Orion field at 50 micrometres focus" />
-      <img className="focus-before" src={plates[0].src} alt="The same field at 92 micrometres focus" />
       <i className="star-mark" aria-hidden="true" />
-      {onChange && (
-        <>
-          <span className="focus-hud focus-hud--left" aria-hidden="true">
-            A · 92 µm
-          </span>
-          <span className="focus-hud focus-hud--right" aria-hidden="true">
-            B · 50 µm
-          </span>
-        </>
-      )}
-      <i className="split-rule" aria-hidden="true" />
-      {onChange && (
-        <span className="split-handle" aria-hidden="true">
-          <Icon glyph={ChevronsLeftRight} size={18} />
-        </span>
-      )}
-      {onChange && (
-        <input
-          className="focus-swipe"
-          type="range"
-          min="0"
-          max="100"
-          value={division}
-          aria-label="Compare recorded focus frames"
-          aria-valuetext={division + ' percent frame A'}
-          onChange={(e) => onChange(Number(e.target.value))}
-        />
-      )}
-    </div>
+    </ImageDivider>
   );
 }
 
+function storedDivision() {
+  try {
+    const saved = sessionStorage.getItem('aperture.focusDivision');
+    if (saved !== null && Number.isFinite(Number(saved))) return Math.max(0, Math.min(100, Number(saved)));
+  } catch {
+    /* The study is also available with storage disabled. */
+  }
+  return 50;
+}
+
 export function FocusStudy({ device }: { device?: Device }) {
-  const [mix, setMix] = useState(() => {
+  const [mix, setMix] = useState(storedDivision);
+  const selected = mix > 50 ? plates[0] : plates[1];
+  const changeDivision = (division: number) => {
+    setMix(division);
     try {
-      const value = window.sessionStorage.getItem('aperture.focusDivision');
-      if (value !== null && Number.isFinite(Number(value))) return Math.max(0, Math.min(100, Number(value)));
+      sessionStorage.setItem('aperture.focusDivision', String(division));
     } catch {
-      /* The study also works without browser storage. */
+      /* The comparison position still applies to the current view. */
     }
-    return 50;
-  });
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      try {
-        window.sessionStorage.setItem('aperture.focusDivision', String(mix));
-      } catch {
-        /* The slider also works without browser storage. */
-      }
-    }, 160);
-    return () => window.clearTimeout(timer);
-  }, [mix]);
-  const sample = mix > 50 ? 0 : 1;
+  };
+  const recordedPath = device && '/devices/' + device.id + '?frame=' + selected.id + '&division=' + mix;
+
   return (
-    <section className="focus-study shell" id="focus-study" tabIndex={-1} aria-labelledby="study-name">
-      <header className="observing-title">
-        <p className="optical-label">
-          Recorded focus study <span>/</span> M42
-        </p>
-        <h2 id="study-name">Orion Nebula</h2>
-      </header>
-      <div className="observation-layout">
-        <div>
-          <StudyPlate division={mix} onChange={setMix} />
-          <FrameCaption
-            name={device?.manifest.name ?? 'Orion telescope simulator'}
-            source="Recorded simulation · 15 s · Visual filter"
-          />
-          <a className="study-source" href="/media/optics/vista-orion.webp" target="_blank" rel="noreferrer">
-            Open the VISTA source photograph <Icon glyph={ArrowUpRight} size={14} />
-          </a>
-        </div>
-        <aside className="study-side">
-          <h3>Bring Orion into focus.</h3>
-          <p>Drag the divider over the marked star to see what changes as the lens comes into focus.</p>
-          <div className="focus-options">
-            {plates.map((f, i) => (
-              <button
-                key={f.id}
-                type="button"
-                aria-label={'Show frame ' + f.id + ', ' + f.focus + ' micrometres'}
-                aria-pressed={mix === (i ? 0 : 100)}
-                onClick={() => setMix(i ? 0 : 100)}
-              >
-                <span className="star-detail">
-                  <img src={f.src} alt="" />
-                </span>
-                <span className="optical-label">
-                  {f.id} · {f.focus} µm
-                </span>
-                <strong>{f.width}</strong>
+    <section className="observatory" id="focus-study" tabIndex={-1} data-room="darkroom" aria-labelledby="observatory-title">
+      <div className="observatory__layout shell">
+        <header className="observatory__intro">
+          <h1 id="observatory-title">Borrow<br />a view<span>.</span></h1>
+          <p>Take control of a remote instrument. Pay by the second. Keep what you find.</p>
+          <div className="observatory__links">
+            <a className="observatory__browse" href="#index">Find an instrument <Icon glyph={ArrowDown} /></a>
+            <a className="observatory__film" href="#iris"><Icon glyph={Aperture} /> Open the iris</a>
+          </div>
+        </header>
+        <div className="observatory__instrument">
+          <div className="observatory__label">
+            <h2><span>M42</span> Orion Nebula</h2>
+            <a href="/media/credits.html">Recorded focus study <Icon glyph={ArrowUpRight} size={13} /></a>
+          </div>
+          <div className="observatory__mount">
+            <StudyPlate division={mix} onChange={changeDivision} />
+          </div>
+          <aside className="study-side observatory__controls" aria-label="Focus study controls">
+            <div className="observatory__dial" aria-label="Recorded focus settings" role="group">
+              {plates.map((plate, index) => (
+                <button
+                  type="button"
+                  key={plate.id}
+                  aria-label={'Show frame ' + plate.id + ', ' + plate.focus + ' micrometres'}
+                  aria-pressed={mix === (index ? 0 : 100)}
+                  onClick={() => changeDivision(index ? 0 : 100)}
+                >
+                  <span className="observatory__slot">{plate.id}</span>
+                  <span><strong>{plate.focus} µm</strong><small>{plate.width} star width</small></span>
+                </button>
+              ))}
+              <button className="observatory__compare" type="button" onClick={() => changeDivision(50)} aria-pressed={mix > 0 && mix < 100}>
+                <Icon glyph={Columns2} /> <span>Compare</span>
               </button>
-            ))}
-          </div>
-          <div className="study-measure-row">
-            <button type="button" className="study-compare icon-text" onClick={() => setMix(50)} aria-pressed={mix > 0 && mix < 100}>
-              <Icon glyph={Columns2} /> Compare
-            </button>
-            <span className="study-delta t-mono">Star width 8.44″ to 2.27″</span>
-          </div>
-          {device ? (
-            <div className="study-cta">
-              <Link
-                className="ink-action"
-                to={'/devices/' + device.id + '?frame=' + plates[sample].id + '&division=' + mix}
-              >
-                View this telescope <Icon glyph={ArrowRight} />
-              </Link>
-              <div className="study-status">
-                <StatusDot status={device.status} />
-                <span>Simulation</span>
-              </div>
             </div>
-          ) : (
-            <a className="ink-action" href="#index">
-              Browse instruments <Icon glyph={ArrowDown} />
-            </a>
-          )}
-        </aside>
+            <div className="observatory__next">
+              <p>Drag to compare. Choose a frame to carry its focus into a session.</p>
+              {device && recordedPath ? (
+                <Link className="ink-action" to={recordedPath} viewTransition>
+                  <StatusDot status={device.status} /> Plan at {selected.focus} µm <Icon glyph={ArrowRight} />
+                </Link>
+              ) : (
+                <a className="ink-action" href="#index">Browse instruments <Icon glyph={ArrowRight} /></a>
+              )}
+            </div>
+          </aside>
+        </div>
       </div>
     </section>
   );

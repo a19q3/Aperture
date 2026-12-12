@@ -339,6 +339,7 @@ export class TelescopeSimAdapter extends CanvasSimAdapter {
     const telemetry: TelemetrySpec[] = [
       { id: 'ra', label: 'Right ascension', unit: 'h', precision: 4, kind: 'number' },
       { id: 'dec', label: 'Declination', unit: '°', precision: 3, kind: 'number' },
+      { id: 'focus', label: 'Focus', unit: 'µm', precision: 1, kind: 'number' },
       { id: 'fwhm', label: 'FWHM', unit: '″', precision: 2, kind: 'number' },
       { id: 'limitingMag', label: 'Limiting magnitude', unit: 'mag', precision: 2, kind: 'number' },
       { id: 'tracking', label: 'Tracking', kind: 'state' },
@@ -383,7 +384,7 @@ export class TelescopeSimAdapter extends CanvasSimAdapter {
       }
       case 'focus':
         this.focus = snap(numberValue(command.value, this.focus), 0, 100, 0.5);
-        return this.pick(['fwhm', 'limitingMag']);
+        return this.pick(['focus', 'fwhm', 'limitingMag']);
       case 'exposure':
         this.exposure = snap(numberValue(command.value, this.exposure), 1, 120, 1);
         return this.pick(['exposure', 'limitingMag']);
@@ -413,6 +414,7 @@ export class TelescopeSimAdapter extends CanvasSimAdapter {
     return {
       ra: Number(this.effectiveRa().toFixed(4)),
       dec: Number(this.dec.toFixed(3)),
+      focus: this.focus,
       fwhm: Number(this.fwhm().toFixed(2)),
       limitingMag: Number(this.limitingMagnitude().toFixed(2)),
       tracking: this.trackingState(),

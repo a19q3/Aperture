@@ -121,6 +121,7 @@ input[type='range']:active {
     animation: none;
     mix-blend-mode: normal;
   }
+  .observatory__mount,
   .device-page .specimen__stage,
   .cockpit__stage {
     view-transition-name: observation;

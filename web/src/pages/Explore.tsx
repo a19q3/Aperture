@@ -226,7 +226,6 @@ export function Explore() {
 
   return (
     <div className="page page--index">
-      <OpticalEntrance />
       <FocusStudy device={devices.find(isStudyInstrument)} />
 
       <section id="fields" className="edition" data-room="darkroom" aria-labelledby="edition-title">
@@ -459,6 +458,7 @@ export function Explore() {
           </ol>
         </section>
       </div>
+      <OpticalEntrance />
       {film && <FilmViewer film={film} onClose={() => setFilm(null)} />}
     </div>
   );

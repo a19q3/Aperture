@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, ScanLine } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { ArrowRight, Columns2, ScanLine } from 'lucide-react';
 import { Icon } from '../design/Icon';
 import { shortHash, type Capture, type DeviceKind } from '@aperture/shared';
 import { PageNote } from '../components/PageNote';
+import { ObservationCompare } from '../components/ObservationCompare';
 import { PlateViewer } from '../components/PlateViewer';
-import { Button, Label, Plate, Rule } from '../design';
+import { Button, Plate, Rule } from '../design';
 import { api } from '../lib/api';
 import { formatState } from '../lib/format';
 import { usePoll } from '../lib/hooks';
@@ -29,6 +31,8 @@ export function FieldNotes() {
   const devices = usePoll(() => api.devices(), 30000, 'devices');
   const [openPlate, setOpenPlate] = useState<Capture | null>(null);
   const [kind, setKind] = useState<'all' | DeviceKind>('all');
+  const [selected, setSelected] = useState<string[]>([]);
+  const [params, setParams] = useSearchParams();
 
   const byId = useMemo(() => new Map((devices.data ?? []).map((device) => [device.id, device])), [devices.data]);
   const allPlates = useMemo(
@@ -45,12 +49,25 @@ export function FieldNotes() {
 
   const opened = openPlate ? (byId.get(openPlate.deviceId) ?? null) : null;
   const openPosition = openPlate ? plates.findIndex((plate) => plate.id === openPlate.id) : -1;
+  const selectedPlates = allPlates.filter((plate) => selected.includes(plate.id));
+  const comparisonLink = params.get('compare');
+  const comparisonIds = comparisonLink?.split(',');
+  const first = comparisonIds?.length === 2 ? allPlates.find((plate) => plate.id === comparisonIds[0]) : undefined;
+  const second = comparisonIds?.length === 2 ? allPlates.find((plate) => plate.id === comparisonIds[1] && plate.id !== first?.id) : undefined;
+  const setComparison = (pair?: readonly [Capture, Capture]) => {
+    const next = new URLSearchParams(params);
+    if (pair) next.set('compare', pair.map((plate) => plate.id).join(','));
+    else next.delete('compare');
+    setParams(next, { replace: true, preventScrollReset: true });
+  };
+  const selectPlate = (id: string) => setSelected((previous) =>
+    previous.includes(id) ? previous.filter((entry) => entry !== id) : [...previous.slice(-1), id],
+  );
 
   return (
     <div className="page archive-page">
       <div className="shell">
         <header className="observing-title">
-          <Label as="p">Observation archive</Label>
           <h1 className="t-display masthead__title">Field notes</h1>
           <p className="t-lead measure">
             {captures.data ? allPlates.length + (allPlates.length === 1 ? ' observation' : ' observations') + ' · ' : ''}
@@ -60,29 +77,46 @@ export function FieldNotes() {
 
         <Rule weight="ink" />
 
+        {comparisonLink !== null && captures.data && !(first && second) && (
+          <PageNote label="Comparison unavailable" action={<Button size="sm" onClick={() => setComparison()}>Clear comparison</Button>}>
+            One of the linked observations could not be found. Choose two available frames below.
+          </PageNote>
+        )}
+
         {allPlates.length > 0 && (
-          <nav className="filter archive-filter" aria-label="Filter observations by instrument kind">
-            {KINDS.map((entry) => {
-              const count =
-                entry.id === 'all'
-                  ? allPlates.length
-                  : allPlates.filter((capture) => byId.get(capture.deviceId)?.manifest.kind === entry.id).length;
-              if (entry.id !== 'all' && count === 0) return null;
-              return (
-                <button
-                  key={entry.id}
-                  className="filter__item"
-                  type="button"
-                  aria-pressed={kind === entry.id}
-                  onClick={() => setKind(entry.id)}
-                >
-                  <span>{entry.label}</span>
-                  <span className="filter__count t-mono">{count}</span>
-                  {kind === entry.id && <SelectionIndicator group="archive" />}
-                </button>
-              );
-            })}
-          </nav>
+          <div className="archive-tools">
+            <nav className="filter archive-filter" aria-label="Filter observations by instrument kind">
+              {KINDS.map((entry) => {
+                const count =
+                  entry.id === 'all'
+                    ? allPlates.length
+                    : allPlates.filter((capture) => byId.get(capture.deviceId)?.manifest.kind === entry.id).length;
+                if (entry.id !== 'all' && count === 0) return null;
+                return (
+                  <button
+                    key={entry.id}
+                    className="filter__item"
+                    type="button"
+                    aria-pressed={kind === entry.id}
+                    onClick={() => setKind(entry.id)}
+                  >
+                    <span>{entry.label}</span>
+                    <span className="filter__count t-mono">{count}</span>
+                    {kind === entry.id && <SelectionIndicator group="archive" />}
+                  </button>
+                );
+              })}
+            </nav>
+            {allPlates.length > 1 && (
+              <div className="archive-tools__compare">
+                <span role="status">{selectedPlates.length} of 2 frames selected</span>
+                <Button size="sm" disabled={selectedPlates.length !== 2}
+                  onClick={() => setComparison([selectedPlates[1]!, selectedPlates[0]!])}>
+                  <Icon glyph={Columns2} /> Compare frames
+                </Button>
+              </div>
+            )}
+          </div>
         )}
 
         {captures.error && !captures.data ? (
@@ -135,6 +169,7 @@ export function FieldNotes() {
                   state={formatState(device?.manifest, capture.telemetry, 6)}
                   deviceName={device?.manifest.name ?? shortHash(capture.deviceId, 10, 4)}
                   priority={index === 0}
+                  compare={allPlates.length > 1 ? { selected: selected.includes(capture.id), toggle: () => selectPlate(capture.id) } : undefined}
                   onOpen={() => setOpenPlate(capture)}
                 />
               );
@@ -143,6 +178,7 @@ export function FieldNotes() {
         )}
       </div>
 
+      {first && second && <ObservationCompare pair={[first, second]} devices={byId} onClose={() => setComparison()} />}
       {openPlate ? (
         <PlateViewer
           capture={openPlate}

@@ -12,7 +12,7 @@ see. Every lease is paid in native CKB over the
 [Fiber Network](https://fiber.world), through payment nodes we host ourselves —
 no public LSP. Browser wallets use a user-controlled node; Guest mode uses clearly labelled platform demo funds.
 
-The local edition opens with a reversible, scroll-driven iris film. Compare two recorded Orion focus settings, reserve the instrument, control it and keep the resulting plate with its receipt.
+The observing studio opens on an interactive viewfinder. Compare two recorded Orion settings, carry the chosen focus into a lease, and apply it after the simulator grants control. The reversible iris film is available from the opening screen. Use a saved plate as a reference over the live view, or compare two saved observations and their instrument readings in Field notes.
 The browser walkthrough uses real Fiber payments and WebRTC with a telescope simulator
 and a recorded camera input. [Release screenshots and design review](docs/06-design-release.md)
 
@@ -25,7 +25,7 @@ camera by default and accepts a recorded Y4M input with `--camera-file`.
 | Frame | What happens | What it shows |
 |---|---|---|
 | Host | A simulated telescope and a camera go online from the agent page; the host renames the camera, places it, prices it at 0.02 CKB/s | The host side is a real form, not a fixture |
-| Index | Choose an editorial field, inspect the matching instrument and price, or play the recorded session | Discovery and accurate availability |
+| Index | Compare Orion focus settings, choose an editorial field, or inspect a matching instrument and price | A shot can start from a recorded study and continue in a paid session |
 | The key | The renter presses "Take control" and lets go before the payment leaves | The invoice is cancelled and nothing is charged |
 | Take control | Press and hold: the invoice is issued, the payment travels renter → relay → host, the funds lock, the aperture closes over the page and the room dims until only the key is lit | Escrow, and a choreographed hand-over |
 | First light | The cockpit opens on a live image against black; the first-light line reports a measured round trip | WebRTC media and a control channel |
@@ -34,7 +34,7 @@ camera by default and accepts a recorded Y4M input with `--camera-file`.
 | Renewal | A second block is bought without dropping the machine | Metered leases extend |
 | The handover | Letting go settles the time used and returns the rest | Pro-rata settlement and refund |
 | Kill switch | The host ends a second lease; the renter is told what happened to the money | The host's fail-safe, and an honest receipt |
-| Field notes | The plate is public | The machine's memory |
+| Field notes | Compare two plates and reopen the comparison from a link | The frames and the instrument settings that produced them |
 
 The field edition passed all 48 browser checks on desktop Devnet, tablet Devnet and phone Testnet.
 The [evidence directory](demo-evidence/design-release/) includes the reports, receipts and responsive screenshots.

@@ -38,6 +38,13 @@ const STEPS = [
   },
 ];
 
+const HOST_ADAPTERS = [
+  { id: 'phone', label: 'Phone camera', detail: 'Camera · WebRTC', glyph: Camera },
+  { id: 'telescope', label: 'Telescope', detail: 'Focus · Exposure', glyph: Telescope },
+  { id: 'rover', label: 'Rover', detail: 'Drive · Gimbal', glyph: Bot },
+  { id: 'microscope', label: 'Microscope', detail: 'Stage · Objectives', glyph: Microscope },
+] as const;
+
 type LedgerDevice = LedgerSummary['devices'][number];
 type LedgerRecent = LedgerSummary['recent'][number];
 type NetworkNode = NetworkStatus['nodes'][number];
@@ -174,11 +181,10 @@ export function Host() {
   ];
 
   return (
-    <div className="page">
+    <div className="page host-page">
       <div className="shell">
         <header className="masthead">
-          <Label as="p">Host</Label>
-          <h1 className="t-display masthead__title">Host workshop</h1>
+          <h1 className="t-display masthead__title">Put an instrument online.</h1>
           <p className="t-lead measure">
             Connect an instrument, set its rate and choose which controls to share.
           </p>
@@ -196,26 +202,18 @@ export function Host() {
             </a>
             {qr ? (
               <img className="qr" src={qr} alt={`QR code for ${agentUrl}`} width={200} height={200} />
-            ) : (
-              <dl className="host__adapters">
-                <div>
-                  <dt className="icon-text"><Icon glyph={Camera} /> Phone camera</dt>
-                  <dd className="t-mono">Real lens · WebRTC</dd>
-                </div>
-                <div>
-                  <dt className="icon-text"><Icon glyph={Telescope} /> Telescope</dt>
-                  <dd className="t-mono">Slew · Focus · Filter</dd>
-                </div>
-                <div>
-                  <dt className="icon-text"><Icon glyph={Bot} /> Rover</dt>
-                  <dd className="t-mono">Drive · Gimbal · Light</dd>
-                </div>
-                <div>
-                  <dt className="icon-text"><Icon glyph={Microscope} /> Microscope</dt>
-                  <dd className="t-mono">Stage · Objectives</dd>
-                </div>
-              </dl>
-            )}
+            ) : null}
+            <ul className="instrument-setup" aria-label="Set up by instrument kind">
+              {HOST_ADAPTERS.map((adapter) => (
+                <li key={adapter.id}>
+                  <a href={'/agent/?adapter=' + adapter.id}>
+                    <Icon glyph={adapter.glyph} size={22} />
+                    <span><strong>{adapter.label}</strong><small>{adapter.detail}</small></span>
+                    <Icon glyph={ArrowRight} size={15} />
+                  </a>
+                </li>
+              ))}
+            </ul>
             {agentUrl && (
               <p className="host__url t-mono" data-testid="agent-url">
                 {agentUrl}

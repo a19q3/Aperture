@@ -274,7 +274,7 @@ async function holdToControl(page, { duringHold } = {}) {
   } finally {
     await page.mouse.up();
   }
-  return page.url().split('/cockpit/')[1] ?? '';
+  return new URL(page.url()).pathname.split('/cockpit/')[1] ?? '';
 }
 
 let exitCode = 1;
@@ -349,6 +349,7 @@ try {
   check('the index shows a live frame from every machine', true, `${devices.length} previews decoded`);
 
   const opticalStage = renter.locator('.optical-stage');
+  await renter.getByRole('link', { name: 'Open the iris' }).click();
   await renter.waitForFunction(() => document.querySelector('.optical-stage canvas')?.style.opacity === '1').catch(async error => { throw new Error(error.message + ' entrance: ' + await renter.locator('.optical-stage').evaluate(e => JSON.stringify({data:e.dataset,scroll:scrollY,hidden:document.hidden,canvas:e.querySelector('canvas')?.style.opacity}))); });
   async function opticalFrame(fraction) {
     await renter.locator('.optical-track').evaluate((rail, t) => {
@@ -371,8 +372,10 @@ try {
   const focusCompare = renter.getByRole('slider', {name:'Compare recorded focus frames'});
   await focusCompare.focus(); await renter.keyboard.press('Home');
   check('both recorded focus endpoints are keyboard accessible', await focusCompare.inputValue() === '0');
+  await renter.getByRole('button', {name: /Show frame A/}).click();
   await renter.locator('.study-side .ink-action').click();
   await renter.getByRole('button', {name: /See current host preview/}).waitFor();
+  const plannedReservation = renter.url();
   check('the registered study follows the visitor into the real instrument listing', await renter.locator('.focus-frame').count() === 1);
   await renter.getByRole('link', {name:'Focus study', exact: true}).click();
   const cover = renter.locator('.edition__photo');
@@ -451,6 +454,8 @@ try {
     return Boolean(img && img.naturalWidth > 0);
   });
   check('the specimen page opens on the machine’s own frame', true, renter.url());
+  await renter.goto(plannedReservation);
+  await renter.getByText('Planned focus · 92 µm', { exact: true }).waitFor();
   const chosen = renter.getByRole('radio', {checked: true});
   const firstDuration = await chosen.innerText();
   await chosen.focus();
@@ -567,6 +572,10 @@ try {
 
   await renter.waitForSelector('[data-testid="cockpit"]', { timeout: 10_000 }).catch(() => undefined);
   await waitForVideo(renter);
+  await renter.getByRole('button', { name: 'Apply focus', exact: true }).click();
+  await renter.getByText('Instrument at planned focus').waitFor();
+  check('the instrument acknowledges the focus carried from the study',
+    await renter.locator('input[aria-label="Focus"]').inputValue() === '92');
   const video = await renter.evaluate(() => {
     const element = document.querySelector('[data-testid="live-video"]');
     return { width: element.videoWidth, height: element.videoHeight };
@@ -640,6 +649,17 @@ try {
   check('a plate is captured and stored', true, 'the strip shows the frame');
   const stageBox = await renter.locator('.stage').boundingBox();
   check('capturing a plate keeps the instrument image in view', stageBox && stageBox.y >= 0 && stageBox.y + stageBox.height <= height);
+  await renter.getByRole('button', { name: 'Grid', exact: true }).click();
+  await renter.getByRole('button', { name: 'Reference', exact: true }).click();
+  check('the viewfinder can overlay its grid and a saved reference on live video',
+    await renter.locator('.stage-grid').isVisible() && await renter.locator('.stage-reference img').isVisible());
+  await renter.getByRole('button', { name: 'Reference', exact: true }).click();
+  await renter.getByRole('button', { name: 'Grid', exact: true }).click();
+  await renter.getByRole('slider', { name: 'Focus', exact: true }).press('End');
+  await renter.waitForFunction(() => parseFloat(document.querySelector('.focus-reading strong')?.textContent ?? '') > 10);
+  await renter.getByLabel('Caption').fill('second exposure, simulated');
+  await renter.getByTestId('capture').click();
+  await renter.locator('[data-testid="capture-strip"] img').nth(1).waitFor();
   await shot(renter, '06-capture');
 
   /* ── Frame 5: renewal ──────────────────────────────────────────────────── */
@@ -683,8 +703,8 @@ try {
 
   await renter.reload();
   await renter.waitForFunction(() => document.querySelector('.session-plate img')?.naturalWidth > 0);
-  check('the saved plate and its receipt survive reloading the ended session',
-    await renter.getByTestId('receipt').isVisible() && await renter.locator('.session-plate .plate__caption').textContent() === 'first light, simulated');
+  check('the latest plate and its receipt survive reloading the ended session',
+    await renter.getByTestId('receipt').isVisible() && await renter.locator('.session-plate .plate__caption').textContent() === 'second exposure, simulated');
 
   const ledger = await api('/api/ledger');
   check('the ledger has the host paid and the plate counted', BigInt(ledger.hostEarnedShannons) > 0n && ledger.captures >= 1, `${ledger.hostEarnedShannons} shannons · ${ledger.captures} plate(s)`);
@@ -738,6 +758,22 @@ try {
   await renter.waitForFunction(() => [...document.querySelectorAll('.plate__img')].every((img) => img.naturalWidth > 0));
   check('the plate is in the public field notes', true, `${await renter.locator('.plate').count()} plate(s)`);
   await shot(renter, '11-field-notes');
+  for (const caption of ['first light, simulated', 'second exposure, simulated']) {
+    await renter.getByRole('button', { name: new RegExp('Select Plate .*' + caption + ' for comparison') }).click();
+  }
+  await renter.getByRole('button', { name: 'Compare frames', exact: true }).click();
+  const comparison = renter.getByRole('dialog', { name: 'Compare observations' });
+  await comparison.getByRole('slider', { name: 'Compare saved frames' }).waitFor();
+  const comparisonLink = renter.url();
+  await renter.reload();
+  await comparison.getByRole('slider', { name: 'Compare saved frames' }).waitFor();
+  await comparison.getByRole('button', { name: 'Side by side' }).click();
+  check('two paid-session observations can be compared at a reusable link',
+    new URL(comparisonLink).searchParams.has('compare') && await comparison.locator('.comparison__pair img').count() === 2);
+  check('the observations preserve both measured focus settings',
+    await comparison.locator('tr[data-changed]').getByRole('rowheader', { name: 'Focus', exact: true }).count() === 1);
+  await renter.keyboard.press('Escape');
+  await comparison.waitFor({ state: 'hidden' });
 
   await renter.goto(`${base}/host`, { waitUntil: 'domcontentloaded' });
   await renter.waitForSelector('[data-testid="host-earned"]', { timeout: 15_000 });

@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUpRight, ScanLine } from 'lucide-react';
 import { Icon } from '../design/Icon';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
@@ -23,11 +23,24 @@ export function OpticalEntrance() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const readout = useRef<HTMLSpanElement>(null);
   const reduced = useReducedMotion();
+  const [nearby, setNearby] = useState(false);
+  useEffect(() => {
+    const rail = track.current;
+    if (reduced || !rail) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      setNearby(true);
+      observer.disconnect();
+    }, { rootMargin: '45% 0px' });
+    observer.observe(rail);
+    return () => observer.disconnect();
+  }, [reduced]);
+
   useEffect(() => {
     const rail = track.current;
     const pin = stage.current;
     const screen = canvas.current;
-    if (reduced || !rail || !pin || !screen) return;
+    if (reduced || !nearby || !rail || !pin || !screen) return;
     const context = screen.getContext('2d', { alpha: false });
     if (!context) return;
     const density = Math.min(window.devicePixelRatio || 1, 2);
@@ -276,10 +289,10 @@ export function OpticalEntrance() {
       pin.removeAttribute('style');
       screen.style.opacity = '0';
     };
-  }, [reduced]);
+  }, [nearby, reduced]);
 
   return (
-    <section ref={track} className="optical-track" data-reduced={reduced || undefined} aria-label="Optical entrance">
+    <section ref={track} id="iris" className="optical-track" data-reduced={reduced || undefined} aria-label="Optical entrance">
       <div ref={stage} className="optical-stage">
         <picture className="optical-poster">
           <img

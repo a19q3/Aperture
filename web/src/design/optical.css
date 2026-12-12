@@ -237,15 +237,9 @@
   letter-spacing: -0.02em;
 }
 
-.frame-caption span,
-.study-status {
+.frame-caption span {
   font: 11px/1.45 var(--font-mono);
   color: var(--fg-2);
-}
-
-.focus-study {
-  padding-bottom: clamp(36px, 5vw, 80px);
-  scroll-margin-top: var(--header-h);
 }
 
 .focus-frame {
@@ -364,139 +358,6 @@
   pointer-events: none;
 }
 
-.study-side h3,
-.specimen__title {
-  font: 500 clamp(24px, 2.5vw, 38px)/1.08 var(--font-sans);
-  letter-spacing: -0.028em;
-}
-
-.study-side > p {
-  margin: 10px 0 0;
-  color: var(--fg-2);
-  max-width: 38ch;
-}
-
-.focus-options {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin: clamp(18px, 2.2vw, 28px) 0 0;
-}
-
-.focus-options button {
-  display: grid;
-  gap: 6px;
-  text-align: left;
-  padding-bottom: 10px;
-  border-bottom: 2px solid var(--hairline);
-  transition: border-color var(--dur-state) var(--ease-in);
-}
-
-.focus-options button:hover {
-  border-bottom-color: var(--fg-2);
-}
-
-.focus-options button[aria-pressed='true'] {
-  border-bottom-color: var(--signal-muted);
-}
-
-.focus-options button strong {
-  font: 500 clamp(22px, 2.2vw, 32px)/1 var(--font-mono);
-  letter-spacing: -0.02em;
-}
-
-.star-detail {
-  display: block;
-  position: relative;
-  overflow: hidden;
-  aspect-ratio: 1.65;
-  background: var(--darkroom);
-  border: 1px solid var(--hairline);
-}
-
-.star-detail img {
-  position: absolute;
-  width: 800%;
-  max-width: none;
-  left: 50%;
-  top: 50%;
-  transform: translate(-30.73%, -23.52%);
-}
-
-.study-measure-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 10px 0 24px;
-}
-
-.study-compare {
-  min-height: 44px;
-  padding-inline: 10px;
-  border: 1px solid var(--hairline-strong);
-  font-size: 13px;
-  color: var(--fg-2);
-}
-
-.study-compare[aria-pressed='true'] {
-  color: var(--fg);
-  background: var(--bg-elevated);
-}
-
-.study-delta {
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  color: var(--signal-muted);
-}
-
-.study-cta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px 20px;
-}
-
-.ink-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  min-height: 46px;
-  padding: 10px 20px;
-  background: var(--ink);
-  color: var(--paper);
-  border: 1px solid var(--ink);
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.ink-action:hover {
-  background: transparent;
-  color: var(--ink);
-}
-
-.study-status {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-
-.study-source {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-size: 13px;
-  color: var(--fg-2);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.study-source:hover {
-  color: var(--fg);
-}
-
 /* ── Device / Specimen page ───────────────────────────────────────────── */
 .device-page,
 .archive-page {
@@ -549,17 +410,6 @@
 
 .specimen__side .specimen__head > .t-label {
   display: none;
-}
-
-.specimen__model {
-  color: var(--fg-3);
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
-
-.specimen__description {
-  font-size: 15px;
-  max-width: 52ch;
 }
 
 .price {
@@ -1011,33 +861,6 @@
   margin-top: 8px;
 }
 
-/* ── Host adapter preview grid ────────────────────────────────────────── */
-.host__adapters {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  width: 100%;
-}
-
-.host__adapters > div {
-  padding: 10px 12px;
-  border: 1px solid var(--hairline);
-  background: var(--bg-2);
-}
-
-.host__adapters dt {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--fg);
-}
-
-.host__adapters dd {
-  margin: 3px 0 0;
-  font-size: 11px;
-  color: var(--fg-3);
-}
-
-/* ── Responsive breakpoints ───────────────────────────────────────────── */
 @media (max-width: 1000px) {
   .observation-layout,
   .device-page .specimen,
@@ -1069,9 +892,6 @@
   }
   .study-side {
     max-width: 650px;
-  }
-  .focus-options {
-    max-width: 390px;
   }
   .cockpit:not([data-ended]) .cockpit__body {
     grid-template-columns: 1fr;

@@ -1,4 +1,4 @@
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Check, Plus } from 'lucide-react';
 import { Icon } from './Icon';
 import { Link } from 'react-router-dom';
 import { formatStamp } from '@aperture/shared';
@@ -25,6 +25,7 @@ export interface PlateProps {
    * moment after the image reports itself loaded.
    */
   priority?: boolean;
+  compare?: { selected: boolean; toggle: () => void };
   className?: string;
 }
 
@@ -33,7 +34,7 @@ export interface PlateProps {
  * its number in mono, the operator's caption in serif italic, and the
  * instrument state that produced it.
  */
-export function Plate({ capture, imageUrl, state, deviceName, onOpen, compact, priority, className }: PlateProps) {
+export function Plate({ capture, imageUrl, state, deviceName, onOpen, compact, priority, compare, className }: PlateProps) {
   const caption = capture.caption.trim();
   const alt = caption ? `Plate ${capture.plate}: ${caption}` : `Plate ${capture.plate}, uncaptioned`;
   const image = (
@@ -60,6 +61,13 @@ export function Plate({ capture, imageUrl, state, deviceName, onOpen, compact, p
         <div className="plate__meta">
           <span className="plate__no t-mono">Plate {String(capture.plate).padStart(2, '0')}</span>
           <span className="plate__when t-mono">{formatStamp(capture.capturedAt)}</span>
+          {compare && (
+            <button className="plate__pin" type="button" onClick={compare.toggle} aria-pressed={compare.selected}
+              aria-label={'Select ' + alt + ' for comparison'}>
+              <Icon glyph={compare.selected ? Check : Plus} size={15} />
+              <span>{compare.selected ? 'Selected' : 'Compare'}</span>
+            </button>
+          )}
         </div>
 
         <p className="plate__caption t-serif">{caption || 'Untitled.'}</p>
