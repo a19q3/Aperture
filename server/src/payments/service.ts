@@ -1,3 +1,4 @@
+import { one, run } from '../db.js';
 /**
  * Lease-scoped escrow over the Fiber Network.
  *
@@ -55,10 +56,12 @@ import {
   keysend,
   normaliseHex,
   refundMarkerOf,
+  payInvoice,
   settleHoldInvoice,
   waitForInvoiceStatus,
 } from '../fiber/payments.js';
 import type { RenterWallet } from './wallet.js';
+import type { LeaseActor } from '../auth/tokens.js';
 
 /** Why a payment could not be made. Maps onto 402 / 503 at the HTTP edge. */
 export class PaymentError extends Error {
@@ -74,6 +77,7 @@ export class PaymentError extends Error {
 
 export interface EscrowInvoice {
   paymentHash: Hex;
+  maxFeeShannons?: bigint;
   /** Hold-invoice secret. Never serialise this. */
   preimage: Hex;
   invoiceAddress: string;
@@ -125,6 +129,7 @@ export interface RefundFound {
 
 /** What the lease state machine needs from the payment plane. */
 export interface PaymentPort {
+  forActor?(actor: LeaseActor): PaymentPort;
   readiness(): Promise<{ ready: boolean; note: string }>;
   quoteRoute(amountShannons: bigint): Promise<RoutePreview>;
   createEscrow(opts: { amountShannons: bigint; blockSeconds: number; description: string }): Promise<EscrowInvoice>;
@@ -170,6 +175,29 @@ export class PaymentService implements PaymentPort {
     this.opTimeoutMs = opts.opTimeoutMs ?? DEFAULT_OP_TIMEOUT_MS;
   }
 
+  forActor(actor: LeaseActor): PaymentService {
+    if (actor.wallet?.mode !== 'browser') return this;
+    if (actor.wallet.network !== PROFILE || !actor.wallet.nodePubkey) {
+      throw new PaymentError('impossible', 'The wallet is connected to another network.');
+    }
+    const pubkey = actor.wallet.nodePubkey;
+    return new PaymentService(
+      {
+        id: actor.renterId,
+        displayName: actor.displayName,
+        external: true,
+        nodePubkey: async () => pubkey,
+        payInvoice: async () => {
+          throw new PaymentError('impossible', 'Approve this payment in your browser wallet.');
+        },
+        payment: async () => {
+          throw new PaymentError('unavailable', 'Payment status is available in the browser wallet.');
+        },
+      },
+      { opTimeoutMs: this.opTimeoutMs },
+    );
+  }
+
   private host() {
     return client('host');
   }
@@ -187,9 +215,7 @@ export class PaymentService implements PaymentPort {
   /** Pubkeys are stable for the life of a node, so they are fetched once. */
   async nodePubkeys(): Promise<Map<NodeId, string>> {
     if (this.pubkeys) return this.pubkeys;
-    const entries = await Promise.all(
-      NODE_IDS.map(async (id) => [id, (await client(id).nodeInfo()).pubkey] as const),
-    );
+    const entries = await Promise.all(NODE_IDS.map(async (id) => [id, (await client(id).nodeInfo()).pubkey] as const));
     this.pubkeys = new Map(entries);
     return this.pubkeys;
   }
@@ -205,6 +231,23 @@ export class PaymentService implements PaymentPort {
    * between the first and the last hop is the routing fee the relay keeps.
    */
   async quoteRoute(amountShannons: bigint): Promise<RoutePreview> {
+    if (this.wallet.external) {
+      const host = await this.host().nodeInfo();
+      const cap = feeCap(amountShannons);
+      return {
+        hops: [
+          {
+            pubkey: await this.wallet.nodePubkey(),
+            name: 'Your wallet',
+            amountShannons: (amountShannons + cap).toString(),
+          },
+          { pubkey: host.pubkey, name: 'Instrument host', amountShannons: amountShannons.toString() },
+        ],
+        feeShannons: cap.toString(),
+        totalShannons: (amountShannons + cap).toString(),
+        feeIsCap: true,
+      };
+    }
     const keys = await this.nodePubkeys();
     const renter = keys.get('renter');
     const relayKey = keys.get('relay');
@@ -300,20 +343,26 @@ export class PaymentService implements PaymentPort {
    */
   async payEscrow(invoice: EscrowInvoice): Promise<PaymentOutcome> {
     try {
-      await this.wallet.payInvoice(invoice.invoiceAddress, {
-        timeoutSecs: invoice.blockSeconds + 120,
-        maxFeeShannons: feeCap(invoice.amountShannons),
-      });
+      if (!this.wallet.external)
+        await this.wallet.payInvoice(invoice.invoiceAddress, {
+          timeoutSecs: invoice.blockSeconds + 120,
+          maxFeeShannons: invoice.maxFeeShannons ?? feeCap(invoice.amountShannons),
+        });
     } catch (err) {
       throw new PaymentError('impossible', 'the renter wallet could not pay the invoice', errorText(err));
     }
 
     let status: string;
     try {
-      const waited = await waitForInvoiceStatus(this.host(), invoice.paymentHash, ['Received', 'Cancelled', 'Expired'], {
-        intervalMs: 300,
-        timeoutMs: Math.min(this.opTimeoutMs, 30_000),
-      });
+      const waited = await waitForInvoiceStatus(
+        this.host(),
+        invoice.paymentHash,
+        ['Received', 'Cancelled', 'Expired'],
+        {
+          intervalMs: 300,
+          timeoutMs: Math.min(this.opTimeoutMs, 30_000),
+        },
+      );
       status = waited.status;
     } catch (err) {
       throw new PaymentError('impossible', 'the escrow never locked', errorText(err));
@@ -332,11 +381,7 @@ export class PaymentService implements PaymentPort {
   /** Reveal the preimage: the machine delivered, so the host claims the funds. */
   async settle(paymentHash: Hex, preimage: Hex): Promise<PaymentOutcome> {
     try {
-      await withTimeout(
-        settleHoldInvoice(this.host(), { paymentHash, preimage }),
-        this.opTimeoutMs,
-        'settle_invoice',
-      );
+      await withTimeout(settleHoldInvoice(this.host(), { paymentHash, preimage }), this.opTimeoutMs, 'settle_invoice');
     } catch (err) {
       // The call may have landed before the answer was lost, so the outcome is
       // read from the nodes rather than assumed from the error.
@@ -369,6 +414,19 @@ export class PaymentService implements PaymentPort {
 
   /** The renter's view of a payment it started, or null when there is none. */
   async paymentState(paymentHash: Hex): Promise<PaymentState | null> {
+    if (this.wallet.external) {
+      const invoice = await this.invoiceState(paymentHash);
+      if (!invoice) return null;
+      const status =
+        invoice === 'Paid'
+          ? 'Success'
+          : invoice === 'Received'
+            ? 'Inflight'
+            : invoice === 'Open'
+              ? 'Created'
+              : 'Failed';
+      return { status, feeShannons: '', failedError: null };
+    }
     try {
       return toPaymentState(await withTimeout(this.renter().getPayment(paymentHash), this.opTimeoutMs, 'get_payment'));
     } catch {
@@ -384,16 +442,73 @@ export class PaymentService implements PaymentPort {
   async refundState(paymentHash: Hex): Promise<PaymentState | null | undefined> {
     try {
       return toPaymentState(await withTimeout(this.host().getPayment(paymentHash), this.opTimeoutMs, 'get_payment'));
-    } catch (err) {
-      return err instanceof FnnRpcError ? null : undefined;
+    } catch (error) {
+      const nativeMissing =
+        error instanceof FnnRpcError
+          ? /^InvalidParameter: Payment session not found: Hash256\((0x[0-9a-f]{64})\)$/i.exec(error.rpc.message)
+          : null;
+      const missing =
+        error instanceof FnnRpcError &&
+        error.rpc.code === -32000 &&
+        nativeMissing?.[1].toLowerCase() === paymentHash.toLowerCase();
+      if (!missing) return undefined;
+      if (!this.wallet.external) return null;
+      const invoice = one<{ invoice: string; amount_shannons: string; dispatch_state: string }>(
+        'SELECT invoice,amount_shannons,dispatch_state FROM wallet_refund_invoices WHERE invoice_hash=? AND renter_id=?',
+        paymentHash,
+        this.wallet.id,
+      );
+      if (!invoice) return undefined;
+      if (invoice.dispatch_state === 'failed')
+        return {
+          status: 'Failed',
+          feeShannons: '',
+          failedError: 'The refund invoice expired before payment was sent.',
+        };
+      // Persist uncertainty before dispatch so a crash cannot authorize a new hash.
+      run("UPDATE wallet_refund_invoices SET dispatch_state='unknown' WHERE invoice_hash=?", paymentHash);
+      try {
+        const result = await withTimeout(
+          payInvoice(this.host(), {
+            invoice: invoice.invoice,
+            timeoutSecs: 30,
+            maxParts: 1,
+            maxFeeShannons: feeCap(BigInt(invoice.amount_shannons)),
+          }),
+          this.opTimeoutMs,
+          'send_payment (refund invoice)',
+        );
+        return toPaymentState(result);
+      } catch (sendError) {
+        if (
+          invoice.dispatch_state === 'idle' &&
+          sendError instanceof FnnRpcError &&
+          sendError.rpc.code === -32000 &&
+          sendError.rpc.message === 'InvalidParameter: Failed to validate payment request: "invoice is expired"'
+        ) {
+          run("UPDATE wallet_refund_invoices SET dispatch_state='failed' WHERE invoice_hash=?", paymentHash);
+          return {
+            status: 'Failed',
+            feeShannons: '',
+            failedError: 'The refund invoice expired before payment was sent.',
+          };
+        }
+        // Retrying this exact invoice keeps its cryptographic payment hash.
+        // An absent/late reply never authorizes a replacement refund.
+        return { status: 'Created', feeShannons: '', failedError: null };
+      }
     }
   }
 
   private async readSettlement(paymentHash: Hex, unknownNote?: string): Promise<PaymentOutcome> {
     const payment = await this.paymentState(paymentHash);
-    if (payment?.status === 'Success') return { ok: true, ...(payment.feeShannons ? { feeShannons: payment.feeShannons } : {}) };
+    if (payment?.status === 'Success')
+      return { ok: true, ...(payment.feeShannons ? { feeShannons: payment.feeShannons } : {}) };
     if (payment?.status === 'Failed') {
-      return { ok: false, note: `the renter payment failed, so nothing was charged: ${payment.failedError ?? 'unknown reason'}` };
+      return {
+        ok: false,
+        note: `the renter payment failed, so nothing was charged: ${payment.failedError ?? 'unknown reason'}`,
+      };
     }
     const invoice = await this.invoiceState(paymentHash);
     // FNN reports a settled hold invoice as `Paid`.
@@ -405,19 +520,15 @@ export class PaymentService implements PaymentPort {
   private async readCancellation(paymentHash: Hex, unknownNote?: string): Promise<PaymentOutcome> {
     const invoice = await this.invoiceState(paymentHash);
     if (invoice === 'Paid') {
-      return { ok: false, settled: true, note: 'the invoice had already been paid, so the money is the host\'s' };
+      return { ok: false, settled: true, note: "the invoice had already been paid, so the money is the host's" };
     }
     if (invoice === 'Cancelled' || invoice === 'Expired') return { ok: true };
     const payment = await this.paymentState(paymentHash);
     if (payment?.status === 'Failed') return { ok: true };
     if (payment?.status === 'Success') {
-      return { ok: false, settled: true, note: 'the renter payment succeeded, so the money is the host\'s' };
+      return { ok: false, settled: true, note: "the renter payment succeeded, so the money is the host's" };
     }
-    if (invoice === null && payment === null && !unknownNote) {
-      // Nothing was ever locked and nothing is in flight: an unpaid invoice is
-      // simply closed.
-      return { ok: true, note: 'no payment was ever in flight' };
-    }
+
     return { ok: false, unresolved: true, note: unknownNote ?? 'the cancellation is not confirmed yet' };
   }
 
@@ -433,6 +544,23 @@ export class PaymentService implements PaymentPort {
    * from the error.
    */
   async startRefund(opts: { amountShannons: bigint; marker: Hex }): Promise<RefundStart> {
+    if (this.wallet.external) {
+      const invoice = one<{ invoice_hash: string }>(
+        'SELECT invoice_hash FROM wallet_refund_invoices WHERE marker=? AND renter_id=? AND amount_shannons=?',
+        opts.marker,
+        this.wallet.id,
+        opts.amountShannons.toString(),
+      );
+      if (!invoice)
+        return {
+          paymentHash: null,
+          started: false,
+          unknown: true,
+          note: 'Waiting for a refund invoice from your wallet.',
+        };
+      await this.refundState(invoice.invoice_hash);
+      return { paymentHash: invoice.invoice_hash, started: true, unknown: true };
+    }
     if (opts.amountShannons <= 0n) {
       return { paymentHash: null, started: false, unknown: false, note: 'nothing to refund' };
     }
@@ -474,7 +602,9 @@ export class PaymentService implements PaymentPort {
       // an error created nothing; a call that timed out or lost its connection
       // might still be on its way, and must not be replaced by a new attempt
       // until the caller is sure.
-      const definite = err instanceof FnnRpcError || /HTTP \d{3}/.test(errorText(err));
+      // Transport and internal RPC failures can follow a committed send.
+      // Only parameter validation establishes that no payment was created.
+      const definite = err instanceof FnnRpcError && err.rpc.code === -32602;
       return {
         paymentHash: null,
         started: false,
@@ -492,16 +622,39 @@ export class PaymentService implements PaymentPort {
    * records is what identifies it.
    */
   async findRefund(marker: Hex): Promise<RefundFound | null | undefined> {
+    if (this.wallet.external) {
+      const invoice = one<{ invoice_hash: string }>(
+        'SELECT invoice_hash FROM wallet_refund_invoices WHERE marker=? AND renter_id=?',
+        marker,
+        this.wallet.id,
+      );
+      if (!invoice) return undefined;
+      const state = await this.refundState(invoice.invoice_hash);
+      return state ? { paymentHash: invoice.invoice_hash, state } : undefined;
+    }
     try {
-      const listed = await withTimeout(this.host().listPayments(), this.opTimeoutMs, 'list_payments');
       const wanted = normaliseHex(marker);
-      for (const payment of listed.payments ?? []) {
-        const carried = refundMarkerOf(payment);
-        if (carried && normaliseHex(carried) === wanted) {
-          return { paymentHash: payment.payment_hash, state: toPaymentState(payment) };
+      let after: string | undefined;
+      const seen = new Set<string>();
+      const deadline = Date.now() + this.opTimeoutMs;
+      for (;;) {
+        if (Date.now() > deadline) return undefined;
+        const listed = await withTimeout(
+          this.host().listPayments({ limit: '0x64', ...(after ? { after } : {}) }),
+          this.opTimeoutMs,
+          'list_payments',
+        );
+        for (const payment of listed.payments ?? []) {
+          const carried = refundMarkerOf(payment);
+          if (carried && normaliseHex(carried) === wanted)
+            return { paymentHash: payment.payment_hash, state: toPaymentState(payment) };
         }
+        const cursor = listed.last_cursor;
+        if (!cursor || listed.payments.length === 0) return null;
+        if (seen.has(cursor)) return undefined;
+        seen.add(cursor);
+        after = cursor;
       }
-      return null;
     } catch {
       return undefined;
     }
@@ -556,7 +709,8 @@ export class PaymentService implements PaymentPort {
     if (nodes.length < NODE_IDS.length) problems.push('not every node answered');
     if (channels.size < 2) problems.push('expected two channels (renter⇄relay, relay⇄host)');
     for (const channel of channels.values()) {
-      if (channel.state !== 'ChannelReady') problems.push(`channel ${channel.channelId.slice(0, 10)}… is ${channel.state}`);
+      if (channel.state !== 'ChannelReady')
+        problems.push(`channel ${channel.channelId.slice(0, 10)}… is ${channel.state}`);
     }
     for (const id of disabled) problems.push(`channel ${id.slice(0, 10)}… is disabled`);
     // The route the product depends on must exist, not just "some channels".
@@ -580,6 +734,14 @@ export class PaymentService implements PaymentPort {
   }
 
   async readiness(): Promise<{ ready: boolean; note: string }> {
+    if (this.wallet.external) {
+      try {
+        await Promise.all([this.host().nodeInfo(), this.relay().nodeInfo()]);
+        return { ready: true, note: 'Your wallet approves payments to the instrument host.' };
+      } catch {
+        return { ready: false, note: 'The instrument payment node is unavailable.' };
+      }
+    }
     try {
       const status = await this.networkStatus();
       return { ready: status.ready, note: status.note };
@@ -631,11 +793,7 @@ function feeCap(amountShannons: bigint): bigint {
   return onePercent > FEE_CAP_FLOOR ? onePercent : FEE_CAP_FLOOR;
 }
 
-function toNetworkChannel(
-  localId: NodeId,
-  channel: Channel,
-  nameOf: (pubkey: string) => string,
-): NetworkChannel {
+function toNetworkChannel(localId: NodeId, channel: Channel, nameOf: (pubkey: string) => string): NetworkChannel {
   const local = hexToBigInt(channel.local_balance);
   const remote = hexToBigInt(channel.remote_balance);
   const offered = hexToBigInt(channel.offered_tlc_balance ?? '0x0');

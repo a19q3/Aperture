@@ -1,6 +1,14 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+
+function walletIsolation(req: IncomingMessage, res: ServerResponse, next: () => void) {
+  const bridge = req.url?.split('?')[0] === '/wallet-bridge.html';
+  res.setHeader('Cross-Origin-Opener-Policy', bridge ? 'same-origin-allow-popups' : 'same-origin');
+  res.setHeader('Cross-Origin-Embedder-Policy', bridge ? 'unsafe-none' : 'require-corp');
+  next();
+}
 
 /**
  * The web app is developed against the real server on :8787 (or against
@@ -11,7 +19,18 @@ import { fileURLToPath, URL } from 'node:url';
 export default defineConfig({
   // The server hosts the build at the origin root, next to /agent/.
   base: '/',
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: 'wallet-signing-window',
+      configureServer(server) {
+        server.middlewares.use(walletIsolation);
+      },
+      configurePreviewServer(server) {
+        server.middlewares.use(walletIsolation);
+      },
+    },
+  ],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -34,6 +53,12 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
+    rolldownOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        walletBridge: fileURLToPath(new URL('./wallet-bridge.html', import.meta.url)),
+      },
+    },
     // Plates and previews are served by the server; nothing here is large.
     chunkSizeWarningLimit: 900,
   },

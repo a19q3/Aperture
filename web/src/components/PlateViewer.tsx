@@ -1,8 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { ArrowRight, ChevronLeft, ChevronRight, Download, X } from 'lucide-react';
+import { Icon } from '../design/Icon';
+import { useDialogMotion } from '../lib/interaction';
+import { useRef } from 'react';
 import { formatRelative, formatStamp, shortHash, type Capture } from '@aperture/shared';
 import { Button, Label, type PlateStateEntry } from '../design';
 
 export interface PlateViewerProps {
+  navigation?: { index: number; total: number; go: (index: number) => void };
   capture: Capture;
   imageUrl: string;
   deviceName: string;
@@ -14,34 +18,45 @@ export interface PlateViewerProps {
  * A plate at full size with everything the server recorded about it. The image
  * is uncropped and the frame is the only chrome.
  */
-export function PlateViewer({ capture, imageUrl, deviceName, state, onClose }: PlateViewerProps) {
-  const opener = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      opener.current?.focus();
-    };
-  }, [onClose]);
+export function PlateViewer({ capture, imageUrl, deviceName, state, navigation, onClose }: PlateViewerProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = useDialogMotion(dialog, onClose);
 
   const caption = capture.caption.trim();
+  const move = (offset: number) => {
+    if (!navigation) return;
+    const next = navigation.index + offset;
+    if (next < 0 || next >= navigation.total) return;
+    navigation.go(next);
+    dialog.current?.scrollTo({ top: 0, behavior: 'instant' });
+  };
 
   return (
-    <div className="viewer" role="dialog" aria-modal="true" aria-label={`Plate ${capture.plate}`} onClick={onClose}>
+    <dialog ref={dialog} className="viewer" onCancel={event => { event.preventDefault(); close(); }} aria-label={`Plate ${capture.plate}`} onClick={close}
+      onKeyDown={(event) => {
+        if (!navigation || event.altKey || event.metaKey || event.ctrlKey) return;
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          event.preventDefault();
+          move(event.key === 'ArrowRight' ? 1 : -1);
+        }
+      }}>
       <div className="viewer__sheet" onClick={(event) => event.stopPropagation()}>
         <div className="viewer__head">
           <Label as="span">
             Plate {String(capture.plate).padStart(2, '0')} · {deviceName}
           </Label>
-          <Button variant="text" size="sm" onClick={onClose} autoFocus>
-            Close
+          <Button variant="text" size="sm" onClick={close}>
+            Close <Icon glyph={X} />
           </Button>
         </div>
+
+        {navigation && (
+          <nav className="viewer__navigation" aria-label="Browse observations">
+            <Button variant="text" onClick={() => move(-1)} disabled={navigation.index === 0} aria-label="Previous observation"><Icon glyph={ChevronLeft} /></Button>
+            <span className="t-mono" role="status">{navigation.index + 1} / {navigation.total}</span>
+            <Button variant="text" onClick={() => move(1)} disabled={navigation.index + 1 === navigation.total} aria-label="Next observation"><Icon glyph={ChevronRight} /></Button>
+          </nav>
+        )}
 
         <img className="viewer__img" src={imageUrl} alt={caption ? `Plate ${capture.plate}: ${caption}` : `Plate ${capture.plate}`} />
 
@@ -69,9 +84,13 @@ export function PlateViewer({ capture, imageUrl, deviceName, state, onClose }: P
               </dl>
             </>
           ) : null}
+          <div className="viewer__actions">
+            <Button to={'/devices/' + capture.deviceId}>Use this instrument again <Icon glyph={ArrowRight} /></Button>
+            <a className="btn btn--text" href={imageUrl} download={`aperture-${capture.id}.jpg`}><Icon glyph={Download} /> Download frame</a>
+          </div>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 

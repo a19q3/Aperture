@@ -37,16 +37,7 @@ import {
   type RouteHop,
   type RoutePreview,
 } from '@aperture/shared';
-import {
-  all,
-  one,
-  parseJson,
-  run,
-  transaction,
-  type IdempotencyRow,
-  type LeaseRow,
-  type PaymentRow,
-} from '../db.js';
+import { all, one, parseJson, run, transaction, type IdempotencyRow, type LeaseRow, type PaymentRow } from '../db.js';
 import type { Config } from '../config.js';
 import type { DeviceRegistry } from '../devices/registry.js';
 import type { LeaseActor } from '../auth/tokens.js';
@@ -74,7 +65,6 @@ const REFUND_WAIT_MS = 30_000;
  * Extra time, on top of the payment operation timeout, before "the node holds
  * no payment with this marker" may be read as "the refund never started".
  */
-const REFUND_ABSENCE_MARGIN_MS = 10_000;
 
 /**
  * How a lease intends to resolve its money once it stops delivering.
@@ -101,7 +91,12 @@ export class LeaseError extends Error {
 /** What the lease manager needs from the wallet's spending limits. */
 export interface SpendGuard {
   /** Refuse a payment that would take the renter past their cap. */
-  assertWithinCap(actor: LeaseActor, amountShannons: bigint, feeShannons?: bigint): void;
+  assertWithinCap(
+    actor: LeaseActor,
+    amountShannons: bigint,
+    feeShannons?: bigint,
+    excludePaymentHash?: string | null,
+  ): void;
   /** The actor for a lease acting on its own; null when its token is gone. */
   actorFor(renterId: string): LeaseActor | null;
   /** Display name for a renter, for capture authorship. */
@@ -228,6 +223,10 @@ export class LeaseManager {
    * process would have done.
    */
   async recoverOnBoot(): Promise<void> {
+    run('DELETE FROM spend_reservations');
+    run(`UPDATE leases SET state=CASE WHEN end_policy IN ('settle','settle-refund') THEN 'settling' ELSE 'refunding' END
+      WHERE state IN ('settled','refunded','failed') AND EXISTS
+      (SELECT 1 FROM payments p WHERE p.lease_id=leases.id AND p.status IN ('pending','escrowed','unresolved'))`);
     run('UPDATE devices SET current_lease_id = NULL');
     const rows = all<LeaseRow>(
       `SELECT * FROM leases WHERE state NOT IN ('settled', 'refunded', 'failed') ORDER BY created_at`,
@@ -308,12 +307,42 @@ export class LeaseManager {
 
   // ── Renter actions ───────────────────────────────────────────────────────
 
+  renewalPayment(leaseId: string, actor: LeaseActor, key: string): LeasePayment | null {
+    const rt = this.mustRuntime(leaseId);
+    this.assertOwner(rt, actor);
+    const row = one<{ payment_hash: string | null }>(
+      "SELECT payment_hash FROM idempotency_keys WHERE renter_id=? AND scope='renew' AND key=? AND lease_id=?",
+      actor.renterId,
+      key,
+      leaseId,
+    );
+    return rt.lease.payments.find((payment) => payment.paymentHash === row?.payment_hash) ?? null;
+  }
+
   async createLease(
     request: CreateLeaseRequest,
     actor: LeaseActor,
     opts: LeaseActionOptions = {},
   ): Promise<CreateLeaseResponse> {
+    const paymentPort = this.paymentContext(actor);
     const key = opts.idempotencyKey ?? null;
+    const fingerprint = JSON.stringify({
+      deviceId: request.deviceId,
+      seconds: request.seconds,
+      autoRenew: Boolean(request.autoRenew),
+      budget: request.autoRenewBudgetShannons ?? null,
+    });
+    const validateReplay = () => {
+      if (!key) return;
+      const recorded = one<{ request_json: string | null }>(
+        "SELECT request_json FROM idempotency_keys WHERE renter_id=? AND scope='create' AND key=?",
+        actor.renterId,
+        key,
+      );
+      if (recorded?.request_json && recorded.request_json !== fingerprint)
+        throw new LeaseError(409, 'This reservation key was used for a different request.');
+    };
+    validateReplay();
     const replayed = this.recallIdempotency(actor, 'create', key);
     if (replayed) {
       const existing = this.getLease(replayed);
@@ -341,12 +370,18 @@ export class LeaseManager {
       throw new LeaseError(400, `the largest block is ${pricing.maxBlockSeconds} s`);
     }
 
-    const readiness = await this.payments.readiness();
+    const readiness = await paymentPort.readiness();
     if (!readiness.ready) throw new LeaseError(503, 'the payment plane is not ready', readiness.note);
 
     const pricePerSecond = BigInt(pricing.pricePerSecondShannons);
     const amount = pricePerSecond * BigInt(seconds);
-    const route = await this.payments.quoteRoute(amount);
+    const route = await paymentPort.quoteRoute(amount);
+    if (
+      actor.wallet?.mode === 'browser' &&
+      (!request.autoRenewBudgetShannons || BigInt(request.autoRenewBudgetShannons) < BigInt(route.totalShannons))
+    ) {
+      throw new LeaseError(402, 'Set a session budget that covers this block and its routing fee limit.');
+    }
     // The shared wallet is capped: refuse before an invoice exists, so a renter
     // can never be asked to pay for a block they are not allowed to buy.
     this.guard?.assertWithinCap(actor, amount, BigInt(route.feeShannons ?? '0'));
@@ -357,6 +392,7 @@ export class LeaseManager {
       id,
       deviceId: device.id,
       renterId: actor.renterId,
+      wallet: actor.wallet ?? { mode: 'guest' },
       state: 'requested',
       pricePerSecondShannons: pricing.pricePerSecondShannons,
       purchasedSeconds: 0,
@@ -412,6 +448,7 @@ export class LeaseManager {
     try {
       transaction(() => {
         if (key) {
+          validateReplay();
           const existing = this.recallIdempotency(actor, 'create', key);
           if (existing) throw new ReplayError(existing);
         }
@@ -423,9 +460,24 @@ export class LeaseManager {
         if (fresh.status !== 'available') {
           throw new LeaseError(409, `device is ${fresh.status}`, 'the agent must be connected and heartbeating');
         }
+        this.guard?.assertWithinCap(actor, amount, BigInt(route.feeShannons ?? '0'));
+        run(
+          'INSERT INTO spend_reservations (id, renter_id, amount_shannons) VALUES (?, ?, ?)',
+          id + ':initial',
+          actor.renterId,
+          (amount + BigInt(route.feeShannons ?? '0')).toString(),
+        );
         this.insertLease(lease);
         this.registry.setCurrentLease(device.id, id);
         this.rememberIdempotency(actor, 'create', key, id);
+        if (key)
+          run(
+            "UPDATE idempotency_keys SET request_json=? WHERE renter_id=? AND scope='create' AND key=? AND lease_id=?",
+            fingerprint,
+            actor.renterId,
+            key,
+            id,
+          );
       });
     } catch (err) {
       if (err instanceof ReplayError) {
@@ -438,12 +490,13 @@ export class LeaseManager {
 
     let escrow: EscrowInvoice;
     try {
-      escrow = await this.payments.createEscrow({
+      escrow = await paymentPort.createEscrow({
         amountShannons: amount,
         blockSeconds: seconds,
         description: `Aperture ${id} · ${device.manifest.name} · ${seconds}s`,
       });
     } catch (err) {
+      run('DELETE FROM spend_reservations WHERE id = ?', id + ':initial');
       await this.abortInternal(rt, 'the host node could not issue a hold invoice');
       throw err;
     }
@@ -468,12 +521,33 @@ export class LeaseManager {
       preimage: escrow.preimage,
     });
     lease.payments.push(payment);
+    if (
+      rt.ending ||
+      lease.endedAt !== null ||
+      lease.state !== 'requested' ||
+      this.registry.get(lease.deviceId)?.currentLeaseId !== lease.id
+    ) {
+      transaction(() => {
+        rt.ending = true;
+        rt.policy ??= 'abort';
+        rt.meta.get(payment.paymentHash)!.intent = 'cancel';
+        payment.status = 'unresolved';
+        lease.state = rt.policy === 'settle' || rt.policy === 'settle-refund' ? 'settling' : 'refunding';
+        this.refreshMoney(rt);
+        this.persistPayment(rt, payment);
+        this.persist(rt);
+        run('DELETE FROM spend_reservations WHERE id = ?', id + ':initial');
+      });
+      await this.converge(rt);
+      throw new LeaseError(409, 'The reservation ended before the invoice was ready.');
+    }
     lease.state = 'invoiced';
     rt.payDeadline = now + this.config.payWindowMs;
     this.refreshMoney(rt);
     transaction(() => {
       this.persist(rt);
       this.persistPayment(rt, payment);
+      run('DELETE FROM spend_reservations WHERE id = ?', id + ':initial');
     });
     this.notify(rt);
 
@@ -515,16 +589,24 @@ export class LeaseManager {
 
   private async runPay(rt: Runtime, payment: LeasePayment, actor: LeaseActor): Promise<Lease> {
     const leaseId = rt.lease.id;
-    const readiness = await this.payments.readiness();
+    const readiness = await this.paymentsFor(rt).readiness();
     if (!readiness.ready) throw new LeaseError(503, 'the payment plane is not ready', readiness.note);
     // Checked again here: the wallet is shared, and the cap counts money that
     // is locked, spent or unresolved — including this lease's earlier blocks.
-    this.guard?.assertWithinCap(actor, BigInt(payment.amountShannons), BigInt(payment.feeShannons ?? '0'));
+    this.guard?.assertWithinCap(
+      actor,
+      BigInt(payment.amountShannons),
+      BigInt(payment.feeShannons ?? '0'),
+      payment.paymentHash,
+    );
 
     rt.payDeadline = null;
-    const escrow = this.escrowFor(rt, payment);
     try {
-      const outcome = await this.payments.payEscrow(escrow);
+      const outcome = await this.paymentsFor(rt).payEscrow(this.escrowFor(rt, payment));
+      if (rt.ending || rt.lease.endedAt !== null) {
+        await this.unwind(rt, payment);
+        throw new LeaseError(409, 'The session ended while payment was being confirmed.');
+      }
       payment.status = 'escrowed';
       if (outcome.feeShannons) payment.feeShannons = outcome.feeShannons;
       const meta = rt.meta.get(payment.paymentHash);
@@ -543,9 +625,7 @@ export class LeaseManager {
       // nodes, not the error: if the money moved anyway it is owed back.
       await this.unwind(rt, payment);
       await this.abortInternal(rt, `the payment did not lock: ${errorText(err)}`);
-      throw err instanceof PaymentError
-        ? err
-        : new LeaseError(402, 'the payment could not be made', errorText(err));
+      throw err instanceof PaymentError ? err : new LeaseError(402, 'the payment could not be made', errorText(err));
     }
 
     if (!this.hub?.agentConnected(rt.lease.deviceId)) {
@@ -592,14 +672,11 @@ export class LeaseManager {
       throw new LeaseError(400, 'the budget must be a whole number of shannons');
     }
     if (autoRenew && budgetShannons !== null && BigInt(budgetShannons) < BigInt(rt.lease.totalShannons)) {
-      throw new LeaseError(
-        400,
-        'the budget is already spent',
-        `the lease has paid ${rt.lease.totalShannons} shannons`,
-      );
+      throw new LeaseError(400, 'the budget is already spent', `the lease has paid ${rt.lease.totalShannons} shannons`);
     }
     rt.lease.autoRenew = autoRenew;
-    rt.lease.autoRenewBudgetShannons = budgetShannons;
+    rt.lease.autoRenewBudgetShannons =
+      budgetShannons ?? (rt.lease.wallet?.mode === 'browser' ? rt.lease.autoRenewBudgetShannons : null);
     rt.autoRenewFailedAt = null;
     this.persist(rt);
     this.notify(rt);
@@ -624,14 +701,23 @@ export class LeaseManager {
     leaseId: string,
     actor: LeaseActor,
     seconds?: number,
-    opts: { auto?: boolean; idempotencyKey?: string | null } = {},
+    opts: { auto?: boolean; idempotencyKey?: string | null; expectedPurchasedSeconds?: number } = {},
   ): Promise<RenewLeaseResponse> {
     const rt = this.mustRuntime(leaseId);
     this.assertOwner(rt, actor);
     const key = opts.idempotencyKey ?? null;
     if (rt.renewing) {
       // The same request again: wait for the renewal that is already running.
-      if (key && rt.renewKey === key && rt.renewPromise) return rt.renewPromise;
+      if (key && rt.renewKey === key && rt.renewPromise) {
+        const existing = one<{ request_json: string | null }>(
+          "SELECT request_json FROM idempotency_keys WHERE renter_id=? AND scope='renew' AND key=?",
+          actor.renterId,
+          key,
+        );
+        if (existing?.request_json && existing.request_json !== JSON.stringify({ seconds: seconds ?? null }))
+          throw new LeaseError(409, 'This renewal key was already used for another duration.');
+        return rt.renewPromise;
+      }
       throw new LeaseError(409, 'a renewal is already in flight');
     }
     if (rt.ending) throw new LeaseError(409, 'the lease is ending');
@@ -640,9 +726,44 @@ export class LeaseManager {
     }
     if (key) {
       const replayed = this.recallIdempotency(actor, 'renew', key);
-      if (replayed === leaseId) return describeRenewed(rt.lease);
+      if (replayed && replayed !== leaseId)
+        throw new LeaseError(409, 'This renewal request belongs to another session.');
+      if (replayed === leaseId) {
+        const payload = one<{ request_json: string | null }>(
+          "SELECT request_json FROM idempotency_keys WHERE renter_id = ? AND scope = 'renew' AND key = ?",
+          actor.renterId,
+          key,
+        );
+        if (payload?.request_json && payload.request_json !== JSON.stringify({ seconds: seconds ?? null }))
+          throw new LeaseError(409, 'This renewal key was already used for another duration.');
+        const saved = one<{ payment_hash: string | null }>(
+          "SELECT payment_hash FROM idempotency_keys WHERE renter_id = ? AND scope = 'renew' AND key = ?",
+          actor.renterId,
+          key,
+        );
+        const attempt = rt.lease.payments.find((p) => p.paymentHash === saved?.payment_hash);
+        if (attempt && ['failed', 'cancelled'].includes(attempt.status))
+          throw new LeaseError(402, 'The previous renewal was not charged. Start a new renewal to try again.');
+        if (attempt)
+          return {
+            lease: rt.lease,
+            invoiceAddress: attempt.invoiceAddress,
+            amountShannons: attempt.amountShannons,
+            blockSeconds: attempt.blockSeconds,
+            route: {
+              hops: attempt.route ?? [],
+              feeShannons: attempt.feeShannons ?? '0',
+              totalShannons: (BigInt(attempt.amountShannons) + BigInt(attempt.feeShannons ?? '0')).toString(),
+              feeIsCap: rt.lease.wallet?.mode === 'browser',
+            },
+          };
+        if (!saved?.payment_hash && !payload?.request_json) return describeRenewed(rt.lease);
+      }
     }
 
+    if (opts.expectedPurchasedSeconds !== undefined && opts.expectedPurchasedSeconds !== rt.lease.purchasedSeconds) {
+      throw new LeaseError(409, 'This time block has already been renewed. Refresh the session.');
+    }
     const device = this.registry.get(rt.lease.deviceId);
     if (!device) throw new LeaseError(404, 'unknown device');
     const pricing = device.pricing;
@@ -669,20 +790,66 @@ export class LeaseManager {
       }
     }
 
-    const readiness = await this.payments.readiness();
-    if (!readiness.ready) throw new LeaseError(503, 'the payment plane is not ready', readiness.note);
-    const route = await this.payments.quoteRoute(amount);
-    this.guard?.assertWithinCap(actor, amount, BigInt(route.feeShannons ?? '0'));
-
+    if (key)
+      transaction(() => {
+        const payload = JSON.stringify({ seconds: seconds ?? null });
+        const claimed = one<{ lease_id: string; request_json: string | null }>(
+          "SELECT lease_id, request_json FROM idempotency_keys WHERE renter_id = ? AND scope = 'renew' AND key = ?",
+          actor.renterId,
+          key,
+        );
+        if (
+          claimed &&
+          (claimed.lease_id !== leaseId || (claimed.request_json !== null && claimed.request_json !== payload))
+        )
+          throw new LeaseError(409, 'This renewal key was already used for another request.');
+        if (!claimed) {
+          this.rememberIdempotency(actor, 'renew', key, leaseId);
+          run(
+            "UPDATE idempotency_keys SET request_json = ? WHERE renter_id = ? AND scope = 'renew' AND key = ? AND lease_id = ?",
+            payload,
+            actor.renterId,
+            key,
+            leaseId,
+          );
+        }
+      });
     rt.renewing = true;
     rt.renewStartedAt = Date.now();
     rt.renewKey = key;
-    const work = this.runRenew(rt, device.manifest.name, blockSeconds, amount, route)
+    const work = (async () => {
+      const readiness = await this.paymentsFor(rt).readiness();
+      if (!readiness.ready) throw new LeaseError(503, 'the payment plane is not ready', readiness.note);
+      const route = await this.paymentsFor(rt).quoteRoute(amount);
+      if (rt.ending || rt.lease.state !== 'active') throw new LeaseError(409, 'The session has ended.');
+      if (rt.lease.autoRenewBudgetShannons !== null) {
+        const fees = rt.lease.payments
+          .filter((p) => p.blockSeconds > 0 && !['failed', 'cancelled'].includes(p.status))
+          .reduce((n, p) => n + BigInt(p.feeShannons ?? '0'), 0n);
+        if (
+          BigInt(rt.lease.totalShannons) + fees + amount + BigInt(route.feeShannons) >
+          BigInt(rt.lease.autoRenewBudgetShannons)
+        ) {
+          throw new LeaseError(402, 'The session budget is exhausted.');
+        }
+      }
+      transaction(() => {
+        this.guard?.assertWithinCap(actor, amount, BigInt(route.feeShannons ?? '0'));
+        run(
+          'INSERT INTO spend_reservations (id, renter_id, amount_shannons) VALUES (?, ?, ?)',
+          leaseId + ':renew',
+          actor.renterId,
+          (amount + BigInt(route.feeShannons)).toString(),
+        );
+      });
+      return this.runRenew(rt, device.manifest.name, blockSeconds, amount, route, actor, key);
+    })()
       .then((response) => {
         this.rememberIdempotency(actor, 'renew', key, leaseId);
         return response;
       })
       .finally(() => {
+        run('DELETE FROM spend_reservations WHERE id = ?', leaseId + ':renew');
         rt.renewing = false;
         rt.renewStartedAt = null;
         rt.renewKey = null;
@@ -698,11 +865,13 @@ export class LeaseManager {
     blockSeconds: number,
     amount: bigint,
     route: RoutePreview,
+    actor: LeaseActor,
+    key: string | null,
   ): Promise<RenewLeaseResponse> {
     const leaseId = rt.lease.id;
     let attempt: LeasePayment | null = null;
     try {
-      const escrow = await this.payments.createEscrow({
+      const escrow = await this.paymentsFor(rt).createEscrow({
         amountShannons: amount,
         blockSeconds,
         description: `Aperture ${leaseId} renewal · ${deviceName} · ${blockSeconds}s`,
@@ -728,11 +897,46 @@ export class LeaseManager {
         preimage: escrow.preimage,
       });
       rt.lease.payments.push(payment);
+      if (
+        rt.ending ||
+        rt.lease.endedAt !== null ||
+        rt.lease.state !== 'active' ||
+        this.registry.get(rt.lease.deviceId)?.currentLeaseId !== leaseId
+      ) {
+        transaction(() => {
+          rt.ending = true;
+          rt.policy ??= 'settle-refund';
+          rt.meta.get(payment.paymentHash)!.intent = 'cancel';
+          payment.status = 'unresolved';
+          rt.lease.state = rt.policy === 'settle' || rt.policy === 'settle-refund' ? 'settling' : 'refunding';
+          this.refreshMoney(rt);
+          this.persistPayment(rt, payment);
+          this.persist(rt);
+        });
+        await this.converge(rt);
+        throw new LeaseError(409, 'The session ended before the renewal invoice was ready.');
+      }
       this.refreshMoney(rt);
-      this.persistPayment(rt, payment);
+      transaction(() => {
+        this.persistPayment(rt, payment);
+        this.rememberIdempotency(actor, 'renew', key, leaseId);
+        if (key)
+          run(
+            "UPDATE idempotency_keys SET payment_hash = ? WHERE renter_id = ? AND scope = 'renew' AND key = ? AND lease_id = ?",
+            payment.paymentHash,
+            actor.renterId,
+            key,
+            leaseId,
+          );
+        run('DELETE FROM spend_reservations WHERE id = ?', leaseId + ':renew');
+      });
       this.notify(rt);
 
-      const outcome = await this.payments.payEscrow(escrow);
+      const outcome = await this.paymentsFor(rt).payEscrow(this.escrowFor(rt, payment));
+      if (rt.ending || rt.lease.endedAt !== null) {
+        await this.unwind(rt, payment);
+        throw new LeaseError(409, 'The session ended while payment was being confirmed.');
+      }
       payment.status = 'escrowed';
       if (outcome.feeShannons) payment.feeShannons = outcome.feeShannons;
       const meta = rt.meta.get(payment.paymentHash);
@@ -765,9 +969,7 @@ export class LeaseManager {
         this.persist(rt);
         this.notify(rt);
       }
-      throw err instanceof PaymentError
-        ? err
-        : new LeaseError(402, 'the renewal could not be paid', errorText(err));
+      throw err instanceof PaymentError ? err : new LeaseError(402, 'the renewal could not be paid', errorText(err));
     }
   }
 
@@ -973,8 +1175,8 @@ export class LeaseManager {
 
       const outcome =
         intent === 'settle' && preimage
-          ? await this.payments.settle(payment.paymentHash, preimage)
-          : await this.payments.cancel(payment.paymentHash);
+          ? await this.paymentsFor(rt).settle(payment.paymentHash, preimage)
+          : await this.paymentsFor(rt).cancel(payment.paymentHash);
       this.applyOutcome(rt, payment, intent, outcome);
       this.persistPayment(rt, payment);
     }
@@ -992,7 +1194,7 @@ export class LeaseManager {
       meta.lastAttemptAt = Date.now();
     }
     this.persistPayment(rt, payment);
-    const outcome = await this.payments.cancel(payment.paymentHash);
+    const outcome = await this.paymentsFor(rt).cancel(payment.paymentHash);
     this.applyOutcome(rt, payment, 'cancel', outcome);
     this.persistPayment(rt, payment);
   }
@@ -1001,12 +1203,7 @@ export class LeaseManager {
    * Turn an operation's answer into a payment row. Only three facts can be
    * recorded: the money moved, the money did not move, or nobody knows yet.
    */
-  private applyOutcome(
-    rt: Runtime,
-    payment: LeasePayment,
-    intent: 'settle' | 'cancel',
-    outcome: PaymentOutcome,
-  ): void {
+  private applyOutcome(rt: Runtime, payment: LeasePayment, intent: 'settle' | 'cancel', outcome: PaymentOutcome): void {
     if (outcome.ok) {
       payment.status = intent === 'settle' ? 'settled' : 'cancelled';
       payment.note = outcome.note;
@@ -1064,31 +1261,26 @@ export class LeaseManager {
 
       let nodeHash = meta?.nodeHash ?? null;
       if (!nodeHash) {
-        const found = await this.payments.findRefund(refund.paymentHash);
+        const found = await this.paymentsFor(rt).findRefund(refund.paymentHash);
         if (found) {
           nodeHash = found.paymentHash;
           if (meta) meta.nodeHash = nodeHash;
+          this.persistPayment(rt, refund);
         } else if (found === undefined) {
           // The node could not be read, so nothing may be concluded.
           inFlight += BigInt(refund.amountShannons);
           this.persistPayment(rt, refund);
           continue;
-        } else if (Date.now() - (meta?.lastAttemptAt ?? refund.createdAt) < this.refundAbsenceGraceMs()) {
-          // The node holds no such payment *yet*: the call may still be inside
-          // it, and replacing the attempt now could refund twice.
-          inFlight += BigInt(refund.amountShannons);
-          this.persistPayment(rt, refund);
-          continue;
         } else {
-          refund.status = 'failed';
-          refund.resolvedAt = Date.now();
-          refund.note = refund.note ?? 'the refund never left the host node';
+          // Absence is not proof that a timed-out keysend cannot still land.
+          // Keep its marker open until the node exposes a definitive outcome.
+          inFlight += BigInt(refund.amountShannons);
           this.persistPayment(rt, refund);
           continue;
         }
       }
 
-      const state = await this.awaitRefund(nodeHash);
+      const state = await this.awaitRefund(rt, nodeHash);
       if (state?.status === 'Success') {
         refund.status = 'settled';
         refund.resolvedAt = Date.now();
@@ -1099,11 +1291,6 @@ export class LeaseManager {
         refund.status = 'failed';
         refund.resolvedAt = Date.now();
         refund.note = state.failedError ?? 'the refund payment failed';
-      } else if (state === null) {
-        // The node answered and has no such payment: the attempt never started.
-        refund.status = 'failed';
-        refund.resolvedAt = Date.now();
-        refund.note = refund.note ?? 'the refund never left the host node';
       } else {
         // In flight, or the node could not be read: leave it open.
         inFlight += BigInt(refund.amountShannons);
@@ -1143,19 +1330,20 @@ export class LeaseManager {
     // Written before the call: a crash must not lose the attempt.
     this.persistPayment(rt, refund);
 
-    const start = await this.payments.startRefund({ amountShannons: remaining, marker });
+    const start = await this.paymentsFor(rt).startRefund({ amountShannons: remaining, marker });
     const meta = rt.meta.get(marker);
     if (meta) {
       meta.attempts += 1;
       meta.lastAttemptAt = Date.now();
       meta.nodeHash = start.paymentHash ?? null;
+      this.persistPayment(rt, refund);
     }
     if (!start.started && !start.unknown) {
       refund.status = 'failed';
       refund.resolvedAt = Date.now();
       refund.note = start.note ?? 'the refund could not be started';
     } else if (start.paymentHash) {
-      const state = await this.awaitRefund(start.paymentHash);
+      const state = await this.awaitRefund(rt, start.paymentHash);
       if (state?.status === 'Success') {
         refund.status = 'settled';
         refund.resolvedAt = Date.now();
@@ -1179,24 +1367,18 @@ export class LeaseManager {
   }
 
   /**
-   * How long an attempt must have been open before "the node holds no payment
-   * with this marker" may be read as "the refund never started". It has to
-   * exceed the payment operation timeout: a call that timed out on our side may
-   * still be inside the node.
-   */
-  private refundAbsenceGraceMs(): number {
-    return this.config.paymentOpTimeoutMs + REFUND_ABSENCE_MARGIN_MS;
-  }
-
-  /**
    * Wait, briefly, for a refund the host node is still sending. Bounded on
    * purpose: a refund that has not confirmed by the time this returns stays
    * `unresolved`, and the lease says so instead of claiming it was paid.
    */
-  private async awaitRefund(paymentHash: string, budgetMs = REFUND_WAIT_MS): Promise<PaymentState | null | undefined> {
+  private async awaitRefund(
+    rt: Runtime,
+    paymentHash: string,
+    budgetMs = REFUND_WAIT_MS,
+  ): Promise<PaymentState | null | undefined> {
     const deadline = Date.now() + budgetMs;
     for (;;) {
-      const state = await this.payments.refundState(paymentHash);
+      const state = await this.paymentsFor(rt).refundState(paymentHash);
       if (state === null || state === undefined) return state;
       if (state.status === 'Success' || state.status === 'Failed') return state;
       if (Date.now() >= deadline) return state;
@@ -1209,8 +1391,7 @@ export class LeaseManager {
     const lease = rt.lease;
     this.refreshMoney(rt);
     if (lease.moneyPending) return;
-    const terminal: LeaseState =
-      policy === 'abort' ? 'failed' : policy === 'refund-all' ? 'refunded' : 'settled';
+    const terminal: LeaseState = policy === 'abort' ? 'failed' : policy === 'refund-all' ? 'refunded' : 'settled';
     if (lease.state === terminal) return;
     lease.state = terminal;
     lease.endedAt = lease.endedAt ?? Date.now();
@@ -1281,11 +1462,10 @@ export class LeaseManager {
         continue;
       }
 
-      if (lease.autoRenew && !rt.renewing && lease.expiresAt !== null) {
+      if (lease.wallet?.mode !== 'browser' && lease.autoRenew && !rt.renewing && lease.expiresAt !== null) {
         const remaining = lease.expiresAt - now;
         if (remaining <= this.config.autoRenewLeadSeconds * 1000) {
-          const backedOff =
-            rt.autoRenewFailedAt !== null && now - rt.autoRenewFailedAt < AUTO_RENEW_BACKOFF_MS;
+          const backedOff = rt.autoRenewFailedAt !== null && now - rt.autoRenewFailedAt < AUTO_RENEW_BACKOFF_MS;
           if (!backedOff) {
             void this.autoRenew(rt).catch((err: unknown) => {
               rt.autoRenewFailedAt = Date.now();
@@ -1468,6 +1648,7 @@ export class LeaseManager {
       lease.autoRenewBudgetShannons,
       lease.medianLatencyMs,
     );
+    run('UPDATE leases SET wallet_json = ? WHERE id = ?', JSON.stringify(lease.wallet ?? { mode: 'guest' }), lease.id);
   }
 
   private persist(rt: Runtime): void {
@@ -1502,8 +1683,8 @@ export class LeaseManager {
       `INSERT INTO payments (
          payment_hash, lease_id, kind, invoice_address, amount_shannons, block_seconds, status,
          fee_shannons, route_json, created_at, resolved_at, note, preimage, intent, granted, attempts,
-         last_attempt_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         last_attempt_at, node_hash
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(payment_hash) DO UPDATE SET
          status = excluded.status,
          fee_shannons = excluded.fee_shannons,
@@ -1512,7 +1693,7 @@ export class LeaseManager {
          intent = excluded.intent,
          granted = excluded.granted,
          attempts = excluded.attempts,
-         last_attempt_at = excluded.last_attempt_at`,
+         last_attempt_at = excluded.last_attempt_at, node_hash = excluded.node_hash`,
       payment.paymentHash,
       rt.lease.id,
       meta?.kind ?? 'lease',
@@ -1530,6 +1711,7 @@ export class LeaseManager {
       meta?.granted ? 1 : 0,
       meta?.attempts ?? 0,
       meta?.lastAttemptAt ?? null,
+      meta?.nodeHash ?? null,
     );
   }
 
@@ -1550,6 +1732,7 @@ export class LeaseManager {
         granted: payment.granted === 1,
         attempts: payment.attempts ?? 0,
         lastAttemptAt: payment.last_attempt_at ?? null,
+        nodeHash: payment.node_hash ?? null,
         preimage: payment.preimage ?? null,
       });
       if (payment.preimage) preimages.set(payment.payment_hash, payment.preimage);
@@ -1596,6 +1779,7 @@ export class LeaseManager {
       id: row.id,
       deviceId: row.device_id,
       renterId: row.renter_id,
+      wallet: row.wallet_json ? JSON.parse(row.wallet_json) : { mode: 'guest' },
       state: row.state as LeaseState,
       pricePerSecondShannons: row.price_per_second_shannons,
       purchasedSeconds: row.purchased_seconds,
@@ -1623,6 +1807,19 @@ export class LeaseManager {
     return rt;
   }
 
+  private paymentContext(actor: LeaseActor): PaymentPort {
+    return this.payments.forActor?.(actor) ?? this.payments;
+  }
+
+  private paymentsFor(rt: Runtime): PaymentPort {
+    return this.paymentContext({
+      renterId: rt.lease.renterId,
+      displayName: '',
+      spendCapShannons: null,
+      wallet: rt.lease.wallet,
+    });
+  }
+
   private assertOwner(rt: Runtime, actor: LeaseActor): void {
     if (rt.lease.renterId !== actor.renterId) {
       throw new LeaseError(403, 'that lease belongs to another renter');
@@ -1641,6 +1838,7 @@ export class LeaseManager {
     if (!preimage) throw new LeaseError(409, 'the escrow secret is missing for this invoice');
     return {
       paymentHash: payment.paymentHash,
+      maxFeeShannons: BigInt(payment.feeShannons ?? '0'),
       preimage,
       invoiceAddress: payment.invoiceAddress,
       amountShannons: BigInt(payment.amountShannons),

@@ -48,7 +48,7 @@
  */
 .lights {
   position: fixed;
-  inset: 0;
+  inset: var(--header-h) 0 0;
   z-index: 40;
   background: var(--darkroom);
   opacity: var(--lights, 0);
@@ -130,6 +130,14 @@
   object-fit: cover;
 }
 
+/* A simulated instrument burns the word SIMULATION into the lower-left corner of
+   every frame it sends. A crop that eats that corner turns the label into half a
+   word, so a simulated frame is cropped from the top and the right instead: the
+   corner stays whole however the box is shaped. */
+.preview[data-stamp='keep'] .preview__img {
+  object-position: left bottom;
+}
+
 .preview--broken .preview__img {
   display: none;
 }
@@ -195,6 +203,34 @@
   color: var(--fg-3);
 }
 
+.table__row--link:hover .index__title {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.index .table__cell--status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+@media (min-width: 721px) {
+  .index__row-arrow {
+    color: var(--fg-3);
+    opacity: 0;
+    transform: translateX(-4px);
+    transition: opacity var(--dur-state) var(--ease-in), transform var(--dur-state) var(--ease-in);
+  }
+
+  .index .table__row--link:hover .index__row-arrow,
+  .index .table__row--link:focus-within .index__row-arrow {
+    opacity: 1;
+    transform: translateX(0);
+    color: var(--fg);
+  }
+}
+
 .index__name {
   display: flex;
   flex-direction: column;
@@ -213,6 +249,10 @@
 }
 
 /* An index is a table; on a narrow screen it scrolls rather than lie. */
+.index.table {
+  overflow-x: auto;
+}
+
 @media (max-width: 900px) {
   .table {
     overflow-x: auto;
@@ -223,12 +263,67 @@
   }
 }
 
-/* On a phone the index is still a table — one instrument per row, a hairline
-   between rows — but its columns fold: the frame, the name, where the machine
-   is, and what it costs. Nothing scrolls sideways. */
+/* The index folds in steps rather than all at once, so the name of the
+   instrument is never squeezed: first the place and the kind move under the
+   name, then the age of the frame goes, and only below that does the table
+   scroll. */
 .index__meta {
   display: none;
 }
+
+/* Latency joins the line under the name only once its own column has gone. */
+.index__latency {
+  display: none;
+}
+
+@media (max-width: 1280px) {
+  .index .table__row {
+    grid-template-columns: 48px 120px minmax(150px, 1fr) 148px 96px 112px 128px;
+  }
+
+  .index .table__cell--place,
+  .index .table__cell--kind {
+    display: none;
+  }
+
+  .index__meta {
+    display: block;
+    color: var(--fg-3);
+  }
+}
+
+@media (max-width: 900px) {
+  .index .table__row {
+    grid-template-columns: 48px 120px minmax(150px, 1fr) 148px 96px 128px;
+  }
+
+  .index .table__cell--frame {
+    display: none;
+  }
+}
+
+/* One more fold before the table has to scroll: the latency joins the line
+   under the name, and the index row gives up the generic 760px floor, so that
+   the status — whether the machine can be leased at all — is never cut off. */
+@media (max-width: 880px) {
+  .index .table__row {
+    min-width: 0;
+    column-gap: var(--s-4);
+    grid-template-columns: 48px 112px minmax(150px, 1fr) 148px 128px;
+  }
+
+  .index .table__cell--latency {
+    display: none;
+  }
+
+  .index__latency {
+    display: inline;
+  }
+}
+
+/* On a phone the index is still a table — one instrument per row, a hairline
+   between rows — but its columns fold: the frame, the name, where the machine
+   is, and what it costs. Nothing scrolls sideways. */
 
 @media (max-width: 720px) {
   .index.table {
@@ -252,8 +347,11 @@
     grid-row: 1 / span 3;
   }
 
+  /* The name keeps its own column. Spanning the third one as well would put
+     it in the same grid area as the frame age below, and a long instrument
+     name would then print on top of it. */
   .index .table__cell--name {
-    grid-column: 2 / span 2;
+    grid-column: 2;
     grid-row: 1 / span 2;
   }
 
@@ -269,25 +367,38 @@
     grid-row: 3;
   }
 
+  .index__row-arrow {
+    display: none;
+  }
+
   .index .table__cell--place,
   .index .table__cell--kind,
   .index .table__cell--latency {
     display: none;
   }
 
-  /* The row's link lives in the number cell: keep it reachable, not visible. */
+  /* The age of the frame stays, above the status, in its own column. */
+  .index .table__cell--frame {
+    display: block;
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    text-align: right;
+  }
+
   .index .table__cell--no {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    display: none;
   }
 
   .index__meta {
     display: block;
     color: var(--fg-3);
+  }
+
+  /* The row already carries the price, the status and the age of the frame;
+     latency would only push the meta line onto a second row. */
+  .index__latency {
+    display: none;
   }
 }
 
@@ -309,7 +420,7 @@
  */
 .specimen__stage {
   position: sticky;
-  top: var(--s-5);
+  top: calc(var(--header-h) + var(--s-5));
   padding: var(--s-5);
   background: var(--bg);
 }
@@ -597,7 +708,7 @@
 
 .viewer {
   position: fixed;
-  inset: 0;
+  inset: var(--header-h) 0 0;
   z-index: 60;
   display: grid;
   place-items: start center;
@@ -670,8 +781,9 @@
 /* ── Iris: the move between the two rooms ──────────────────────────────── */
 
 .iris {
+  --dur-aperture: 125ms;
   position: fixed;
-  inset: 0;
+  inset: var(--header-h) 0 0;
   z-index: 100;
   display: grid;
   place-items: center;
@@ -804,45 +916,68 @@
 
 .control__ack {
   font-size: var(--t-11);
+  color: var(--fg-3);
+  min-height: 14px;
+}
+
+.control--flash .control__ack {
+  color: var(--accent-indicator);
 }
 
 .control__action {
   align-self: flex-start;
 }
 
-/* A range is a hairline with a mark on it, like a slider on an instrument. */
+/* A range is a hairline with an illuminated progress span and a precision index thumb. */
 .control__range {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 20px;
+  height: 24px;
   background: transparent;
   cursor: pointer;
 }
 
 .control__range::-webkit-slider-runnable-track {
-  height: 1px;
-  background: var(--fg);
+  height: 2px;
+  background: linear-gradient(
+    to right,
+    var(--accent-indicator) 0%,
+    var(--accent-indicator) var(--range-pct, 0%),
+    var(--hairline-strong) var(--range-pct, 0%),
+    var(--hairline-strong) 100%
+  );
 }
 
 .control__range::-moz-range-track {
-  height: 1px;
-  background: var(--fg);
+  height: 2px;
+  background: var(--hairline-strong);
+}
+
+.control__range::-moz-range-progress {
+  height: 2px;
+  background: var(--accent-indicator);
 }
 
 .control__range::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 3px;
-  height: 16px;
-  margin-top: -7.5px;
+  width: 4px;
+  height: 18px;
+  margin-top: -8px;
   background: var(--fg);
   border: 0;
   border-radius: 0;
+  transition: transform var(--motion-fast) var(--ease-release), background-color var(--motion-fast);
+}
+
+.control__range:hover:not(:disabled)::-webkit-slider-thumb {
+  background: var(--accent-indicator);
+  transform: scaleY(1.12);
 }
 
 .control__range::-moz-range-thumb {
-  width: 3px;
-  height: 16px;
+  width: 4px;
+  height: 18px;
   background: var(--fg);
   border: 0;
   border-radius: 0;
@@ -900,14 +1035,55 @@
   width: 100%;
   max-width: 260px;
   aspect-ratio: 1 / 1;
-  border: var(--hair) solid var(--hairline);
+  background: var(--bg-2);
+  border: var(--hair) solid var(--hairline-strong);
   cursor: crosshair;
   touch-action: none;
+  overflow: hidden;
+}
+
+.pad__ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border: var(--hair) solid var(--hairline);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.pad__ring--outer {
+  width: 72%;
+  height: 72%;
+}
+
+.pad__ring--inner {
+  width: 34%;
+  height: 34%;
+}
+
+.pad__axis-tag {
+  position: absolute;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--fg-3);
+  pointer-events: none;
+}
+
+.pad__axis-tag--x {
+  right: 7px;
+  top: calc(50% + 4px);
+}
+
+.pad__axis-tag--y {
+  left: calc(50% + 6px);
+  top: 6px;
 }
 
 .pad__cross {
   position: absolute;
   background: var(--hairline);
+  pointer-events: none;
 }
 
 .pad__cross--h {
@@ -926,12 +1102,13 @@
 
 .pad__mark {
   position: absolute;
-  width: 9px;
-  height: 9px;
-  margin: -5px 0 0 -5px;
-  background: transparent;
-  border: var(--hair) solid var(--accent);
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  background: rgb(229 67 26 / 0.2);
+  border: 1.5px solid var(--accent);
   border-radius: 50%;
+  pointer-events: none;
 }
 
 .pad__axes {
@@ -957,36 +1134,55 @@
 .cockpit {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  min-height: calc(100dvh - var(--header-h));
 }
 
 .cockpit__bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-3) var(--s-5);
-  min-height: 56px;
+  gap: var(--s-4);
+  min-height: 44px;
   padding-inline: var(--page-margin);
   border-bottom: var(--hair) solid var(--hairline);
 }
 
-.cockpit__brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-size: var(--t-15);
-  font-weight: 500;
-  letter-spacing: -0.01em;
+@media (min-width: 960px) {
+  .cockpit__state,
+  .cockpit__latency {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 650px) {
+  .cockpit__bar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--s-1) var(--s-3);
+    padding-block: var(--s-1);
+  }
+
+  .cockpit__bar .cockpit__state {
+    margin-left: 0;
+  }
+}
+
+.cockpit__device {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cockpit__state {
   margin-left: auto;
+  min-width: 0;
 }
 
 .cockpit__latency {
   display: inline-flex;
-  gap: var(--s-5);
-  padding-left: var(--s-5);
+  gap: var(--s-4);
+  padding-left: var(--s-4);
   border-left: var(--hair) solid var(--hairline);
 }
 
@@ -1479,7 +1675,7 @@
 
 .host {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: var(--s-8);
   padding-block: var(--s-7);
 }

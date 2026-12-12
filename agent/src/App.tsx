@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Bot, Camera, Microscope, Power, Save, Square, Telescope } from 'lucide-react';
 import type { ControlSpec } from '@aperture/shared';
 import { ADAPTER_CHOICES, type AdapterId } from './adapters/index.js';
 import { readBootParams, resolveServerBase } from './lib/boot.js';
@@ -15,6 +16,8 @@ const PHASE_LABEL: Record<AgentSnapshot['phase'], string> = {
   offline: 'Reconnecting',
   error: 'Error',
 };
+
+const ADAPTER_GLYPH = { phone: Camera, telescope: Telescope, rover: Bot, microscope: Microscope };
 
 function ckb(shannons: string | null | undefined): string {
   if (!shannons) return '0.0000';
@@ -162,46 +165,57 @@ export function App() {
     setHost({ ...host, exposedControls: next.length === all.length ? null : next });
   };
 
-  const choose = (id: AdapterId): void => {
+  const choose = (id: AdapterId | null): void => {
     setAdapterId(id);
-    setHost({ ...host, adapterId: id });
+    setError(null);
+    if (id !== null) {
+      setHost((previous) => ({
+        ...previous,
+        adapterId: id,
+        exposedControls: previous.adapterId === id ? previous.exposedControls : null,
+      }));
+    }
   };
 
   const phase = snapshot?.phase ?? 'idle';
   const listingUrl = snapshot?.deviceId ? `${serverBase}/devices/${snapshot.deviceId}` : null;
 
-  return (
-    <div className="console">
-      <header className="head">
-        <div className="wordmark">
-          Aperture <span>Host</span>
+  const controls = (
+    <main className="console">
+      {snapshot?.lease && (
+        <div className="actions">
+          <button
+            type="button"
+            className="danger"
+            data-testid="agent-kill"
+            onClick={() => void pullThePlug()}
+            disabled={busy}
+          >
+            <Square aria-hidden="true" size={15} strokeWidth={1.65} /> Stop the machine and refund the renter
+          </button>
         </div>
-        <div className="status" data-testid="agent-status" data-phase={phase}>
-          <Aperture
-            open={leaseOpen}
-            size={22}
-            tone={snapshot?.lease ? 'signal' : 'ink'}
-            label={snapshot?.lease ? `In use, ${remaining} seconds left` : 'Idle'}
-          />
-          {PHASE_LABEL[phase]}
-        </div>
-      </header>
+      )}
 
       {!adapterId ? (
         <section className="block">
-          <h1 className="title">Put a machine online.</h1>
+          <h1 className="title">Connect an instrument</h1>
           <p className="lede">
-            A machine earns for every second a renter controls it. The payment is held in a Fiber HTLC and only
-            settles when the machine delivers.
+            Choose a camera or simulator. You can review the listing, price and controls before going online.
           </p>
           <div className="choices">
-            {ADAPTER_CHOICES.map((entry) => (
-              <button key={entry.id} type="button" className="choice" onClick={() => choose(entry.id)}>
-                <span className="choice__label">{entry.label}</span>
-                <span className="choice__kind">{entry.simulation ? 'Simulation' : 'Real device'}</span>
-                <span className="choice__blurb">{entry.blurb}</span>
-              </button>
-            ))}
+            {ADAPTER_CHOICES.map((entry) => {
+              const Glyph = ADAPTER_GLYPH[entry.id];
+              return (
+                <button key={entry.id} type="button" className="choice" onClick={() => choose(entry.id)}>
+                  <span className="choice__label">
+                    <Glyph aria-hidden="true" size={18} strokeWidth={1.65} />
+                    {entry.label}
+                  </span>
+                  <span className="choice__kind">{entry.simulation ? 'Simulation' : 'Real device'}</span>
+                  <span className="choice__blurb">{entry.blurb}</span>
+                </button>
+              );
+            })}
           </div>
         </section>
       ) : (
@@ -210,12 +224,20 @@ export function App() {
             <div className="label">Machine</div>
             <h1 className="title">{snapshot?.manifest?.model ?? choice?.label}</h1>
             <p className="lede">{choice?.blurb}</p>
+            {!busy && !runtimeRef.current && !params.autostart && (
+              <button type="button" className="change-instrument" onClick={() => choose(null)}>
+                <ArrowLeft aria-hidden="true" size={15} strokeWidth={1.65} /> Change instrument
+              </button>
+            )}
             {snapshot && snapshot.probeNotes.length > 0 && (
-              <ul className="notes">
+              <details className="hardware-details">
+                <summary>Instrument diagnostics</summary>
+                <ul className="notes">
                 {snapshot.probeNotes.map((note) => (
                   <li key={note}>{note}</li>
                 ))}
-              </ul>
+                </ul>
+              </details>
             )}
           </section>
 
@@ -278,19 +300,19 @@ export function App() {
               {online ? (
                 <>
                   <button type="button" className="primary" onClick={() => void save()} disabled={busy}>
-                    Save listing
+                    <Save aria-hidden="true" size={15} strokeWidth={1.65} /> Save listing
                   </button>
                   <button type="button" onClick={() => void goOffline()} disabled={busy}>
-                    Take offline
+                    <Power aria-hidden="true" size={15} strokeWidth={1.65} /> Take offline
                   </button>
                 </>
               ) : (
                 <button type="button" className="primary" onClick={() => void goOnline()} disabled={busy}>
-                  {busy ? 'Starting…' : 'Go online'}
+                  <ArrowRight aria-hidden="true" size={15} strokeWidth={1.65} /> {busy ? 'Starting…' : 'Go online'}
                 </button>
               )}
             </div>
-            {error && <p className="error">{error}</p>}
+            {error && <p className="error" role="alert">{error}</p>}
           </section>
 
           {snapshot && (
@@ -331,24 +353,37 @@ export function App() {
                 </dl>
               </div>
 
-              {snapshot.lease && (
-                <div className="actions">
-                  <button
-                    type="button"
-                    className="danger"
-                    data-testid="agent-kill"
-                    onClick={() => void pullThePlug()}
-                    disabled={busy}
-                  >
-                    Stop the machine and refund the renter
-                  </button>
-                </div>
-              )}
               {snapshot.message && <p className="note">{snapshot.message}</p>}
             </section>
           )}
         </>
       )}
-    </div>
+    </main>
+  );
+
+  return (
+    <>
+      <header className="head">
+        <div className="head__inner">
+          <div className="wordmark">
+            <a href="/">
+              <Aperture open={0} size={20} />
+              Aperture
+            </a>
+            <span>Host workshop</span>
+          </div>
+          <div className="status" data-testid="agent-status" data-phase={phase}>
+            <Aperture
+              open={leaseOpen}
+              size={22}
+              tone={snapshot?.lease ? 'signal' : 'ink'}
+              label={snapshot?.lease ? `In use, ${remaining} seconds left` : 'Idle'}
+            />
+            {PHASE_LABEL[phase]}
+          </div>
+        </div>
+      </header>
+      {controls}
+    </>
   );
 }

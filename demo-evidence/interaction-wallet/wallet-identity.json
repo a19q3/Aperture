@@ -1,0 +1,68 @@
+{
+  "checks": [
+    {
+      "name": "A signed challenge is accepted exactly once under concurrent replay",
+      "ok": true
+    },
+    {
+      "name": "Session identity is the signing Fiber node on Testnet",
+      "ok": true
+    },
+    {
+      "name": "Wrong amount cannot authenticate",
+      "ok": true
+    },
+    {
+      "name": "Wrong purpose cannot authenticate",
+      "ok": true
+    },
+    {
+      "name": "Wrong network cannot authenticate",
+      "ok": true
+    },
+    {
+      "name": "MPP invoice cannot authenticate",
+      "ok": true
+    },
+    {
+      "name": "Excessive expiry cannot authenticate",
+      "ok": true
+    },
+    {
+      "name": "Corrupted signature cannot authenticate",
+      "ok": true
+    },
+    {
+      "name": "A signature for another origin is rejected",
+      "ok": true
+    },
+    {
+      "name": "Expired proof is rejected",
+      "ok": true
+    },
+    {
+      "name": "Native WASM requests support text content type and omitted params",
+      "ok": true
+    },
+    {
+      "name": "Read-only CKB batch requests are supported",
+      "ok": true
+    },
+    {
+      "name": "Privileged Fiber RPC is never forwarded",
+      "ok": true
+    },
+    {
+      "name": "Guest funds require exact local Origin",
+      "ok": true
+    },
+    {
+      "name": "Guest funds reject forwarded requests",
+      "ok": true
+    },
+    {
+      "name": "Local Guest mode remains available",
+      "ok": true
+    }
+  ]
+}

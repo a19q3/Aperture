@@ -15,6 +15,15 @@ import { DatabaseSync } from 'node:sqlite';
 export type SqlParam = null | number | bigint | string | Uint8Array;
 
 const SCHEMA = `
+CREATE TABLE IF NOT EXISTS wallet_refund_invoices (
+  marker TEXT PRIMARY KEY, lease_id TEXT NOT NULL, renter_id TEXT NOT NULL,
+  invoice TEXT NOT NULL, invoice_hash TEXT NOT NULL UNIQUE, amount_shannons TEXT NOT NULL,
+  created_at INTEGER NOT NULL, dispatch_state TEXT NOT NULL DEFAULT 'unknown'
+);
+
+CREATE TABLE IF NOT EXISTS spend_reservations (
+  id TEXT PRIMARY KEY, renter_id TEXT NOT NULL, amount_shannons TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS devices (
   id                  TEXT PRIMARY KEY,
   device_key          TEXT NOT NULL UNIQUE,
@@ -138,6 +147,7 @@ export interface DeviceRow {
 }
 
 export interface LeaseRow {
+  wallet_json: string | null;
   id: string;
   device_id: string;
   renter_id: string;
@@ -160,6 +170,7 @@ export interface LeaseRow {
 }
 
 export interface PaymentRow {
+  node_hash: string | null;
   payment_hash: string;
   lease_id: string;
   kind: string;
@@ -181,6 +192,7 @@ export interface PaymentRow {
 }
 
 export interface RenterTokenRow {
+  wallet_json: string | null;
   id: string;
   token_hash: string;
   renter_id: string;
@@ -247,6 +259,12 @@ function migrate(db: DatabaseSync): void {
     if (columns(table).has(column)) return;
     db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
   };
+  add('leases', 'wallet_json', 'TEXT');
+  add('renter_tokens', 'wallet_json', 'TEXT');
+  add('payments', 'node_hash', 'TEXT');
+  add('wallet_refund_invoices', 'dispatch_state', "TEXT NOT NULL DEFAULT 'unknown'");
+  add('idempotency_keys', 'payment_hash', 'TEXT');
+  add('idempotency_keys', 'request_json', 'TEXT');
   add('payments', 'intent', 'TEXT');
   add('payments', 'granted', 'INTEGER NOT NULL DEFAULT 0');
   add('payments', 'attempts', 'INTEGER NOT NULL DEFAULT 0');

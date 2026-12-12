@@ -369,8 +369,8 @@ export class FnnClient {
     return this.call<PaymentResult>('get_payment', [{ payment_hash: paymentHash }]);
   }
 
-  listPayments() {
-    return this.call<{ payments: PaymentResult[] }>('list_payments', [{}]);
+  listPayments(params: { limit?: Hex; after?: string } = {}) {
+    return this.call<{ payments: PaymentResult[]; last_cursor?: string }>('list_payments', [params]);
   }
 
   // ── Graph ───────────────────────────────────────────────────────────────

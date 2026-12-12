@@ -195,7 +195,14 @@ export interface RouteHop {
   channelOutpoint?: string;
 }
 
+export interface WalletIdentity {
+  mode: 'guest' | 'browser';
+  nodePubkey?: string;
+  network?: 'testnet' | 'devnet';
+}
+
 export interface RoutePreview {
+  feeIsCap?: boolean;
   hops: RouteHop[];
   /** Total routing fee for the payment, in shannons. */
   feeShannons: string;
@@ -219,6 +226,7 @@ export interface LeasePayment {
 }
 
 export interface Lease {
+  wallet?: WalletIdentity;
   id: string;
   deviceId: string;
   /** Renter identity. The demo uses a single self-hosted renter wallet. */
@@ -263,6 +271,7 @@ export interface Lease {
 
 /** What the server knows about the renter behind a token. */
 export interface RenterSession {
+  wallet?: WalletIdentity;
   renterId: string;
   displayName: string;
   /** Cap on what this renter may commit from the shared wallet, in shannons. */

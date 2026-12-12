@@ -247,7 +247,7 @@ export class DeviceRegistry {
       status: this.statusOf(row),
       hostName: row.host_name,
       lastSeenAt: row.last_seen_at,
-      previewUpdatedAt: row.preview_updated_at,
+      previewUpdatedAt: this.previews.get(row.id)?.updatedAt ?? null,
       currentLeaseId: row.current_lease_id,
       createdAt: row.created_at,
       stats: this.stats(row.id),

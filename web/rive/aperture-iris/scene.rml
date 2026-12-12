@@ -1,0 +1,266 @@
+<Rive version="1" kind="fragment">
+    <Artboard defaultStateMachineId="0:400" styleId="0:5" width="500" height="500" name="Iris" id="0:13">
+        <LayoutComponentStyle name="Artboard Style" id="0:5"/>
+        <!-- The importer scaled the drawing by its bounding box, which the oversized blades
+             inflate. One SVG unit is 5 px here, so the 92-unit housing fills the 500 px
+             artboard: x = 250 - 50 * 5 = 0. -->
+        <Node x="0" y="0" scaleX="5" scaleY="5" name="Content">
+            <Shape x="50" y="50" name="ring">
+                <Ellipse originX="0.5" originY="0.5" width="92" height="92" name="Path"/>
+                <Stroke thickness="0.3" name="Stroke">
+                    <SolidColor colorValue="8C7FE3F0" name="Color"/>
+                </Stroke>
+            </Shape>
+            <Node name="iris">
+                <Node x="50" y="50" rotation="0.383972" name="pattern" id="0:200">
+                    <Node x="-50" y="-50" name="pattern-origin">
+                    <Shape x="50" y="50" name="blade-7" id="0:307">
+                        <PointsPath isClosed="true" name="Path">
+                            <StraightVertex x="-150" y="-150"/>
+                            <StraightVertex x="150" y="-150"/>
+                            <StraightVertex x="150" y="150"/>
+                            <StraightVertex x="-150" y="150"/>
+                        </PointsPath>
+                        <PointsPath isClosed="true" name="Path">
+                            <CubicMirroredVertex x="-103.487" y="-43.487" rotation="1.5708" distance="33.1371"/>
+                            <CubicMirroredVertex x="-43.487" y="16.513" rotation="0" distance="33.1371"/>
+                            <CubicMirroredVertex x="16.513" y="-43.487" rotation="-1.5708" distance="33.1371"/>
+                            <CubicMirroredVertex x="-43.487" y="-103.487" rotation="3.14159" distance="33.1371"/>
+                        </PointsPath>
+                        <Fill fillRule="1" name="Fill">
+                            <SolidColor colorValue="FF030711" name="Color"/>
+                        </Fill>
+                    </Shape>
+                    <Shape x="50" y="50" name="blade-6" id="0:306">
+                        <PointsPath isClosed="true" name="Path">
+                            <StraightVertex x="-150" y="-150"/>
+                            <StraightVertex x="150" y="-150"/>
+                            <StraightVertex x="150" y="150"/>
+                            <StraightVertex x="-150" y="150"/>
+                        </PointsPath>
+                        <PointsPath isClosed="true" name="Path">
+                            <CubicMirroredVertex x="-121.5" y="0" rotation="1.5708" distance="33.1371"/>
+                            <CubicMirroredVertex x="-61.5" y="60" rotation="0" distance="33.1371"/>
+                            <CubicMirroredVertex x="-1.5" y="0" rotation="-1.5708" distance="33.1371"/>
+                            <CubicMirroredVertex x="-61.5" y="-60" rotation="3.14159" distance="33.1371"/>
+                        </PointsPath>
+                        <Fill fillRule="1" name="Fill">
+                            <SolidColor colorValue="FF030711" name="Color"/>
+                        </Fill>
+                    </Shape>
+                    <Shape x="50" y="50" name="blade-5" id="0:305">
+                        <PointsPath isClosed="true" name="Path">
+                            <StraightVertex x="-150" y="-150"/>
+                            <StraightVertex x="150" y="-150"/>
+                            <StraightVertex x="150" y="150"/>
+                            <StraightVertex x="-150" y="150"/>
+                        </PointsPath>
+                        <PointsPath isClosed="true" name="Path">
+                            <CubicMirroredVertex x="-103.487" y="43.487" rotation="1.5708" distance="33.1371"/>
+                            <CubicMirroredVertex x="-43.487" y="103.487" rotation="0" distance="33.1371"/>
+                            <CubicMirroredVertex x="16.513" y="43.487" rotation="-1.5708" distance="33.1371"/>
+                            <CubicMirroredVertex x="-43.487" y="-16.513" rotation="3.14159" distance="33.1371"/>
+                        </PointsPath>
+                        <Fill fillRule="1" name="Fill">
+                            <SolidColor colorValue="FF030711" name="Color"/>
+                        </Fill>
+                    </Shape>
+                    <Shape x="50" y="50" name="blade-4" id="0:304">
+                        <PointsPath isClosed="true" name="Path">
+                            <StraightVertex x="-150" y="-150"/>
+                            <StraightVertex x="150" y="-150"/>
+                            <StraightVertex x="150" y="150"/>
+                            <StraightVertex x="-150" y="150"/>
+                        </PointsPath>
+                        <PointsPath isClosed="true" name="Path">
+                            <CubicMirroredVertex x="-60" y="61.5" rotation="1.5708" distance="33.1371"/>
+                            <CubicMirroredVertex x="-3.8147e-06" y="121.5" rotation="0" distance="33.1371"/>
+                            <CubicMirroredVertex x="60" y="61.5" rotation="-1.5708" distance="33.1371"/>
+                            <CubicMirroredVertex x="-3.8147e-06" y="1.5" rotation="3.14159" distance="33.1371"/>
+                        </PointsPath>
+                        <Fill fillRule="1" name="Fill">
+                            <SolidColor colorValue="FF030711" name="Color"/>
+                        </Fill>
+                    </Shape>
+                    <Shape x="50" y="50" name="blade-3" id="0:303">
+                        <PointsPath isClosed="true" name="Path">
+                            <StraightVertex x="-150" y="-150"/>
+                            <StraightVertex x="150" y="-150"/>
+                            <StraightVertex x="150" y="150"/>
+                            <StraightVertex x="-150" y="150"/>
+                        </PointsPath>
+                        <PointsPath isClosed="true" name="Path">
+                            <CubicMirroredVertex x="-16.513" y="43.487" rotation="1.5708" distance="33.1371"/>
+                            <CubicMirroredVertex x="43.487" y="103.487" rotation="0" distance="33.1371"/>
+                            <CubicMirroredVertex x="103.487" y="43.487" rotation="-1.5708" distance="33.1371"/>
+                            <CubicMirroredVertex x="43.487" y="-16.513" rotation="3.14159" distance="33.1371"/>
+                        </PointsPath>
+                        <Fill fillRule="1" name="Fill">
+                            <SolidColor colorValue="FF030711" name="Color"/>
+                        </Fill>
+                    </Shape>
+                    <Shape x="50" y="50" name="blade-2" id="0:302">
+                        <PointsPath isClosed="true" name="Path">
+                            <StraightVertex x="-150" y="-150"/>
+                            <StraightVertex x="150" y="-150"/>
+                            <StraightVertex x="150" y="150"/>
+                            <StraightVertex x="-150" y="150"/>
+                        </PointsPath>
+                        <PointsPath isClosed="true" name="Path">
+                            <CubicMirroredVertex x="1.5" y="0" rotation="1.5708" distance="33.1371"/>
+                            <CubicMirroredVertex x="61.5" y="60" rotation="0" distance="33.1371"/>
+                            <CubicMirroredVertex x="121.5" y="0" rotation="-1.5708" distance="33.1371"/>
+                            <CubicMirroredVertex x="61.5" y="-60" rotation="3.14159" distance="33.1371"/>
+                        </PointsPath>
+                        <Fill fillRule="1" name="Fill">
+                            <SolidColor colorValue="FF030711" name="Color"/>
+                        </Fill>
+                    </Shape>
+                    <Shape x="50" y="50" name="blade-1" id="0:301">
+                        <PointsPath isClosed="true" name="Path">
+                            <StraightVertex x="-150" y="-150"/>
+                            <StraightVertex x="150" y="-150"/>
+                            <StraightVertex x="150" y="150"/>
+                            <StraightVertex x="-150" y="150"/>
+                        </PointsPath>
+                        <PointsPath isClosed="true" name="Path">
+                            <CubicMirroredVertex x="-16.513" y="-43.487" rotation="1.5708" distance="33.1371"/>
+                            <CubicMirroredVertex x="43.487" y="16.513" rotation="0" distance="33.1371"/>
+                            <CubicMirroredVertex x="103.487" y="-43.487" rotation="-1.5708" distance="33.1371"/>
+                            <CubicMirroredVertex x="43.487" y="-103.487" rotation="3.14159" distance="33.1371"/>
+                        </PointsPath>
+                        <Fill fillRule="1" name="Fill">
+                            <SolidColor colorValue="FF030711" name="Color"/>
+                        </Fill>
+                    </Shape>
+                    <Shape x="50" y="50" name="blade-0" id="0:300">
+                        <PointsPath isClosed="true" name="Path">
+                            <StraightVertex x="-150" y="-150"/>
+                            <StraightVertex x="150" y="-150"/>
+                            <StraightVertex x="150" y="150"/>
+                            <StraightVertex x="-150" y="150"/>
+                        </PointsPath>
+                        <PointsPath isClosed="true" name="Path">
+                            <CubicMirroredVertex x="-60" y="-61.5" rotation="1.5708" distance="33.1371"/>
+                            <CubicMirroredVertex x="-3.8147e-06" y="-1.5" rotation="0" distance="33.1371"/>
+                            <CubicMirroredVertex x="60" y="-61.5" rotation="-1.5708" distance="33.1371"/>
+                            <CubicMirroredVertex x="-3.8147e-06" y="-121.5" rotation="3.14159" distance="33.1371"/>
+                        </PointsPath>
+                        <Fill fillRule="1" name="Fill">
+                            <SolidColor colorValue="FF030711" name="Color"/>
+                        </Fill>
+                    </Shape>
+                    </Node>
+                </Node>
+                <ClippingShape sourceId="0:14" name="Clip"/>
+            </Node>
+            <Node name="clip-housing" id="0:14">
+                <Shape x="50" y="50" name="circle">
+                    <Ellipse originX="0.5" originY="0.5" width="92" height="92" name="Path"/>
+                </Shape>
+            </Node>
+        </Node>
+
+        <!-- Declared before the timeline: the editor opens whatever is on top. -->
+        <StateMachine name="Iris" id="0:400">
+            <StateMachineLayer name="Blades" id="0:401">
+                <AnyState x="400" y="-120"/>
+                <ExitState x="600" y="-120"/>
+                <EntryState>
+                    <StateTransition stateToId="0:402"/>
+                </EntryState>
+                <AnimationState x="160" animationId="0:500" reset="true" id="0:402"/>
+            </StateMachineLayer>
+        </StateMachine>
+
+        <!-- 25 frames at 60 fps is 417 ms: the product's own aperture duration of 420 ms. -->
+        <LinearAnimation duration="25" name="Open" id="0:500">
+            <KeyedObject objectId="0:200">
+                <KeyedProperty propertyKey="15">
+                    <KeyFrameDouble value="0.383972" interpolationType="linear"/>
+                    <KeyFrameDouble value="0" interpolationType="linear" frame="25"/>
+                </KeyedProperty>
+            </KeyedObject>
+                <KeyedObject objectId="0:300">
+                    <KeyedProperty propertyKey="13">
+                        <KeyFrameDouble value="50" interpolationType="linear"/>
+                        <KeyFrameDouble value="50.000" interpolationType="linear" frame="25"/>
+                    </KeyedProperty>
+                    <KeyedProperty propertyKey="14">
+                        <KeyFrameDouble value="50" interpolationType="linear"/>
+                        <KeyFrameDouble value="97.500" interpolationType="linear" frame="25"/>
+                    </KeyedProperty>
+                </KeyedObject>
+                <KeyedObject objectId="0:301">
+                    <KeyedProperty propertyKey="13">
+                        <KeyFrameDouble value="50" interpolationType="linear"/>
+                        <KeyFrameDouble value="16.412" interpolationType="linear" frame="25"/>
+                    </KeyedProperty>
+                    <KeyedProperty propertyKey="14">
+                        <KeyFrameDouble value="50" interpolationType="linear"/>
+                        <KeyFrameDouble value="83.588" interpolationType="linear" frame="25"/>
+                    </KeyedProperty>
+                </KeyedObject>
+                <KeyedObject objectId="0:302">
+                    <KeyedProperty propertyKey="13">
+                        <KeyFrameDouble value="50" interpolationType="linear"/>
+                        <KeyFrameDouble value="2.500" interpolationType="linear" frame="25"/>
+                    </KeyedProperty>
+                    <KeyedProperty propertyKey="14">
+                        <KeyFrameDouble value="50" interpolationType="linear"/>
+                        <KeyFrameDouble value="50.000" interpolationType="linear" frame="25"/>
+                    </KeyedProperty>
+                </KeyedObject>
+                <KeyedObject objectId="0:303">
+                    <KeyedProperty propertyKey="13">
+                        <KeyFrameDouble value="50" interpolationType="linear"/>
+                        <KeyFrameDouble value="16.412" interpolationType="linear" frame="25"/>
+                    </KeyedProperty>
+                    <KeyedProperty propertyKey="14">
+                        <KeyFrameDouble value="50" interpolationType="linear"/>
+                        <KeyFrameDouble value="16.412" interpolationType="linear" frame="25"/>
+                    </KeyedProperty>
+                </KeyedObject>
+                <KeyedObject objectId="0:304">
+                    <KeyedProperty propertyKey="13">
+                        <KeyFrameDouble value="50" interpolationType="linear"/>
+                        <KeyFrameDouble value="50.000" interpolationType="linear" frame="25"/>
+                    </KeyedProperty>
+                    <KeyedProperty propertyKey="14">
+                        <KeyFrameDouble value="50" interpolationType="linear"/>
+                        <KeyFrameDouble value="2.500" interpolationType="linear" frame="25"/>
+                    </KeyedProperty>
+                </KeyedObject>
+                <KeyedObject objectId="0:305">
+                    <KeyedProperty propertyKey="13">
+                        <KeyFrameDouble value="50" interpolationType="linear"/>
+                        <KeyFrameDouble value="83.588" interpolationType="linear" frame="25"/>
+                    </KeyedProperty>
+                    <KeyedProperty propertyKey="14">
+                        <KeyFrameDouble value="50" interpolationType="linear"/>
+                        <KeyFrameDouble value="16.412" interpolationType="linear" frame="25"/>
+                    </KeyedProperty>
+                </KeyedObject>
+                <KeyedObject objectId="0:306">
+                    <KeyedProperty propertyKey="13">
+                        <KeyFrameDouble value="50" interpolationType="linear"/>
+                        <KeyFrameDouble value="97.500" interpolationType="linear" frame="25"/>
+                    </KeyedProperty>
+                    <KeyedProperty propertyKey="14">
+                        <KeyFrameDouble value="50" interpolationType="linear"/>
+                        <KeyFrameDouble value="50.000" interpolationType="linear" frame="25"/>
+                    </KeyedProperty>
+                </KeyedObject>
+                <KeyedObject objectId="0:307">
+                    <KeyedProperty propertyKey="13">
+                        <KeyFrameDouble value="50" interpolationType="linear"/>
+                        <KeyFrameDouble value="83.588" interpolationType="linear" frame="25"/>
+                    </KeyedProperty>
+                    <KeyedProperty propertyKey="14">
+                        <KeyFrameDouble value="50" interpolationType="linear"/>
+                        <KeyFrameDouble value="83.588" interpolationType="linear" frame="25"/>
+                    </KeyedProperty>
+                </KeyedObject>
+        </LinearAnimation>
+    </Artboard>
+</Rive>

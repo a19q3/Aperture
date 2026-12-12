@@ -22,6 +22,7 @@ import type { DeviceManifest, LedgerSummary } from '@aperture/shared';
 import { all, one, parseJson } from './db.js';
 
 interface PaymentJoin {
+  wallet_json: string | null;
   lease_id: string;
   device_id: string;
   manifest_json: string;
@@ -78,7 +79,7 @@ export function ledgerSummary(query: LedgerQuery = {}): LedgerSummary {
 
   const payments = all<PaymentJoin>(
     `SELECT p.lease_id, l.device_id, d.manifest_json, p.kind, p.status,
-            p.amount_shannons, p.fee_shannons
+            p.amount_shannons, p.fee_shannons, l.wallet_json
        FROM payments p
        JOIN leases l ON l.id = p.lease_id
        JOIN devices d ON d.id = l.device_id
@@ -107,7 +108,8 @@ export function ledgerSummary(query: LedgerQuery = {}): LedgerSummary {
     }
     if (payment.status !== 'settled') continue;
     const amount = BigInt(payment.amount_shannons || '0');
-    const fee = BigInt(payment.fee_shannons || '0');
+    const external = payment.wallet_json && parseJson<{mode?:string}>(payment.wallet_json, {}).mode === 'browser';
+    const fee = external && payment.kind === 'lease' ? 0n : BigInt(payment.fee_shannons || '0');
     routingFees += fee;
     if (payment.kind === 'refund') {
       hostEarned -= amount;

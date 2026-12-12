@@ -1,3 +1,4 @@
+import { describeCameraSource } from '@aperture/shared';
 import type { ControlCommand, ControlSpec, DeviceManifest, TelemetrySpec, TelemetryValues } from '@aperture/shared';
 import { blobToJpeg, encodeJpeg } from './canvas.js';
 import { readRange } from './media-types.js';
@@ -543,12 +544,11 @@ export class PhoneCameraAdapter implements ProbeableAdapter, StreamSwitchingAdap
     const fps = Math.round(settings.frameRate ?? 30);
     const photo = this.photoCapabilities;
 
-    return {
+    return describeCameraSource({
       name: label,
       kind: 'camera',
       model: `${label} · ${width}×${height}`,
       place: { label: 'Unknown place' },
-      // A real lens and real photons: this adapter never fabricates a stream.
       simulation: false,
       description: this.prepared
         ? 'A real camera, streamed live. Every control below was applied to this camera and read back before it was offered.'
@@ -562,7 +562,7 @@ export class PhoneCameraAdapter implements ProbeableAdapter, StreamSwitchingAdap
         maxHeight: photo?.imageHeight?.max ?? height,
         format: 'image/jpeg',
       },
-    };
+    });
   }
 
   // ── lifecycle ─────────────────────────────────────────────────────────────
@@ -810,7 +810,7 @@ export class PhoneCameraAdapter implements ProbeableAdapter, StreamSwitchingAdap
   async preview(): Promise<Blob> {
     if (!this.track || this.track.readyState !== 'live') throw new Error('The camera is not running.');
     const video = await this.waitForFrame();
-    return encodeJpeg(video, { maxWidth: 480, quality: 0.6 });
+    return encodeJpeg(video, { maxWidth: 960, quality: 0.83 });
   }
 
   async safeState(): Promise<void> {

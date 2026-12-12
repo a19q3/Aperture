@@ -1,5 +1,7 @@
 # Aperture — art direction
 
+This document records the original design. The current local release and its browser evidence are described in the [field edition review](06-design-release.md).
+
 Aperture should feel like a **scientific instrument made by a company that also
 makes cameras**: precise, quiet, confident. Not a SaaS dashboard, not a crypto
 app, not a gadget store.

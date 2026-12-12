@@ -227,6 +227,7 @@ function bandFactor(raHours: number, decDeg: number): number {
 export class TelescopeSimAdapter extends CanvasSimAdapter {
   readonly kind = 'telescope' as const;
 
+  private readonly orion = new Image();
   private readonly catalogue: Star[] = buildCatalogue();
   private readonly cellCache = new Map<number, Star[]>();
   private readonly sprites: HTMLCanvasElement[];
@@ -249,6 +250,7 @@ export class TelescopeSimAdapter extends CanvasSimAdapter {
 
   constructor() {
     super(960, 540, 12);
+    this.orion.src = new URL('../assets/orion.webp', import.meta.url).href;
     this.sprites = TONES.map((tone) => this.buildSprite(tone));
     this.noiseTiles = [0, 1, 2].map((index) => this.buildNoiseTile(0x1234 + index * 977));
   }
@@ -348,7 +350,7 @@ export class TelescopeSimAdapter extends CanvasSimAdapter {
     return {
       model: 'Telescope (simulation)',
       description:
-        'A software telescope: a procedurally rendered sky with a bright-star catalogue and a dozen deep-sky objects. Slew, focus, expose and filter it exactly as you would a real mount.',
+        'Simulated mount with slew, focus, exposure and filter controls. The Orion field uses a VISTA infrared observation by ESO/J. Emerson/VISTA (Cambridge Astronomical Survey Unit).',
       controls,
       telemetry,
     };
@@ -696,6 +698,21 @@ export class TelescopeSimAdapter extends CanvasSimAdapter {
     for (const dso of DEEP_SKY) {
       if (!this.project(dso.ra, dso.dec)) continue;
       const { x, y } = this.projected;
+      // VISTA's field is 71.84′ × 88.35′, north up. Project its centre with
+      // the same mount coordinates and plate scale used by the star catalogue.
+      if (dso.id === 'm42' && this.orion.naturalWidth) {
+        const w = 71.84 * 60 * PX_PER_ARCSEC;
+        const h = 88.35 * 60 * PX_PER_ARCSEC;
+        if (x + w / 2 > 0 && x - w / 2 < this.width && y + h / 2 > 0 && y - h / 2 < this.height) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, gain * FILTER_RESPONSE[this.filter].nebula);
+          const blur = Math.max(0, (this.fwhm() - BEST_FWHM_ARCSEC) / 2.355);
+          ctx.filter = `blur(${Math.min(12, blur)}px) saturate(${this.filter === 'visual' ? 1 : 0.12})`;
+          ctx.drawImage(this.orion, x - w / 2, y - h / 2, w, h);
+          ctx.restore();
+        }
+        continue;
+      }
       const radius = (dso.size / 2) * PX_PER_ARCSEC;
       if (x < -radius * 2 || x > this.width + radius * 2 || y < -radius * 2 || y > this.height + radius * 2) continue;
 

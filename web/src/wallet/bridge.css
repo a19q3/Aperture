@@ -1,0 +1,57 @@
+html {
+  color-scheme: light;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.approval-page {
+  width: min(100% - 48px, 640px);
+  margin-inline: auto;
+  padding-block: calc(var(--header-h) + clamp(40px, 10vh, 96px)) 40px;
+}
+
+.approval-page h1 {
+  font: 500 clamp(32px, 5vw, 52px)/1.04 var(--font-sans);
+  letter-spacing: -0.028em;
+  margin-bottom: 20px;
+}
+
+.approval-page p {
+  font: 400 15px/1.6 var(--font-sans);
+  color: var(--ink-2);
+  margin: 16px 0;
+  max-width: 60ch;
+}
+
+.approval-address {
+  overflow-wrap: anywhere;
+  background: var(--paper-bright);
+  border: 1px solid var(--rule);
+  padding: 14px 16px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink) !important;
+}
+
+.approval-amount {
+  color: var(--ink) !important;
+}
+
+.approval-amount strong {
+  font-family: var(--font-mono);
+  font-size: 40px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.approval-page button {
+  margin: 8px 12px 8px 0;
+  min-height: 44px;
+}
+
+.approval-error {
+  border: 1px solid var(--signal);
+  background: rgb(229 67 26 / 0.08);
+  color: #8c270d !important;
+  padding: 12px 16px;
+}

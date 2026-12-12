@@ -1,3 +1,6 @@
+import { ArrowUpRight } from 'lucide-react';
+import { Icon } from './Icon';
+import { Link } from 'react-router-dom';
 import { formatStamp } from '@aperture/shared';
 import type { Capture } from '@aperture/shared';
 
@@ -74,7 +77,7 @@ export function Plate({ capture, imageUrl, state, deviceName, onOpen, compact, p
 
         <p className="plate__by">
           {capture.author}
-          {deviceName ? ` · ${deviceName}` : ''}
+          {deviceName ? <> · <Link to={'/devices/'+capture.deviceId}>{deviceName} <Icon glyph={ArrowUpRight} size={13} /></Link></> : null}
         </p>
       </figcaption>
     </figure>

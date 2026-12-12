@@ -23,6 +23,7 @@ export interface TableProps<T> {
   rowHref?: (row: T) => string;
   /** Accessible name for the row's link. */
   rowLabel?: (row: T) => string;
+  linkColumn?: string;
   /** Stable hook for automated drivers, applied to the row element. */
   rowTestId?: (row: T) => string;
   /** Called when the pointer enters a row, or its link takes focus. */
@@ -46,6 +47,7 @@ export function Table<T>({
   rowKey,
   rowHref,
   rowLabel,
+  linkColumn,
   rowTestId,
   onRowEnter,
   caption,
@@ -86,7 +88,7 @@ export function Table<T>({
           >
             {columns.map((column, index) => (
               <div className={cellClass(column)} role="cell" key={column.key}>
-                {index === 0 && rowHref ? (
+                {(linkColumn ? column.key === linkColumn : index === 0) && rowHref ? (
                   <Link className="table__link" to={rowHref(row)} aria-label={rowLabel?.(row)}>
                     {column.render(row)}
                   </Link>

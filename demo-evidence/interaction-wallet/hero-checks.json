@@ -1,0 +1,74 @@
+{
+  "desktop": {
+    "name": "desktop",
+    "width": 1440,
+    "height": 900,
+    "reduced": false,
+    "interaction": "40 native wheel events forward through hero exit, pause, 40 reversed; unpaused CDP and normal-speed video",
+    "workersBefore": 1,
+    "workersAfter": 0,
+    "sameExposure": true,
+    "position": {
+      "quality": "hi",
+      "scrub": "settled",
+      "progress": "0.0000",
+      "frameReady": "true",
+      "cachedFrames": "20",
+      "targetProgress": "0.0000",
+      "scroll": 0
+    },
+    "errors": [],
+    "paintedSamples": 175
+  },
+  "phone": {
+    "name": "phone",
+    "width": 390,
+    "height": 844,
+    "reduced": false,
+    "interaction": "40 native wheel events forward through hero exit, pause, 40 reversed; unpaused CDP and normal-speed video",
+    "workersBefore": 1,
+    "workersAfter": 0,
+    "sameExposure": true,
+    "position": {
+      "quality": "hi",
+      "scrub": "settled",
+      "progress": "0.0000",
+      "frameReady": "true",
+      "cachedFrames": "8",
+      "targetProgress": "0.0000",
+      "scroll": 0
+    },
+    "errors": [],
+    "paintedSamples": 172
+  },
+  "desktop-reduced": {
+    "name": "desktop-reduced",
+    "width": 1440,
+    "height": 900,
+    "reduced": true,
+    "interaction": "40 native wheel events forward through hero exit, pause, 40 reversed; unpaused CDP and normal-speed video",
+    "workersBefore": 0,
+    "workersAfter": 0,
+    "sameExposure": null,
+    "position": {
+      "scroll": 0
+    },
+    "errors": [],
+    "paintedSamples": 86
+  },
+  "phone-reduced": {
+    "name": "phone-reduced",
+    "width": 390,
+    "height": 844,
+    "reduced": true,
+    "interaction": "40 native wheel events forward through hero exit, pause, 40 reversed; unpaused CDP and normal-speed video",
+    "workersBefore": 0,
+    "workersAfter": 0,
+    "sameExposure": null,
+    "position": {
+      "scroll": 0
+    },
+    "errors": [],
+    "paintedSamples": 85
+  }
+}

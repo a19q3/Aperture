@@ -1,0 +1,421 @@
+{
+  "devnet": {
+    "at": "2026-12-05T13:33:48.698Z",
+    "passed": 23,
+    "total": 23,
+    "checks": [
+      {
+        "step": "payment plane ready",
+        "ok": true,
+        "detail": "devnet (Fibd), 3 nodes, 2 channels — all channels ready"
+      },
+      {
+        "step": "agent registers and heartbeats",
+        "ok": true,
+        "detail": "device dev_9b347e20d8c5b889 is available, preview 200 (672 bytes)"
+      },
+      {
+        "step": "quote shows price, route and fee",
+        "ok": true,
+        "detail": "30 s = 0.300000 CKB, route renter → relay → host, fee 0.000300 CKB"
+      },
+      {
+        "step": "lease created with a hold invoice",
+        "ok": true,
+        "detail": "lease lease_842418b7efd7108f is invoiced, invoice fibd300000001p7gxlyrja…, block 30 s"
+      },
+      {
+        "step": "control is refused before payment",
+        "ok": true,
+        "detail": "state invoiced, no grant sent, no control ack"
+      },
+      {
+        "step": "a leased device cannot be leased again",
+        "ok": true,
+        "detail": "second request answered 409"
+      },
+      {
+        "step": "payment-confirmed activation",
+        "ok": true,
+        "detail": "escrow locked (escrowed → active), agent granted, 5317 ms from invoice to control"
+      },
+      {
+        "step": "control round trip is measured end to end",
+        "ok": true,
+        "detail": "zoom 1 → 2.5 in 0 ms (renter clock), machine reports 2.5"
+      },
+      {
+        "step": "capture is stored and served",
+        "ok": true,
+        "detail": "plate 1 320×240, 672 bytes, caption “verification plate”"
+      },
+      {
+        "step": "renewal extends the lease without dropping control",
+        "ok": true,
+        "detail": "expiry +30 s, 2 payments, state stayed active"
+      },
+      {
+        "step": "release settles the escrow and refunds unused time",
+        "ok": true,
+        "detail": "held 1.87 s → settled 0.300000 CKB of 0.600000 CKB purchased; refund 0.290000 CKB (refund sent)"
+      },
+      {
+        "step": "the meter bills whole seconds and never rounds up",
+        "ok": true,
+        "detail": "released after 0.00 s → 0 whole second(s) billed, settled 0.000000 CKB, nothing to refund"
+      },
+      {
+        "step": "fail-safe: a dead machine refunds the renter",
+        "ok": true,
+        "detail": "lease lease_c8431de6f8f33546 → refunded (the agent disconnected); payments cancelled"
+      },
+      {
+        "step": "fail-safe: the host kill switch refunds the renter",
+        "ok": true,
+        "detail": "lease lease_52e7c3a4651ab446 → refunded (the host pressed the kill switch)"
+      },
+      {
+        "step": "expiry revokes control and settles the delivered block",
+        "ok": true,
+        "detail": "lease lease_2616a78b91f594dc → expired → settled, 0.060000 CKB for 6 s (the purchased time ran out); agent told to stop: expired"
+      },
+      {
+        "step": "the token names the renter and its spending limit",
+        "ok": true,
+        "detail": "renter demo-renter, limit 2000.000000 CKB, committed 0.511560 CKB"
+      },
+      {
+        "step": "a lease needs a renter token, over HTTP and over the socket",
+        "ok": true,
+        "detail": "POST /api/leases without a token → 401; renter socket without a token accepted: false"
+      },
+      {
+        "step": "a second renter cannot read, release or attach to this lease",
+        "ok": true,
+        "detail": "GET → 403, release → 403, socket accepted: false"
+      },
+      {
+        "step": "the spending limit refuses a block the renter cannot afford",
+        "ok": true,
+        "detail": "30 s at 0.010000 CKB/s against a 0.010000 CKB limit → 402"
+      },
+      {
+        "step": "a second renter’s ledger holds none of this run’s leases",
+        "ok": true,
+        "detail": "scope renter: 0 lease(s) of their own against this run's 7"
+      },
+      {
+        "step": "the admin token reads the whole marketplace",
+        "ok": true,
+        "detail": "scope host: 7 lease(s), 0.510000 CKB settled"
+      },
+      {
+        "step": "ledger totals the settlement",
+        "ok": true,
+        "detail": "host earned 0.510000 CKB, renter spent 0.511560 CKB, routing fees 0.002610 CKB over 7 leases and 32 s"
+      },
+      {
+        "step": "the ledger refuses an anonymous caller and a device key sees only its own machine",
+        "ok": true,
+        "detail": "anonymous → 401; device key → scope device, 1 machine(s), 5 lease(s), 0.070000 CKB"
+      }
+    ]
+  },
+  "testnet": {
+    "at": "2026-12-05T13:33:49.349Z",
+    "passed": 23,
+    "total": 23,
+    "checks": [
+      {
+        "step": "payment plane ready",
+        "ok": true,
+        "detail": "testnet (Fibt), 3 nodes, 2 channels — all channels ready"
+      },
+      {
+        "step": "agent registers and heartbeats",
+        "ok": true,
+        "detail": "device dev_95e3c64660e19e48 is available, preview 200 (672 bytes)"
+      },
+      {
+        "step": "quote shows price, route and fee",
+        "ok": true,
+        "detail": "30 s = 0.300000 CKB, route renter → relay → host, fee 0.000300 CKB"
+      },
+      {
+        "step": "lease created with a hold invoice",
+        "ok": true,
+        "detail": "lease lease_31d2fae0b58ab4da is invoiced, invoice fibt300000001p7gxlyrja…, block 30 s"
+      },
+      {
+        "step": "control is refused before payment",
+        "ok": true,
+        "detail": "state invoiced, no grant sent, no control ack"
+      },
+      {
+        "step": "a leased device cannot be leased again",
+        "ok": true,
+        "detail": "second request answered 409"
+      },
+      {
+        "step": "payment-confirmed activation",
+        "ok": true,
+        "detail": "escrow locked (escrowed → active), agent granted, 6490 ms from invoice to control"
+      },
+      {
+        "step": "control round trip is measured end to end",
+        "ok": true,
+        "detail": "zoom 1 → 2.5 in 1 ms (renter clock), machine reports 2.5"
+      },
+      {
+        "step": "capture is stored and served",
+        "ok": true,
+        "detail": "plate 1 320×240, 672 bytes, caption “verification plate”"
+      },
+      {
+        "step": "renewal extends the lease without dropping control",
+        "ok": true,
+        "detail": "expiry +30 s, 2 payments, state stayed active"
+      },
+      {
+        "step": "release settles the escrow and refunds unused time",
+        "ok": true,
+        "detail": "held 1.88 s → settled 0.300000 CKB of 0.600000 CKB purchased; refund 0.290000 CKB (refund sent)"
+      },
+      {
+        "step": "the meter bills whole seconds and never rounds up",
+        "ok": true,
+        "detail": "released after 0.00 s → 0 whole second(s) billed, settled 0.000000 CKB, nothing to refund"
+      },
+      {
+        "step": "fail-safe: a dead machine refunds the renter",
+        "ok": true,
+        "detail": "lease lease_dd2a1b9d9c666862 → refunded (the agent disconnected); payments cancelled"
+      },
+      {
+        "step": "fail-safe: the host kill switch refunds the renter",
+        "ok": true,
+        "detail": "lease lease_393cb3b26dc0408d → refunded (the host pressed the kill switch)"
+      },
+      {
+        "step": "expiry revokes control and settles the delivered block",
+        "ok": true,
+        "detail": "lease lease_9252fa6480bd7d69 → expired → settled, 0.060000 CKB for 6 s (the purchased time ran out); agent told to stop: expired"
+      },
+      {
+        "step": "the token names the renter and its spending limit",
+        "ok": true,
+        "detail": "renter demo-renter, limit 2000.000000 CKB, committed 0.070360 CKB"
+      },
+      {
+        "step": "a lease needs a renter token, over HTTP and over the socket",
+        "ok": true,
+        "detail": "POST /api/leases without a token → 401; renter socket without a token accepted: false"
+      },
+      {
+        "step": "a second renter cannot read, release or attach to this lease",
+        "ok": true,
+        "detail": "GET → 403, release → 403, socket accepted: false"
+      },
+      {
+        "step": "the spending limit refuses a block the renter cannot afford",
+        "ok": true,
+        "detail": "30 s at 0.010000 CKB/s against a 0.010000 CKB limit → 402"
+      },
+      {
+        "step": "a second renter’s ledger holds none of this run’s leases",
+        "ok": true,
+        "detail": "scope renter: 0 lease(s) of their own against this run's 5"
+      },
+      {
+        "step": "the admin token reads the whole marketplace",
+        "ok": true,
+        "detail": "scope host: 5 lease(s), 0.070000 CKB settled"
+      },
+      {
+        "step": "ledger totals the settlement",
+        "ok": true,
+        "detail": "host earned 0.070000 CKB, renter spent 0.070360 CKB, routing fees 0.000650 CKB over 5 leases and 8 s"
+      },
+      {
+        "step": "the ledger refuses an anonymous caller and a device key sees only its own machine",
+        "ok": true,
+        "detail": "anonymous → 401; device key → scope device, 1 machine(s), 5 lease(s), 0.070000 CKB"
+      }
+    ]
+  },
+  "faultInjection": {
+    "at": "2026-12-05T13:56:28.211Z",
+    "passed": 42,
+    "failed": 0,
+    "checks": [
+      {
+        "name": "A1 a settlement that never answered is not a result",
+        "ok": true
+      },
+      {
+        "name": "A1 no refund is owed for a block that never settled",
+        "ok": true
+      },
+      {
+        "name": "A1 the reconciler finishes the job",
+        "ok": true
+      },
+      {
+        "name": "A2 a cancellation that never answered is not a refund",
+        "ok": true
+      },
+      {
+        "name": "A2 the machine is free even while the money is open",
+        "ok": true
+      },
+      {
+        "name": "A2 the reconciler confirms the refund",
+        "ok": true
+      },
+      {
+        "name": "A3 one block settled, one is open: the lease is not final",
+        "ok": true
+      },
+      {
+        "name": "A3 no refund is issued while a block is still unresolved",
+        "ok": true
+      },
+      {
+        "name": "A3 the late block settles and its unused seconds are refunded",
+        "ok": true
+      },
+      {
+        "name": "A4 an unconfirmed refund is not a refund",
+        "ok": true
+      },
+      {
+        "name": "A4 a refund the node has not started yet is not replaced while the call could still land",
+        "ok": true
+      },
+      {
+        "name": "A4 a refund the node never started is failed, not pending forever",
+        "ok": true
+      },
+      {
+        "name": "A4 a refund the node refused is recorded as failed, not sent",
+        "ok": true
+      },
+      {
+        "name": "A4 the retry uses a fresh attempt and finally confirms",
+        "ok": true
+      },
+      {
+        "name": "A4 every attempt carries its own marker",
+        "ok": true
+      },
+      {
+        "name": "A4b a refund whose reply was lost stays open",
+        "ok": true
+      },
+      {
+        "name": "A4b the marker finds the payment the node did create",
+        "ok": true
+      },
+      {
+        "name": "A4b a lost reply never turns into a second refund",
+        "ok": true
+      },
+      {
+        "name": "A5 money that reached the host anyway is owed back",
+        "ok": true
+      },
+      {
+        "name": "A5 the refund is sent and only then is the lease refunded",
+        "ok": true
+      },
+      {
+        "name": "A5 a lost refund reply is not paid twice",
+        "ok": true
+      },
+      {
+        "name": "A6 a retried create with the same key is the same lease",
+        "ok": true
+      },
+      {
+        "name": "A6 two identical pay requests pay once",
+        "ok": true
+      },
+      {
+        "name": "A6 a retried release neither errors nor refunds twice",
+        "ok": true
+      },
+      {
+        "name": "A7 the spend cap refuses a block the renter cannot afford",
+        "ok": true
+      },
+      {
+        "name": "A7 another renter cannot act on a lease",
+        "ok": true
+      },
+      {
+        "name": "A7 the cap is visible to the renter",
+        "ok": true
+      },
+      {
+        "name": "A8 a lease that was already ending is not restarted",
+        "ok": true
+      },
+      {
+        "name": "A8 a lease that was live is unwound, not resumed",
+        "ok": true
+      },
+      {
+        "name": "A8 the escrow secret survived the restart",
+        "ok": true
+      },
+      {
+        "name": "A8 the reconciler finishes the lease the old process left open",
+        "ok": true
+      },
+      {
+        "name": "B1 a settle that times out is unresolved, not a failure",
+        "ok": true
+      },
+      {
+        "name": "B2 a lost settle reply is read back from the nodes",
+        "ok": true
+      },
+      {
+        "name": "B3 a cancel that lost the race reports the money as the host's",
+        "ok": true
+      },
+      {
+        "name": "B4 a cancel that times out is unresolved",
+        "ok": true
+      },
+      {
+        "name": "B5 a refund whose start timed out may or may not exist",
+        "ok": true
+      },
+      {
+        "name": "B6 a refund the node refused definitely did not start",
+        "ok": true
+      },
+      {
+        "name": "B7 a refund whose reply was lost is found again by its marker",
+        "ok": true
+      },
+      {
+        "name": "B8 the marker identifies the payment, and an unknown marker is \"none\"",
+        "ok": true
+      },
+      {
+        "name": "B9 the refund travels as a custom record, never a pinned hash",
+        "ok": true
+      },
+      {
+        "name": "B10 \"no such payment\" and \"could not read\" are different answers",
+        "ok": true
+      },
+      {
+        "name": "B11 a node that cannot be read is not \"no such refund\"",
+        "ok": true
+      }
+    ]
+  }
+}

@@ -37,8 +37,7 @@ process.env.APERTURE_HEARTBEAT_TIMEOUT_MS = '3600000';
 process.env.APERTURE_GRANT_ACK_TIMEOUT_MS = '3600000';
 process.env.APERTURE_STREAM_UP_TIMEOUT_MS = '3600000';
 process.env.APERTURE_PAY_WINDOW_MS = '3600000';
-// Short, so "the node holds no payment with this marker" is only believed after
-// a grace period the scenarios can actually wait out.
+// Bound individual fake-node calls; absence must never authorize a new keysend.
 process.env.APERTURE_PAYMENT_OP_TIMEOUT_MS = '200';
 
 interface Check {
@@ -74,7 +73,15 @@ class FakePayments {
   readonly hostPayments = new Map<string, 'Created' | 'Inflight' | 'Success' | 'Failed'>();
   /** Refund marker → the hash the node gave that payment. */
   readonly refundMarkers = new Map<string, string>();
-  readonly counts = { createEscrow: 0, payEscrow: 0, settle: 0, cancel: 0, startRefund: 0, refundState: 0, findRefund: 0 };
+  readonly counts = {
+    createEscrow: 0,
+    payEscrow: 0,
+    settle: 0,
+    cancel: 0,
+    startRefund: 0,
+    refundState: 0,
+    findRefund: 0,
+  };
   private readonly queues = new Map<string, Mode[]>();
   private nodeSeq = 0;
   payFails = false;
@@ -110,7 +117,10 @@ class FakePayments {
   async createEscrow(opts: { amountShannons: bigint; blockSeconds: number; description: string }) {
     this.counts.createEscrow += 1;
     const preimage = `0x${crypto.randomBytes(32).toString('hex')}`;
-    const paymentHash = `0x${crypto.createHash('sha256').update(Buffer.from(preimage.slice(2), 'hex')).digest('hex')}`;
+    const paymentHash = `0x${crypto
+      .createHash('sha256')
+      .update(Buffer.from(preimage.slice(2), 'hex'))
+      .digest('hex')}`;
     this.invoices.set(paymentHash, { preimage, status: 'Open' });
     return {
       paymentHash,
@@ -261,7 +271,7 @@ class FakeHub {
 }
 
 interface World {
-  config: Awaited<ReturnType<typeof import('../src/config.js')['loadConfig']>>;
+  config: Awaited<ReturnType<(typeof import('../src/config.js'))['loadConfig']>>;
   registry: InstanceType<Awaited<typeof import('../src/devices/registry.js')>['DeviceRegistry']>;
   manager: InstanceType<Awaited<typeof import('../src/leases/manager.js')>['LeaseManager']>;
   auth: InstanceType<Awaited<typeof import('../src/auth/tokens.js')>['RenterAuth']>;
@@ -272,7 +282,7 @@ interface World {
 }
 
 const PRICE = 1_000_000n; // 0.01 CKB per second
-/** The manager's absence grace (payment op timeout + 10s), plus a little. */
+/** Wait past the former unsafe absence-based retry threshold. */
 const REFUND_ABSENCE_WAIT_MS = 10_400;
 
 /** The manager whose clock is running, so a finished world can be stopped. */
@@ -323,7 +333,16 @@ async function openWorld(): Promise<World> {
   activeManager = manager;
 
   const issued = auth.issue({ renterId: 'renter-a', displayName: 'Renter A', spendCapShannons: '100000000000' });
-  return { config, registry, manager, auth, payments, hub, deviceId: registered.device.id, actor: auth.verify(issued.token) };
+  return {
+    config,
+    registry,
+    manager,
+    auth,
+    payments,
+    hub,
+    deviceId: registered.device.id,
+    actor: auth.verify(issued.token),
+  };
 }
 
 async function closeWorld(): Promise<void> {
@@ -400,7 +419,10 @@ async function layerA(): Promise<void> {
     const refund = settled.payments.find((p) => p.blockSeconds === 0);
     check(
       'A1 the reconciler finishes the job',
-      settled.state === 'settled' && !settled.moneyPending && settled.payments[0]!.status === 'settled' && refund?.status === 'settled',
+      settled.state === 'settled' &&
+        !settled.moneyPending &&
+        settled.payments[0]!.status === 'settled' &&
+        refund?.status === 'settled',
       `state ${settled.state}, settled ${settled.settledShannons}, refund ${refund?.amountShannons ?? 'none'} (${refund?.status ?? '-'})`,
     );
     await closeWorld();
@@ -495,14 +517,25 @@ async function layerA(): Promise<void> {
     const gone = world.manager.getLease(leaseId)!;
     const goneRows = gone.payments.filter((p) => p.blockSeconds === 0);
     check(
-      'A4 a refund the node never started is failed, not pending forever',
-      goneRows.length === 2 && goneRows.every((r) => r.status === 'failed') && gone.state === 'settling' && gone.moneyPending,
+      'A4 an absent timed-out refund cannot authorize a duplicate even after the former grace period',
+      goneRows.length === 1 &&
+        goneRows[0]!.status === 'unresolved' &&
+        gone.state === 'settling' &&
+        gone.moneyPending &&
+        world.payments.counts.startRefund === 1,
       `refund rows ${goneRows.map((r) => r.status).join(',')}, state ${gone.state}`,
     );
+    const failedHash = `0x${'ab'.repeat(32)}`;
+    world.payments.refundMarkers.set(refund!.paymentHash, failedHash);
+    world.payments.hostPayments.set(failedHash, 'Failed');
+    await world.manager.reconcileNow();
+    const refused = world.manager.getLease(leaseId)!.payments.filter((p) => p.blockSeconds === 0);
     check(
-      'A4 a refund the node refused is recorded as failed, not sent',
-      goneRows.at(-1)?.note?.includes('liquidity') === true,
-      `note "${goneRows.at(-1)?.note ?? ''}"`,
+      'A4 only a definitive failed payment permits a fresh attempt',
+      refused.length === 2 &&
+        refused.every((r) => r.status === 'failed') &&
+        refused.at(-1)?.note?.includes('liquidity') === true,
+      `refund rows ${refused.map((r) => r.status).join(',')}`,
     );
     await sleep(2_500);
     await world.manager.reconcileNow();
@@ -561,7 +594,9 @@ async function layerA(): Promise<void> {
     const open = world.manager.getLease(leaseId)!;
     check(
       'A5 money that reached the host anyway is owed back',
-      open.payments[0]!.status === 'settled' && open.owedShannons === (PRICE * 4n).toString() && open.state === 'refunding',
+      open.payments[0]!.status === 'settled' &&
+        open.owedShannons === (PRICE * 4n).toString() &&
+        open.state === 'refunding',
       `payment ${open.payments[0]!.status}, owed ${open.owedShannons}, state ${open.state}`,
     );
     await sleep(1_200);
@@ -571,9 +606,7 @@ async function layerA(): Promise<void> {
     const done = world.manager.getLease(leaseId)!;
     const rows = done.payments.filter((p) => p.blockSeconds === 0);
     const refund = rows.at(-1);
-    const refunded = rows
-      .filter((p) => p.status === 'settled')
-      .reduce((sum, p) => sum + BigInt(p.amountShannons), 0n);
+    const refunded = rows.filter((p) => p.status === 'settled').reduce((sum, p) => sum + BigInt(p.amountShannons), 0n);
     check(
       'A5 the refund is sent and only then is the lease refunded',
       done.state === 'refunded' && refund?.status === 'settled' && refunded === PRICE * 4n,
@@ -659,11 +692,7 @@ async function layerA(): Promise<void> {
     } catch (err) {
       ownerStatus = (err as { status?: number }).status ?? 0;
     }
-    check(
-      'A7 another renter cannot act on a lease',
-      ownerStatus === 403,
-      `status ${ownerStatus}`,
-    );
+    check('A7 another renter cannot act on a lease', ownerStatus === 403, `status ${ownerStatus}`);
     const session = world.auth.session(world.actor);
     check(
       'A7 the cap is visible to the renter',
@@ -752,6 +781,319 @@ async function layerA(): Promise<void> {
     manager.stop();
     await closeWorld();
   }
+  {
+    const world = await openWorld();
+    const { leaseId } = await leaseUp(world, 60, 0);
+    world.payments.payFails = true;
+    await world.manager
+      .renewLease(leaseId, world.actor, 4, { idempotencyKey: 'failed-first', expectedPurchasedSeconds: 60 })
+      .catch(() => null);
+    const failed = world.manager.getLease(leaseId)!.payments.at(-1)!;
+    let rejected = false;
+    try {
+      await world.manager.renewLease(leaseId, world.actor, 4, {
+        idempotencyKey: 'failed-first',
+        expectedPurchasedSeconds: 60,
+      });
+    } catch {
+      rejected = true;
+    }
+    check(
+      'A16 a failed renewal replay reports failure rather than success',
+      rejected &&
+        ['failed', 'cancelled'].includes(failed.status) &&
+        world.manager.getLease(leaseId)!.purchasedSeconds === 60,
+      'original time remains unchanged',
+    );
+    world.payments.payFails = false;
+    const key = 'retry:' + failed.paymentHash;
+    const retry = await world.manager.renewLease(leaseId, world.actor, 4, {
+      idempotencyKey: key,
+      expectedPurchasedSeconds: 60,
+    });
+    const replay = await world.manager.renewLease(leaseId, world.actor, 4, {
+      idempotencyKey: key,
+      expectedPurchasedSeconds: 60,
+    });
+    check(
+      'A16 an explicit retry after terminal failure buys exactly one block',
+      retry.lease.purchasedSeconds === 64 &&
+        replay.invoiceAddress === retry.invoiceAddress &&
+        world.payments.counts.createEscrow === 3,
+      'new attempt succeeds; its replay never pays twice',
+    );
+    await closeWorld();
+  }
+  // Concurrent calls must reserve money and identity before the first network suspension.
+  {
+    const world = await openWorld();
+    const { leaseId } = await leaseUp(world, 60, 0);
+    const before = world.payments.counts.createEscrow;
+    const quote = world.payments.quoteRoute.bind(world.payments);
+    let unblock!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      unblock = resolve;
+    });
+    world.payments.quoteRoute = async (amount) => {
+      await gate;
+      return quote(amount);
+    };
+    const results = Promise.allSettled([
+      world.manager.renewLease(leaseId, world.actor, 4, { idempotencyKey: 'concurrent-first' }),
+      world.manager.renewLease(leaseId, world.actor, 4, { idempotencyKey: 'concurrent-second' }),
+    ]);
+    unblock();
+    const answers = await results;
+    check(
+      'A9 competing renewals create one invoice',
+      answers.filter((r) => r.status === 'fulfilled').length === 1 && world.payments.counts.createEscrow === before + 1,
+      answers.map((r) => r.status).join(', '),
+    );
+    const first = (
+      answers.find((r) => r.status === 'fulfilled') as PromiseFulfilledResult<
+        Awaited<ReturnType<typeof world.manager.renewLease>>
+      >
+    ).value;
+    const later = await world.manager.renewLease(leaseId, world.actor, 6, { idempotencyKey: 'later-block' });
+    const replay = await world.manager.renewLease(leaseId, world.actor, 4, { idempotencyKey: 'concurrent-first' });
+    check(
+      'A9 an old renewal key returns its own invoice and amounts',
+      replay.invoiceAddress === first.invoiceAddress &&
+        replay.invoiceAddress !== later.invoiceAddress &&
+        replay.amountShannons === first.amountShannons &&
+        replay.route.totalShannons === first.route.totalShannons,
+      `original block ${replay.blockSeconds}, latest block ${later.blockSeconds}`,
+    );
+    let changedDuration = false;
+    try {
+      await world.manager.renewLease(leaseId, world.actor, 5, { idempotencyKey: 'concurrent-first' });
+    } catch {
+      changedDuration = true;
+    }
+    check('A9 an idempotency key cannot authorize a different amount', changedDuration, 'changed duration refused');
+    const invoicesBeforeStale = world.payments.counts.createEscrow;
+    let stale = false;
+    try {
+      await world.manager.renewLease(leaseId, world.actor, 4, {
+        idempotencyKey: 'stale-block',
+        expectedPurchasedSeconds: 60,
+      });
+    } catch {
+      stale = true;
+    }
+    check(
+      'A9 a stale time block cannot trigger a second renewal',
+      stale && world.payments.counts.createEscrow === invoicesBeforeStale,
+      'no invoice for an already extended block',
+    );
+    await closeWorld();
+  }
+  {
+    const world = await openWorld();
+    const { leaseId } = await leaseUp(world, 60, 0);
+    const before = world.payments.counts.createEscrow;
+    const results = await Promise.all([
+      world.manager.renewLease(leaseId, world.actor, 4, { idempotencyKey: 'same-request' }),
+      world.manager.renewLease(leaseId, world.actor, 4, { idempotencyKey: 'same-request' }),
+    ]);
+    check(
+      'A10 simultaneous identical renewals share one payment',
+      results[0].invoiceAddress === results[1].invoiceAddress && world.payments.counts.createEscrow === before + 1,
+      'one invoice, two callers',
+    );
+    await closeWorld();
+  }
+  {
+    const world = await openWorld();
+    const original = world.registry.get(world.deviceId)!;
+    const second = world.registry.register({
+      deviceKey: 'second-budget-device-key',
+      manifest: original.manifest,
+      pricing: original.pricing,
+    }).device;
+    world.registry.setConnected(second.id, true);
+    world.registry.touch(second.id, Date.now());
+    world.actor.spendCapShannons = '30001000';
+    const native = world.payments.createEscrow.bind(world.payments);
+    let unblock!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      unblock = resolve;
+    });
+    world.payments.createEscrow = async (options) => {
+      await gate;
+      return native(options);
+    };
+    const work = Promise.allSettled([
+      world.manager.createLease({ deviceId: world.deviceId, seconds: 20 }, world.actor),
+      world.manager.createLease({ deviceId: second.id, seconds: 20 }, world.actor),
+    ]);
+    await sleep(20);
+    unblock();
+    const results = await work;
+    check(
+      'A11 concurrent reservations include pending principal and fee',
+      results.filter((r) => r.status === 'fulfilled').length === 1 &&
+        world.auth.committed(world.actor.renterId) === 20001000n,
+      `committed ${world.auth.committed(world.actor.renterId)} within ${world.actor.spendCapShannons}`,
+    );
+    const reservation = (
+      results.find((r) => r.status === 'fulfilled') as PromiseFulfilledResult<
+        Awaited<ReturnType<typeof world.manager.createLease>>
+      >
+    ).value;
+    await world.manager.payLease(reservation.lease.id, world.actor);
+    check(
+      'A11 paying a reserved invoice does not count its amount twice',
+      world.manager.getLease(reservation.lease.id)?.state === 'escrowed',
+      'reserved block paid within the original cap',
+    );
+    await closeWorld();
+  }
+  {
+    const world = await openWorld();
+    const native = world.payments.createEscrow.bind(world.payments);
+    let unblock!: () => void;
+    let entered!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      unblock = resolve;
+    });
+    const reached = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    world.payments.createEscrow = async (options) => {
+      entered();
+      await gate;
+      return native(options);
+    };
+    const outcome = world.manager.createLease({ deviceId: world.deviceId, seconds: 20 }, world.actor).then(
+      () => false,
+      () => true,
+    );
+    await reached;
+    const leaseId = world.registry.get(world.deviceId)!.currentLeaseId!;
+    const ended = await world.manager.abortLease(leaseId, world.actor);
+    const terminal = ended.state;
+    unblock();
+    await outcome;
+    const lease = world.manager.getLease(leaseId)!;
+    check(
+      'A12 a late invoice cannot revive an aborted reservation',
+      lease.state === terminal &&
+        world.payments.counts.payEscrow === 0 &&
+        lease.payments.every((p) => p.status === 'cancelled'),
+      `state ${lease.state}, payments ${lease.payments.map((p) => p.status)}`,
+    );
+    check(
+      'A12 a late invoice releases its spend reservation',
+      world.auth.committed(world.actor.renterId) === 0n,
+      'no retained spend or live invoice',
+    );
+    await closeWorld();
+  }
+  {
+    const world = await openWorld();
+    const { leaseId } = await leaseUp(world, 60, 0);
+    const native = world.payments.createEscrow.bind(world.payments);
+    let unblock!: () => void;
+    let entered!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      unblock = resolve;
+    });
+    const reached = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    world.payments.createEscrow = async (options) => {
+      entered();
+      await gate;
+      return native(options);
+    };
+    const before = world.payments.counts.payEscrow;
+    const outcome = world.manager.renewLease(leaseId, world.actor, 4, { idempotencyKey: 'ended-renewal' }).then(
+      () => false,
+      () => true,
+    );
+    await reached;
+    await world.manager.releaseLease(leaseId, world.actor);
+    unblock();
+    await outcome;
+    const lease = world.manager.getLease(leaseId)!;
+    check(
+      'A13 a late renewal never pays or extends an ended session',
+      world.payments.counts.payEscrow === before && lease.purchasedSeconds === 60 && lease.endedAt !== null,
+      `purchased ${lease.purchasedSeconds}, ended ${lease.endedAt !== null}`,
+    );
+    await closeWorld();
+  }
+  {
+    const world = await openWorld();
+    const created = await world.manager.createLease({ deviceId: world.deviceId, seconds: 20 }, world.actor, {
+      idempotencyKey: 'original-reservation',
+    });
+    const replay = await world.manager.createLease({ deviceId: world.deviceId, seconds: 20 }, world.actor, {
+      idempotencyKey: 'original-reservation',
+    });
+    let changed = false;
+    try {
+      await world.manager.createLease({ deviceId: world.deviceId, seconds: 30 }, world.actor, {
+        idempotencyKey: 'original-reservation',
+      });
+    } catch {
+      changed = true;
+    }
+    check(
+      'A14 reservation retries preserve their original request',
+      replay.lease.id === created.lease.id && changed && world.payments.counts.createEscrow === 1,
+      'one reservation; altered duration refused',
+    );
+    await closeWorld();
+  }
+  {
+    const world = await openWorld();
+    const native = world.payments.createEscrow.bind(world.payments);
+    let unblock!: () => void;
+    let entered!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      unblock = resolve;
+    });
+    const reached = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    world.payments.createEscrow = async (options) => {
+      entered();
+      await gate;
+      const invoice = await native(options);
+      world.payments.script(`cancel:${invoice.paymentHash}`, 'unresolved');
+      return invoice;
+    };
+    const outcome = world.manager.createLease({ deviceId: world.deviceId, seconds: 20 }, world.actor).catch(() => null);
+    await reached;
+    const id = world.registry.get(world.deviceId)!.currentLeaseId!;
+    await world.manager.abortLease(id, world.actor);
+    unblock();
+    await outcome;
+    check(
+      'A15 a late invoice with an unknown cancellation reopens only financial settlement',
+      world.manager.getLease(id)?.state === 'refunding' && world.registry.get(world.deviceId)?.currentLeaseId === null,
+      'machine remains released, cancellation remains recoverable',
+    );
+    world.manager.stop();
+    const { LeaseManager } = await import('../src/leases/manager.js');
+    const manager = new LeaseManager(world.config, world.registry, world.payments as never, world.auth);
+    manager.setHub(world.hub as never);
+    await manager.recoverOnBoot();
+    await convergeUntil(manager, id, (lease) => lease.state === 'failed', 5_000);
+    const recovered = manager.getLease(id)!;
+    check(
+      'A15 restart finishes cancelling the late invoice without payment',
+      recovered.state === 'failed' &&
+        !recovered.moneyPending &&
+        recovered.payments.every((p) => p.status === 'cancelled') &&
+        world.payments.counts.payEscrow === 0,
+      'original abort policy preserved',
+    );
+    manager.stop();
+    await closeWorld();
+  }
 }
 
 // ── Layer B: the real payment service against a fake Fiber node ───────────
@@ -812,7 +1154,11 @@ function fakeNode(role: 'host' | 'renter', control: NodeControl): http.Server {
             chain_hash: '0x00',
             open_channel_auto_accept_min_ckb_funding_amount: '0x0',
             auto_accept_channel_ckb_funding_amount: '0x0',
-            default_funding_lock_script: { code_hash: `0x${'00'.repeat(32)}`, hash_type: 'type', args: `0x${'00'.repeat(20)}` },
+            default_funding_lock_script: {
+              code_hash: `0x${'00'.repeat(32)}`,
+              hash_type: 'type',
+              args: `0x${'00'.repeat(20)}`,
+            },
             tlc_expiry_delta: '0x0',
             tlc_min_value: '0x0',
             tlc_fee_proportional_millionths: '0x0',
@@ -825,14 +1171,26 @@ function fakeNode(role: 'host' | 'renter', control: NodeControl): http.Server {
         case 'new_invoice': {
           const hash = params['payment_hash'] as string;
           control.invoices.set(hash, 'Open');
-          reply({ invoice_address: `fibt1fake${hash.slice(2, 12)}`, invoice: { currency: 'Fibt', amount: params['amount'] ?? null, data: { timestamp: '0x0', payment_hash: hash, attrs: [] } }, status: 'Open' });
+          reply({
+            invoice_address: `fibt1fake${hash.slice(2, 12)}`,
+            invoice: {
+              currency: 'Fibt',
+              amount: params['amount'] ?? null,
+              data: { timestamp: '0x0', payment_hash: hash, attrs: [] },
+            },
+            status: 'Open',
+          });
           return;
         }
         case 'get_invoice': {
           const hash = params['payment_hash'] as string;
           const status = control.invoices.get(hash);
           if (!status) return fail('Invoice not found');
-          reply({ invoice_address: `fibt1fake${hash.slice(2, 12)}`, invoice: { currency: 'Fibt', amount: null, data: { timestamp: '0x0', payment_hash: hash, attrs: [] } }, status });
+          reply({
+            invoice_address: `fibt1fake${hash.slice(2, 12)}`,
+            invoice: { currency: 'Fibt', amount: null, data: { timestamp: '0x0', payment_hash: hash, attrs: [] } },
+            status,
+          });
           return;
         }
         case 'settle_invoice': {
@@ -846,7 +1204,11 @@ function fakeNode(role: 'host' | 'renter', control: NodeControl): http.Server {
           const hash = params['payment_hash'] as string;
           control.invoices.set(hash, 'Cancelled');
           control.renterPayments.set(hash, { status: 'Failed', failedError: 'cancelled' });
-          reply({ invoice_address: `fibt1fake${hash.slice(2, 12)}`, invoice: { currency: 'Fibt', amount: null, data: { timestamp: '0x0', payment_hash: hash, attrs: [] } }, status: 'Cancelled' });
+          reply({
+            invoice_address: `fibt1fake${hash.slice(2, 12)}`,
+            invoice: { currency: 'Fibt', amount: null, data: { timestamp: '0x0', payment_hash: hash, attrs: [] } },
+            status: 'Cancelled',
+          });
           return;
         }
         case 'send_payment': {
@@ -854,7 +1216,9 @@ function fakeNode(role: 'host' | 'renter', control: NodeControl): http.Server {
           // payment_preimage: the node always picks its own hash. A fake that
           // accepted a pinned hash would hide exactly the bug this guards.
           if (params['keysend'] && params['payment_hash']) {
-            return fail('InvalidParameter: Failed to validate payment request: "keysend payment should not have payment_hash"');
+            return fail(
+              'InvalidParameter: Failed to validate payment request: "keysend payment should not have payment_hash"',
+            );
           }
           const customRecords = (params['custom_records'] as Record<string, string> | undefined) ?? undefined;
           // FNN validates the keys the way the real node does: a u16 in hex,
@@ -864,7 +1228,9 @@ function fakeNode(role: 'host' | 'renter', control: NodeControl): http.Server {
             const digits = key.replace(/^0x/i, '').toLowerCase();
             const value = Number.parseInt(digits, 16);
             if (!Number.isInteger(value) || value < 0 || value > 65_535 || digits !== value.toString(16)) {
-              return fail('InvalidParameter: Failed to validate payment request: "custom_records key should in range 0 ~ 65535"');
+              return fail(
+                'InvalidParameter: Failed to validate payment request: "custom_records key should in range 0 ~ 65535"',
+              );
             }
           }
           const nodeHash = `0x${crypto.randomBytes(32).toString('hex')}`;
@@ -891,7 +1257,7 @@ function fakeNode(role: 'host' | 'renter', control: NodeControl): http.Server {
         case 'get_payment': {
           const hash = params['payment_hash'] as string;
           const record = role === 'host' ? control.hostPayments.get(hash) : control.renterPayments.get(hash);
-          if (!record) return fail('Payment not found');
+          if (!record) return fail(`InvalidParameter: Payment session not found: Hash256(${hash})`);
           reply({
             payment_hash: hash,
             status: record.status,
@@ -916,7 +1282,10 @@ function fakeNode(role: 'host' | 'renter', control: NodeControl): http.Server {
                   custom_records: record.customRecords ?? null,
                 }))
               : [];
-          reply({ payments, last_cursor: null });
+          const start = Number(BigInt(String(params['after'] ?? '0x0')));
+          const limit = Number(BigInt(String(params['limit'] ?? '0x64')));
+          const page = payments.slice(start, start + limit);
+          reply({ payments: page, last_cursor: page.length ? '0x' + (start + page.length).toString(16) : null });
           return;
         }
         default:
@@ -978,7 +1347,7 @@ async function layerB(): Promise<void> {
   const lostRace = await payments.cancel(hash);
   control.rpcErrors.delete('cancel_invoice');
   check(
-    'B3 a cancel that lost the race reports the money as the host\'s',
+    "B3 a cancel that lost the race reports the money as the host's",
     lostRace.ok === false && lostRace.settled === true,
     `ok ${lostRace.ok}, settled ${lostRace.settled}, note "${lostRace.note ?? ''}"`,
   );
@@ -1011,8 +1380,8 @@ async function layerB(): Promise<void> {
   const refused = await payments.startRefund({ amountShannons: 1_000_000n, marker: refusedMarker });
   control.rpcErrors.delete('send_payment');
   check(
-    'B6 a refund the node refused definitely did not start',
-    refused.started === false && refused.unknown === false,
+    'B6 an internal refund RPC error cannot prove no payment started',
+    refused.started === false && refused.unknown === true,
     `started ${refused.started}, unknown ${refused.unknown}, note "${refused.note ?? ''}"`,
   );
 
@@ -1062,6 +1431,87 @@ async function layerB(): Promise<void> {
     unreadableList === undefined,
     `findRefund ${String(unreadableList)}`,
   );
+
+  control.rpcErrors.set('get_payment', {
+    code: -32000,
+    message: `InvalidParameter: Payment session not found: Hash256(0x${'ee'.repeat(32)})`,
+  });
+  check(
+    'B12 a missing record for another hash is not proof of absence',
+    (await payments.refundState(nodeHash)) === undefined,
+    'unrelated error kept unknown',
+  );
+  control.rpcErrors.set('get_payment', { code: -32000, message: 'Storage temporarily unavailable' });
+  check(
+    'B12 an internal node error is not proof of absence',
+    (await payments.refundState(nodeHash)) === undefined,
+    'internal error kept unknown',
+  );
+  control.rpcErrors.delete('get_payment');
+  for (let i = 0; i < 130; i++)
+    control.hostPayments.set('0x' + (i + 1000).toString(16).padStart(64, '0'), { status: 'Success' });
+  const olderMarker = '0x' + crypto.randomBytes(32).toString('hex');
+  control.loseReply.add('send_payment');
+  const recovered = await payments.startRefund({ amountShannons: 1_000_000n, marker: olderMarker });
+  control.loseReply.delete('send_payment');
+  check(
+    'B13 a lost refund reply is recovered beyond the first history page',
+    recovered.paymentHash === control.keysends.at(-1) && recovered.started,
+    'full paginated history searched',
+  );
+
+  // A signed refund may change hashes only when its first dispatch is known
+  // to have failed validation before FNN created any payment session.
+  const db = await import('../src/db.js');
+  db.openDatabase(path.join(dataDir, 'wallet-refunds.db'));
+  const external = payments.forActor({
+    renterId: 'browser-fixture',
+    displayName: 'Browser fixture',
+    spendCapShannons: null,
+    wallet: { mode: 'browser', network: 'testnet', nodePubkey: '02' + '11'.repeat(32) },
+  });
+  const makeRefund = (byte: string, state: string) => {
+    const hash = '0x' + byte.repeat(32);
+    db.run(
+      'INSERT INTO wallet_refund_invoices (marker,lease_id,renter_id,invoice,invoice_hash,amount_shannons,created_at,dispatch_state) VALUES (?,?,?,?,?,?,?,?)',
+      hash,
+      'lease-fixture',
+      'browser-fixture',
+      'fibt1fixture',
+      hash,
+      '1000000',
+      Date.now(),
+      state,
+    );
+    return hash;
+  };
+  const expiredMessage = 'InvalidParameter: Failed to validate payment request: "invoice is expired"';
+  const idleHash = makeRefund('12', 'idle');
+  control.rpcErrors.set('send_payment', { code: -32000, message: expiredMessage });
+  check(
+    'B14 a first expired invoice fails without ever authorizing a payment',
+    (await external.refundState(idleHash))?.status === 'Failed',
+    'first dispatch validation failed',
+  );
+  const uncertainHash = makeRefund('13', 'unknown');
+  check(
+    'B14 expiry cannot erase an earlier unknown dispatch',
+    (await external.refundState(uncertainHash))?.status === 'Created',
+    'same hash remains pending',
+  );
+  control.rpcErrors.set('send_payment', { code: -32000, message: 'Storage temporarily unavailable' });
+  const internalHash = makeRefund('14', 'idle');
+  await external.refundState(internalHash);
+  check(
+    'B14 dispatch uncertainty is persisted before an internal failure',
+    db.one<{ dispatch_state: string }>(
+      'SELECT dispatch_state FROM wallet_refund_invoices WHERE invoice_hash=?',
+      internalHash,
+    )?.dispatch_state === 'unknown',
+    'replacement hash forbidden after lost reply or crash',
+  );
+  control.rpcErrors.delete('send_payment');
+  db.closeDatabase();
 
   host.close();
   renter.close();

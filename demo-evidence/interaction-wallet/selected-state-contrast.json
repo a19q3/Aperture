@@ -1,0 +1,53 @@
+[
+  {
+    "w": 320,
+    "hover": {
+      "selected": "true",
+      "hover": true,
+      "fg": "rgb(242, 239, 232)",
+      "bg": "rgb(25, 28, 27)",
+      "contrast": 14.95
+    },
+    "rest": {
+      "selected": "true",
+      "hover": false,
+      "fg": "rgb(242, 239, 232)",
+      "bg": "rgb(25, 28, 27)",
+      "contrast": 14.95
+    }
+  },
+  {
+    "w": 390,
+    "hover": {
+      "selected": "true",
+      "hover": true,
+      "fg": "rgb(242, 239, 232)",
+      "bg": "rgb(25, 28, 27)",
+      "contrast": 14.95
+    },
+    "rest": {
+      "selected": "true",
+      "hover": false,
+      "fg": "rgb(242, 239, 232)",
+      "bg": "rgb(25, 28, 27)",
+      "contrast": 14.95
+    }
+  },
+  {
+    "w": 1440,
+    "hover": {
+      "selected": "true",
+      "hover": true,
+      "fg": "rgb(242, 239, 232)",
+      "bg": "rgb(25, 28, 27)",
+      "contrast": 14.95
+    },
+    "rest": {
+      "selected": "true",
+      "hover": false,
+      "fg": "rgb(242, 239, 232)",
+      "bg": "rgb(25, 28, 27)",
+      "contrast": 14.95
+    }
+  }
+]

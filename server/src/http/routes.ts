@@ -1,3 +1,4 @@
+import { walletRouter } from './wallet.js';
 /**
  * The REST API (docs/04-architecture.md §5).
  *
@@ -80,7 +81,7 @@ const CreateLeaseBodySchema = z.object({
   autoRenewBudgetShannons: z.string().regex(/^\d+$/).optional(),
 });
 
-const RenewBodySchema = z.object({ seconds: z.number().positive().optional() });
+const RenewBodySchema = z.object({ seconds: z.number().positive().optional(), expectedPurchasedSeconds: z.number().int().nonnegative().optional() });
 
 const PatchLeaseBodySchema = z.object({
   autoRenew: z.boolean(),
@@ -116,6 +117,7 @@ function lanAgentUrls(config: Config): string[] {
 export function createRouter(deps: RouteDeps): Router {
   const router = express.Router();
   const { config, registry, manager, payments, captures, hub, auth } = deps;
+  router.use('/wallet', walletRouter(auth, manager));
 
   // ── Health and network ───────────────────────────────────────────────────
 
@@ -291,14 +293,17 @@ export function createRouter(deps: RouteDeps): Router {
         });
         return;
       }
-      const readiness = await payments.readiness();
+      const rawToken = renterTokenFrom(req);
+      const actor = rawToken ? auth.verify(rawToken) : null;
+      const paymentPort = actor ? payments.forActor(actor) : payments;
+      const readiness = await paymentPort.readiness();
       if (!readiness.ready) {
         res.status(503).json({ error: 'the payment plane is not ready', detail: readiness.note });
         return;
       }
       const price = BigInt(device.pricing.pricePerSecondShannons);
       const amount = price * BigInt(whole);
-      const route = await payments.quoteRoute(amount);
+      const route = await paymentPort.quoteRoute(amount);
       const quote: LeaseQuote = {
         deviceId: device.id,
         seconds: whole,
@@ -388,6 +393,13 @@ export function createRouter(deps: RouteDeps): Router {
     }
   });
 
+  router.get('/leases/:id/renewal', (req, res, next) => {
+    try {
+      const identity = auth.verify(renterTokenFrom(req));
+      const key = z.string().min(1).max(200).parse(req.query.key);
+      res.json({payment: manager.renewalPayment(req.params.id, identity, key)});
+    } catch(error) { next(error); }
+  });
   router.post('/leases/:id/renew', async (req, res, next) => {
     try {
       const identity = auth.verify(renterTokenFrom(req));
@@ -395,6 +407,7 @@ export function createRouter(deps: RouteDeps): Router {
       res.json(
         await manager.renewLease(req.params.id, identity, body.seconds, {
           idempotencyKey: idempotencyKeyFrom(req),
+          expectedPurchasedSeconds: body.expectedPurchasedSeconds,
         }),
       );
     } catch (err) {

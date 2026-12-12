@@ -1,8 +1,14 @@
+import { ArrowLeft, ArrowLeftRight, Play, Wallet } from 'lucide-react';
+import { Icon } from '../design/Icon';
+import { openWallet, useWalletState } from '../wallet/state';
+import { SelectionIndicator } from '../lib/interaction';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { formatDuration, type Capture, type Lease, type RoutePreview } from '@aperture/shared';
 import { AutoRenew } from '../components/AutoRenew';
+import { FilmViewer } from '../components/FilmViewer';
 import { useIris } from '../components/Iris';
+import { FrameCaption, isStudyInstrument, StudyPlate } from '../components/FocusStudy';
 import { LivePreview } from '../components/LivePreview';
 import { PageNote } from '../components/PageNote';
 import { PlateViewer } from '../components/PlateViewer';
@@ -90,12 +96,21 @@ function useHoldProgress(active: boolean, durationMs: number): number {
 export function DevicePage() {
   const { deviceId = '' } = useParams();
   const iris = useIris();
+  const wallet = useWalletState();
+  const [params] = useSearchParams();
+  const [hostView, setHostView] = useState(false);
+  const frame = params.get('frame');
+  const division = Number(params.get('division') ?? (frame === 'A' ? 100 : 0));
 
   const detail = usePoll(() => api.device(deviceId), 3000, deviceId);
   const device = detail.data?.device ?? null;
 
   const [seconds, setSeconds] = useState<number | null>(null);
-  const quote = usePoll(() => api.quote(deviceId, seconds ?? 60), null, `${deviceId}:${seconds ?? ''}`);
+  const quote = usePoll(
+    () => api.quote(deviceId, seconds ?? 60),
+    null,
+    `${deviceId}:${seconds ?? ''}:${wallet.mode}:${wallet.nodePubkey ?? ''}`,
+  );
 
   const [autoRenew, setAutoRenew] = useState(false);
   const [budgetShannons, setBudgetShannons] = useState<string | null>(null);
@@ -109,6 +124,7 @@ export function DevicePage() {
   const [route, setRoute] = useState<RoutePreview | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [released, setReleased] = useState<string | null>(null);
+  const [showDemo, setShowDemo] = useState(false);
   const [openPlate, setOpenPlate] = useState<Capture | null>(null);
 
   const holdRef = useRef<HoldPhase>('idle');
@@ -119,14 +135,14 @@ export function DevicePage() {
   /** Bumped on every press and every release: a response from an older press is stale. */
   const pressRef = useRef(0);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
       mounted.current = false;
       if (payTimer.current !== null) window.clearTimeout(payTimer.current);
       if (irisTimer.current !== null) window.clearTimeout(irisTimer.current);
-    },
-    [],
-  );
+    };
+  }, []);
 
   const setPhase = useCallback((phase: HoldPhase) => {
     holdRef.current = phase;
@@ -156,7 +172,8 @@ export function DevicePage() {
   const blockShannons = (pricePerSecond * BigInt(blockSeconds)).toString();
   const defaultBudgetShannons = (pricePerSecond * BigInt(blockSeconds) * 10n).toString();
 
-  const shownRoute = route ?? quote.data?.route ?? null;
+  const currentQuote = quote.data?.deviceId === deviceId && quote.data.seconds === blockSeconds ? quote.data : null;
+  const shownRoute = (hold !== 'idle' ? route : null) ?? currentQuote?.route ?? null;
   const hopCount = shownRoute?.hops.length ?? 3;
   const travel = useTravel(hold === 'paying', TRAVEL_MS, hopCount);
   const holdProgress = useHoldProgress(hold === 'holding', HOLD_COMMIT_MS);
@@ -196,13 +213,11 @@ export function DevicePage() {
         }
         setPhase('locked');
         cue('lock');
-        // The aperture finishes opening on the lock, and the room irises over it
-        // only once the blades have parted: the move follows the money instead
-        // of racing it.
+        // Let the locked state register before opening the live room.
         irisTimer.current = window.setTimeout(() => {
           irisTimer.current = null;
           if (mounted.current) iris.transition(`/cockpit/${paid.id}`, 'darkroom');
-        }, 420);
+        }, 120);
       } catch (error) {
         // A press that has been superseded must not speak for the newer one.
         // This invoice was cancelled when the renter let go, and the newer
@@ -290,6 +305,17 @@ export function DevicePage() {
     if (leaseId) void abort(leaseId);
   }, [abort, currentPhase, setPhase]);
 
+  const controlGroups = useMemo(() => {
+    if (!device) return [];
+    const groups = new Map<string, string[]>();
+    for (const control of device.manifest.controls) {
+      const list = groups.get(control.group);
+      if (list) list.push(control.label);
+      else groups.set(control.group, [control.label]);
+    }
+    return [...groups.entries()];
+  }, [device]);
+
   if (detail.error && !detail.data) {
     return (
       <div className="shell page">
@@ -309,6 +335,8 @@ export function DevicePage() {
   }
 
   const { manifest, pricing, stats } = device;
+  const fromStudy = isStudyInstrument(device) && (frame === 'A' || frame === 'B');
+  const recorded = fromStudy && !hostView;
   const canLease = device.status === 'available';
   /**
    * The key must not vanish from under a press. The machine stops being available
@@ -317,13 +345,20 @@ export function DevicePage() {
    * let go and cancel. While a press is in flight the key stays.
    */
   const showKey = canLease || hold !== 'idle';
-  const routeMissing = quote.data !== null && quote.data.route === null && shownRoute === null;
+  const routeMissing = currentQuote !== null && shownRoute === null;
+  const quoteStatus = quote.error ? 'Quote unavailable' : routeMissing ? 'No payment route' : 'Checking route…';
   const fieldLog = [...(detail.data?.fieldLog ?? [])].sort((a, b) => b.capturedAt - a.capturedAt);
 
   // The ring is the hold: it opens a little as the press lasts, runs with the
   // payment, and is fully open the moment the funds lock.
   const apertureOpen =
-    hold === 'idle' ? 0 : hold === 'holding' ? 0.02 + 0.1 * holdProgress : hold === 'paying' ? Math.max(0.12, travel) : 1;
+    hold === 'idle'
+      ? 0
+      : hold === 'holding'
+        ? 0.02 + 0.1 * holdProgress
+        : hold === 'paying'
+          ? Math.max(0.12, travel)
+          : 1;
   // The room goes down as the commitment deepens, and comes back the moment the
   // press is released. Only the key stays lit.
   const lights = hold === 'holding' ? 0.35 : hold === 'paying' ? 0.8 : hold === 'locked' ? 0.94 : 0;
@@ -334,31 +369,89 @@ export function DevicePage() {
         ? 'Payment travelling'
         : hold === 'locked'
           ? 'Payment locked'
-          : 'Take control';
+          : 'Hold to reserve';
   const holdHint =
     hold === 'holding'
-      ? 'The invoice is issued. The payment leaves in a moment.'
+      ? 'Release now to cancel.'
       : hold === 'paying'
-        ? 'Let go now and the invoice is cancelled: nothing is charged.'
+        ? 'Waiting for the payment network to confirm.'
         : hold === 'locked'
-          ? 'The machine is being granted. Opening the cockpit.'
-          : 'Press and hold. Letting go before the payment leaves costs nothing.';
+          ? 'Connecting to the instrument.'
+          : token
+            ? 'Press and hold to lock funds & start.'
+            : 'Connect wallet or use a guest token below.';
 
   return (
-    <div className="page">
+    <div className="page device-page">
       <div className="lights" style={{ '--lights': lights } as CSSProperties} aria-hidden="true" />
 
       <div className="shell">
+        <header className="observing-title device-title">
+          <div className="observing-title__meta">
+            <Link className="back-link t-label" to="/#index">
+              <Icon glyph={ArrowLeft} size={14} /> Instrument directory
+            </Link>
+            <p className="optical-label">
+              Reservation <span>/</span> {manifest.kind} <span>/</span> {manifest.place.label}
+            </p>
+          </div>
+          <h1>{manifest.name}</h1>
+        </header>
         <div className="specimen">
-          <section className="specimen__stage" data-room="darkroom" aria-label="Live preview">
-            <LivePreview device={device} fit="contain" className="preview--plate" testId="device-preview" />
+          <section
+            className="specimen__stage"
+            aria-label={recorded ? 'Recorded focus study' : 'Latest instrument preview'}
+          >
+            {recorded ? (
+              <StudyPlate division={Number.isFinite(division) ? Math.max(0, Math.min(100, division)) : 0} />
+            ) : (
+              <LivePreview device={device} fit="contain" className="preview--plate" testId="device-preview" />
+            )}
+            <FrameCaption
+              name={manifest.name}
+              source={
+                recorded
+                  ? 'Recorded simulation · focus study'
+                  : (manifest.simulation ? 'Simulation · ' : '') + (canLease ? 'Host preview' : 'Last host frame')
+              }
+            />
+            {fromStudy && (
+              <div className="frame-switches">
+                <Link className="view-switch" to="/#focus-study">
+                  <Icon glyph={ArrowLeft} size={14} /> Focus study
+                </Link>
+                <button className="view-switch" onClick={() => setHostView(!hostView)}>
+                  {recorded ? 'See current host preview' : 'Return to recorded study'} <Icon glyph={ArrowLeftRight} size={14} />
+                </button>
+              </div>
+            )}
             <div className="specimen__caption">
               <StatusDot status={device.status} testId="device-status" />
-              <span className="t-label">
-                {manifest.media.width} × {manifest.media.height} · {manifest.media.fps} fps
+              <span className="t-label" hidden={recorded}>
+                {device.status === 'available' ? 'Preview' : 'Last frame'} · {manifest.media.width} ×{' '}
+                {manifest.media.height} · {manifest.media.fps} fps
               </span>
               {manifest.simulation ? <span className="t-label t-signal">Simulation</span> : null}
             </div>
+            {controlGroups.length > 0 && (
+              <div className="specimen__controls">
+                <h2>Available controls</h2>
+                <dl className="capability-grid">
+                  {controlGroups.map(([group, labels]) => (
+                    <div className="capability-group" key={group}>
+                      <dt className="t-label">{group}</dt>
+                      <dd className="capability-chips">
+                        {labels.map((label) => (
+                          <span className="capability-chip" key={label}>
+                            {label}
+                          </span>
+                        ))}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
           </section>
 
           <aside className="specimen__side">
@@ -366,7 +459,6 @@ export function DevicePage() {
               <Label as="p">
                 {manifest.kind} · {manifest.place.label}
               </Label>
-              <h1 className="t-h1 specimen__title">{manifest.name}</h1>
               {manifest.model !== manifest.name ? <p className="t-small specimen__model">{manifest.model}</p> : null}
               <p className="t-body measure specimen__description">{manifest.description}</p>
             </header>
@@ -374,8 +466,17 @@ export function DevicePage() {
             <Rule />
 
             <div className="price">
-              <Money shannons={pricing.pricePerSecondShannons} unit="CKB/s" size="lg" />
-              <p className="t-small">Your payment is held until the machine answers.</p>
+              <div className="price__row">
+                <Money shannons={pricing.pricePerSecondShannons} unit="CKB/s" size="lg" />
+                {canLease && !token && (
+                  <button className="device-demo" type="button" onClick={() => setShowDemo(true)}>
+                    Watch rental demo <Icon glyph={Play} size={14} />
+                  </button>
+                )}
+              </div>
+              <p className="t-small">
+                Time starts when the instrument grants control, including while you wait for its first frame.
+              </p>
             </div>
 
             {showKey ? (
@@ -387,30 +488,141 @@ export function DevicePage() {
                       type="button"
                       role="radio"
                       aria-checked={option === blockSeconds}
+                      tabIndex={option === blockSeconds ? 0 : -1}
+                      onKeyDown={(event) => {
+                        const index = durations.indexOf(option);
+                        const step = ['ArrowRight', 'ArrowDown'].includes(event.key)
+                          ? 1
+                          : ['ArrowLeft', 'ArrowUp'].includes(event.key)
+                            ? -1
+                            : 0;
+                        const next =
+                          event.key === 'Home'
+                            ? 0
+                            : event.key === 'End'
+                              ? durations.length - 1
+                              : step
+                                ? (index + step + durations.length) % durations.length
+                                : null;
+                        if (next === null) return;
+                        event.preventDefault();
+                        setSeconds(durations[next]!);
+                        event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('button')[next]?.focus();
+                      }}
                       className="duration__option"
                       disabled={hold !== 'idle'}
                       onClick={() => setSeconds(option)}
                     >
                       {formatDuration(option)}
+                      {blockSeconds === option && <SelectionIndicator group="duration" />}
                     </button>
                   ))}
                 </div>
 
-                <p className="key__total">
-                  <span className="t-mono">{formatDuration(blockSeconds)}</span>
-                  <span className="key__dot" aria-hidden="true">
-                    ·
-                  </span>
-                  <Money shannons={blockShannons} />
-                </p>
+                <dl className="quote-breakdown" aria-label="Rental estimate">
+                  <div>
+                    <dt>Rental · {formatDuration(blockSeconds)}</dt>
+                    <dd>
+                      <Money shannons={blockShannons} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{shownRoute?.feeIsCap ? 'Routing fee limit' : 'Routing fee'}</dt>
+                    <dd aria-live="polite">
+                      {shownRoute ? <Money shannons={shownRoute.feeShannons} /> : <span>{quoteStatus}</span>}
+                    </dd>
+                  </div>
+                </dl>
+                <div className="reservation-bar" data-guest={!token || undefined}>
+                  <p className="key__total">
+                    <span>
+                      {shownRoute?.feeIsCap ? 'Maximum authorized' : shownRoute ? 'Total incl. fee' : 'Rental price'} ·{' '}
+                      {formatDuration(blockSeconds)}
+                    </span>
+                    <span className="key__dot" aria-hidden="true">
+                      ·
+                    </span>
+                    <Money shannons={shownRoute?.totalShannons ?? blockShannons} />
+                  </p>
 
+                  <button
+                    type="button"
+                    className="hold"
+                    data-phase={hold}
+                    data-testid="take-control"
+                    disabled={
+                      (!canLease && hold === 'idle') ||
+                      (hold === 'idle' && (!currentQuote || routeMissing || quote.error != null)) ||
+                      !token ||
+                      (wallet.mode === 'browser' &&
+                        (wallet.phase !== 'ready' ||
+                          BigInt(wallet.spendableShannons) < BigInt(shownRoute?.totalShannons ?? blockShannons)))
+                    }
+                    aria-label="Take control. Press and hold."
+                    onPointerDown={(event) => {
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                      void begin();
+                    }}
+                    onPointerUp={end}
+                    onPointerCancel={end}
+                    onKeyDown={(event) => {
+                      if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) {
+                        event.preventDefault();
+                        void begin();
+                      }
+                    }}
+                    onKeyUp={(event) => {
+                      if (event.key === ' ' || event.key === 'Enter') {
+                        event.preventDefault();
+                        end();
+                      }
+                    }}
+                    onBlur={end}
+                    onContextMenu={(event) => event.preventDefault()}
+                  >
+                    <Aperture
+                      className="hold__aperture"
+                      open={apertureOpen}
+                      size={52}
+                      tone={hold === 'idle' ? 'ink' : 'signal'}
+                      animate={hold === 'idle' || hold === 'locked'}
+                      label={`${holdLabel}. ${holdHint}`}
+                    >
+                      <img src={api.previewUrl(device.id, device.previewUpdatedAt ?? undefined)} alt="" />
+                    </Aperture>
+                    <span className="hold__label" aria-hidden="true">
+                      {holdLabel}
+                    </span>
+                    <span className="hold__hint t-small" aria-hidden="true">
+                      {holdHint}
+                    </span>
+                  </button>
+
+                  {(!token ||
+                    (wallet.mode === 'browser' &&
+                      (wallet.phase !== 'ready' ||
+                        BigInt(wallet.spendableShannons) < BigInt(shownRoute?.totalShannons ?? blockShannons)))) && (
+                    <Button onClick={openWallet} variant="primary" className="reservation-bar__unlock">
+                      <Icon glyph={Wallet} />
+                      {!token ? 'Connect wallet' : 'Prepare your wallet'}
+                    </Button>
+                  )}
+                  {token && (
+                    <p className="payment-mode">
+                      {wallet.mode === 'guest' ? 'Guest mode · shared demo funds' : 'Your wallet · CKB Testnet'}
+                    </p>
+                  )}
+                </div>
                 {shownRoute ? (
-                  <RouteDiagram
-                    hops={shownRoute.hops}
-                    progress={hold === 'paying' ? travel : hold === 'locked' ? 1 : null}
-                    feeShannons={shownRoute.feeShannons}
-                    totalShannons={shownRoute.totalShannons}
-                  />
+                  <details className="payment-details">
+                    <summary>Payment route and fees</summary>
+                    <RouteDiagram
+                      hops={shownRoute.hops}
+                      progress={hold === 'paying' ? travel : hold === 'locked' ? 1 : null}
+                      feeShannons={shownRoute.feeShannons}
+                      totalShannons={shownRoute.totalShannons}
+                    />
+                  </details>
                 ) : routeMissing ? (
                   <p className="t-small t-signal" role="status">
                     The payment network cannot reach this host yet, so nothing can be charged.
@@ -418,10 +630,11 @@ export function DevicePage() {
                 ) : null}
 
                 {!token ? (
-                  <div className="key__token">
+                  <details className="key__token">
+                    <summary>Guest access token</summary>
                     <Field
-                      label="Renter token"
-                      hint="This server leases only to a token it issued. The demo renter's token is printed when the server starts."
+                      label="Guest token"
+                      hint="Guest mode uses the shared demo wallet. Use the token supplied with your demo link."
                     >
                       <input
                         className="field__input field__mono"
@@ -429,6 +642,7 @@ export function DevicePage() {
                         value={tokenDraft}
                         autoComplete="off"
                         spellCheck={false}
+                        id="renter-access"
                         data-testid="renter-token"
                         onChange={(event) => setTokenDraft(event.target.value)}
                         onKeyDown={(event) => {
@@ -442,56 +656,10 @@ export function DevicePage() {
                       disabled={!tokenDraft.trim()}
                       onClick={() => setRenterToken(tokenDraft)}
                     >
-                      Use this token
+                      Use guest token
                     </Button>
-                  </div>
+                  </details>
                 ) : null}
-
-                <button
-                  type="button"
-                  className="hold"
-                  data-phase={hold}
-                  data-testid="take-control"
-                  disabled={(!canLease && hold === 'idle') || routeMissing || quote.error != null || !token}
-                  aria-label="Take control. Press and hold."
-                  onPointerDown={(event) => {
-                    event.currentTarget.setPointerCapture(event.pointerId);
-                    void begin();
-                  }}
-                  onPointerUp={end}
-                  onPointerCancel={end}
-                  onKeyDown={(event) => {
-                    if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) {
-                      event.preventDefault();
-                      void begin();
-                    }
-                  }}
-                  onKeyUp={(event) => {
-                    if (event.key === ' ' || event.key === 'Enter') {
-                      event.preventDefault();
-                      end();
-                    }
-                  }}
-                  onBlur={end}
-                  onContextMenu={(event) => event.preventDefault()}
-                >
-                  <Aperture
-                    className="hold__aperture"
-                    open={apertureOpen}
-                    size={220}
-                    tone={hold === 'idle' ? 'ink' : 'signal'}
-                    animate={hold === 'idle' || hold === 'locked'}
-                    label={`${holdLabel}. ${holdHint}`}
-                  >
-                    <img src={api.previewUrl(device.id, device.previewUpdatedAt ?? undefined)} alt="" />
-                  </Aperture>
-                  <span className="hold__label" aria-hidden="true">
-                    {holdLabel}
-                  </span>
-                  <span className="hold__hint t-small" aria-hidden="true">
-                    {holdHint}
-                  </span>
-                </button>
 
                 <AutoRenew
                   checked={autoRenew}
@@ -521,10 +689,22 @@ export function DevicePage() {
                   </p>
                 ) : null}
 
-                <p className="key__fine t-small">{quote.data?.escrowNote ?? 'The payment is held until the machine delivers.'}</p>
+                <p className="key__fine t-small">
+                  {quote.data?.escrowNote ?? 'The payment is held until the machine delivers.'}
+                </p>
               </div>
             ) : (
-              <PageNote label="Not available">{describeUnavailable(device.status)}</PageNote>
+              <PageNote
+                label="Not available"
+                action={
+                  <div className="recovery-actions">
+                    <Button onClick={() => setShowDemo(true)}>Watch recorded demo</Button>
+                    <Button to="/#index">Instrument directory</Button>
+                  </div>
+                }
+              >
+                {describeUnavailable(device.status)}
+              </PageNote>
             )}
 
             <Rule />
@@ -573,8 +753,8 @@ export function DevicePage() {
               Field log
             </h2>
             <p className="t-small measure">
-              Every plate anyone has taken with this machine, numbered in the order it was taken. The log is public;
-              the frame is the machine&rsquo;s, the caption is the operator&rsquo;s.
+              Every plate anyone has taken with this machine, numbered in the order it was taken. The log is public; the
+              frame is the machine&rsquo;s, the caption is the operator&rsquo;s.
             </p>
           </header>
 
@@ -597,6 +777,7 @@ export function DevicePage() {
         </section>
       </div>
 
+      {showDemo && <FilmViewer film="demo" onClose={() => setShowDemo(false)} />}
       {openPlate ? (
         <PlateViewer
           capture={openPlate}
