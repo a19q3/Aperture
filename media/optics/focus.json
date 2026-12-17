@@ -1,0 +1,28 @@
+[
+  {
+    "focus": 92,
+    "telemetry": {
+      "ra": 5.588,
+      "dec": -5.391,
+      "fwhm": 8.44,
+      "limitingMag": 10.97,
+      "tracking": "tracking",
+      "exposure": 15,
+      "filter": "Visual",
+      "captures": 1
+    }
+  },
+  {
+    "focus": 50,
+    "telemetry": {
+      "ra": 5.588,
+      "dec": -5.391,
+      "fwhm": 2.27,
+      "limitingMag": 13.82,
+      "tracking": "tracking",
+      "exposure": 15,
+      "filter": "Visual",
+      "captures": 2
+    }
+  }
+]
