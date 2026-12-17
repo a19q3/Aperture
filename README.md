@@ -1,16 +1,16 @@
-# Aperture — The Internet of Machines
+# Aperture · Everyone gets a turn
 
-[Interaction and user-wallet release](docs/07-interaction-wallet-release.md) · [Verification reports](demo-evidence/interaction-wallet)
+[Try the public preview](https://a19q3.github.io/Aperture/) · [Watch the two-minute film](https://a19q3.github.io/Aperture/#film) · [See the CKB Testnet rental](https://a19q3.github.io/Aperture/#testnet) · [Reproduce the release](docs/08-review.md)
 
+**Arthur ([@a19q3](https://github.com/a19q3)) · Solo project · Fiber Network Product Hackathon, December 2026**
 
-**The world is closer than you think.**
+In a club livestream, a viewer can ask the host to focus on a crater. Aperture gives that viewer a turn at the controls. Try the focus, reserve a short session, take a photograph and leave early. Fiber holds the cost of a block of time and returns unused time through a separate payment when needed.
 
-Aperture is a marketplace for renting and remotely operating real physical
-machines: telescopes, robots, observation cameras, microscopes, instruments.
-You pay for seconds of control, the machine obeys you, and you keep what you
-see. Every lease is paid in native CKB over the
-[Fiber Network](https://fiber.world), through payment nodes we host ourselves —
-no public LSP. Browser wallets use a user-controlled node; Guest mode uses clearly labelled platform demo funds.
+**Try it in a desktop browser.** Drag the divider, choose **Moon** or **Diatom**, adjust **Trial focus**, then select **Reserve time**. Change the duration to see an example quote. The hosted trial ends before payment. Choose **Watch Testnet rental** for an actual 120-second reservation that ended after 14 billable seconds. No account or deposit is required.
+
+**What ran.** The public build uses recorded photographs and simulated optics. The connected application uses real self-hosted Fiber nodes, WebRTC, control acknowledgements, capture, metering and refunds. Both films use platform test funds. The longer Devnet film also shows two automated participants combining their photographs. The CKB Testnet replay shows a separate session with a real return payment. Guest funds are accessible only on the local machine. The separate Testnet browser-wallet path is described in the [wallet notes](docs/07-interaction-wallet-release.md).
+
+## The observing studio
 
 **The Other Half** opens with two photographs in a single circle. Drag horizontally to compare the Moon with a diatom, then select a subject or scroll into a free focus trial. Follow that setting into a reservation. Apply the setting once the instrument grants control. The first stream frame, the paid clock, the selected focus and the instrument’s actual reading are distinct states.
 
@@ -47,29 +47,27 @@ camera by default and accepts a recorded Y4M input with `--camera-file`.
 | Kill switch | The host ends a second lease; the renter is told what happened to the money | The host's fail-safe, and an honest receipt |
 | Field notes | Compare two plates and reopen the comparison from a link | The frames and the instrument settings that produced them |
 
-The field edition passed all 48 browser checks on desktop Devnet, tablet Devnet and phone Testnet.
-The [evidence directory](demo-evidence/design-release/) includes the reports, receipts and responsive screenshots.
+### December 17 verification
 
-A second, protocol-level verification plays both ends of the wire with Node
-WebSockets and exercises the parts a browser cannot reach on demand — refusal
-before payment, a second renter refused, a dead machine, expiry, the boundary
-of the meter, and what a renter token may and may not do:
-`demo-evidence/lease-lifecycle.json`.
+|Environment|Result|Scope|
+|---|---|---|
+|Fresh Devnet|59/59 browser checks, 23/23 protocol checks|New chain, three nodes, bidirectional channels, WebRTC, renewal, early release and recovery|
+|CKB Testnet|59/59 browser checks|Fresh application database with existing funded nodes, including a capture and confirmed return payment|
+|Payment fault injection|63/63 checks|Simulated timeouts, ambiguous outcomes, retries and recovery|
+|Public preview|1440, 390 and 320 CSS pixels|Free trial, quote, both videos, keyboard dismissal, direct links and responsive layout|
 
-A third, fault injection, breaks the payment plane on purpose: an RPC that
-times out, a reply that is lost, a block that settles late, a refund that never
-started, a refund whose reply was lost and is found again by its marker,
-duplicate requests, and a restart in the middle of settlement. 42 of 42 checks:
-`demo-evidence/fault-injection.json`.
+[Detailed checks](demo-evidence/review-20261217.json) · [Technical review](docs/08-review.md)
 
 ## Run it
 
-Requirements: Node 22+ (developed on 26), pnpm 10, and for the phone path a
-browser with a camera. Nothing else is needed for the offline profile.
+For a clean automated run from a Git checkout on Linux with user namespaces, run `pnpm devnet:verify`. The [review guide](docs/08-review.md) lists the tested versions and two ways to run a fresh Devnet. On Linux x86-64 use Node 26, pnpm 10, Bash, curl, tar and sha256sum. The native installer verifies the CKB, ckb-cli and Fiber binaries. Install Chromium for automated tests and the photographic simulators.
 
 ```bash
-pnpm install
-pnpm build                       # web and agent bundles
+pnpm install --frozen-lockfile
+pnpm fiber:install
+pnpm --filter @aperture/web exec playwright install chromium
+pnpm typecheck
+pnpm build
 ```
 
 ### The offline profile (devnet)
@@ -84,24 +82,12 @@ pnpm devnet:fund                  # fund the three nodes from the genesis accoun
 pnpm devnet:bootstrap             # connect, open both channels, prove a payment and a refund
 APERTURE_NETWORK=devnet pnpm fiber:status   # exits 0 only when a lease payment and a refund can be routed
 
-APERTURE_NETWORK=devnet PORT=8790 pnpm start
+APERTURE_NETWORK=devnet APERTURE_BIND_HOST=127.0.0.1 APERTURE_PRINT_TOKENS=0 PORT=8790 pnpm start
 ```
 
-Then open two things:
+In a second terminal start the lunar and diatom simulators with `node web/scripts/photographic-hosts.mjs 8790`. Open [the studio](http://localhost:8790/), choose **Moon**, then **Reserve time → Connect wallet → Continue as guest**. Hold to reserve. The server stores local session state in `server/data/` by default. Keep that directory private.
 
-- the marketplace: <http://127.0.0.1:8790/>
-- a machine: <http://127.0.0.1:8790/agent/?adapter=telescope&autostart=1>
-  (also `adapter=rover`, `adapter=microscope`, `adapter=phone`)
-
-`PORT` defaults to 8787. The evidence in this repository was produced on 8790
-because 8787 was already in use on the build machine.
-
-On start the server mints a renter token, writes it to
-`server/data/renter-token.txt` (mode 0600) and prints a link that carries it —
-`open http://localhost:8790/?token=…`. The marketplace adopts the token from
-that query string and keeps it in `localStorage`. Without one the key is locked
-and every lease endpoint answers 401, over HTTP and over the WebSocket.
-`APERTURE_PRINT_TOKENS=0` keeps the token out of the log.
+An optional [Orion simulator](http://localhost:8790/agent/?adapter=telescope&autostart=1) runs in a separate browser tab. Guest sessions need a loopback origin. Different network profiles need separate application data directories.
 
 `GET /api/ledger` is scoped the same way — no caller, no ledger. A renter token
 sees only that renter's leases, a device key only its own machine, and the admin
@@ -123,50 +109,12 @@ pnpm fiber:addresses              # the three addresses to fund
 pnpm fiber:fund -- --watch        # claim from the Nervos faucet, retrying
 pnpm fiber:bootstrap              # channels + a proved escrowed payment and refund
 pnpm fiber:status
-APERTURE_NETWORK=testnet pnpm start
+APERTURE_NETWORK=testnet APERTURE_DATA_DIR="$PWD/server/data/testnet" APERTURE_BIND_HOST=127.0.0.1 APERTURE_PRINT_TOKENS=0 PORT=8899 pnpm start
 ```
 
-**Status on the build machine.** The three nodes are funded (100,000 / 300,000 /
-200,000 CKB), peered, and both channels are open on chain. Every payment in
-`demo-evidence/testnet/` is a real Fiber payment in native CKB on testnet.
+Use `node web/scripts/photographic-hosts.mjs 8899` in a second terminal. Open [the local Testnet app](http://localhost:8899/) on the same computer. For existing funded nodes with disconnected peers, use `APERTURE_NETWORK=testnet pnpm fiber:reconnect`, then `APERTURE_NETWORK=testnet pnpm fiber:status`. Reconnection probes both directions without initiating payment or opening channels. Never fund these services with mainnet assets.
 
-What is verified on testnet:
-
-- `demo-evidence/testnet-bootstrap.log` — both channels opened on chain, then a
-  hold invoice locked and settled (routing fee 0.001 CKB) and a second one
-  cancelled with the funds returned to the renter.
-- `demo-evidence/testnet/lease-lifecycle.log` and `.json` — 23 of 23 protocol
-  checks, including the two fail-safes, expiry, the whole-second meter rule, and
-  the renter-token, ownership and spend-cap assertions, and the ledger scoped to
-  its reader — anonymous refused, a second renter's ledger empty, admin and
-  device-key scopes.
-- `demo-evidence/testnet/e2e.log`, `.json` and the frames — 37 of 37 browser
-  checks: the travelling payment photographed in flight, WebRTC 480×270, a
-  measured first light, a plate in the public field notes, renewal, settlement
-  with a pro-rata refund, the host's kill switch, the key locked without a
-  renter token and live with one, the host page reading this renter's own
-  ledger, the index opening in a dark room on one live machine and saying what
-  the world is doing, the window stepping to the next machine through the
-  aperture, the room dimming while the key is held, sound off until it is
-  turned on, the host console's aperture, and no page errors
-  on either side.
-
-`demo-evidence/testnet-profile.log` is the earlier probe from before the nodes
-were funded: the server starts on the profile, reports the three real addresses
-with no channels, answers a quote with `503 the payment plane is not ready` and
-keeps the ledger at zero. No price, route or payment is invented while a node
-is empty, and bootstrap refuses to open channels until one holds on-chain CKB,
-naming what each node needs.
-
-The first three testnet browser runs are kept as `demo-evidence/testnet/e2e-attempt1…3.log`.
-They exposed a real concurrency defect: `createLease` checked exclusivity before
-two Fiber RPC calls, so two requests in flight at once could both reserve the
-same machine, and the second overwrote the first's reservation — which silently
-broke that lease's heartbeat bookkeeping, control routing and signalling, so the
-server's fail-safe refunded it three seconds later. The reservation is now
-re-read and written inside one transaction, a lease releases only the
-reservation it still owns, and the client ignores an invoice from a press that
-has already ended.
+Older [Testnet reports](demo-evidence/testnet/) include earlier attempts. See [the December 17 checks](docs/08-review.md) for the scope and results of this release.
 
 ### Turn an iPhone or Android phone into a camera
 
@@ -218,16 +166,7 @@ test media. Override the desktop origin with `PHONE_TEST_BASE`.
 
 ## How it works
 
-**Payment is escrow.** A lease is a promise between strangers, so the host node
-publishes a Fiber *hold invoice*: it contains a payment hash and no preimage,
-so the host cannot settle it alone. The renter's node pays; the funds lock in an
-HTLC. Only when the machine has delivered does the server reveal the preimage
-and settle. If the machine fails, the host presses the kill switch, or the link
-drops, the invoice is cancelled and the money returns — unused seconds are
-refunded pro rata over a second payment in the other direction. The meter
-counts whole seconds and never rounds up: a lease released inside its first
-second is free, and a block the renter never reached is cancelled rather than
-refunded, because it was never charged.
+**Payment and delivery.** A Fiber hold invoice locks the booking. The server holds the preimage and measures delivery, so the operator remains a trusted party. The rental clock starts on the agent’s grant acknowledgement. Billing counts whole seconds. An unreached block can be cancelled. When a partly used block settles, a separate payment returns unused time. Refunds require outbound liquidity and can stay pending. The receipt separates rent, confirmed returns and renter routing fees.
 
 **The lease is exclusive and enforced by the server.** A device can be leased
 once. Control commands travel over a WebSocket and are dropped unless they
@@ -282,39 +221,9 @@ demo-evidence/  what the two verification scripts wrote
 - [`docs/05-fiber-payments.md`](docs/05-fiber-payments.md) — the payment plane,
   hold invoices, channels, refunds, and the RPC calls used.
 
-## Verified, and not verified
+## Verification and limits
 
-Verified on this machine, with the scripts in the repository:
-
-- The browser demonstration, 37 of 37 checks, real Fiber payments on devnet and
-  again on CKB testnet (`demo-evidence/e2e.json`, `demo-evidence/testnet/e2e.json`).
-- The protocol-level lifecycle, 23 of 23 checks on both profiles: the two
-  fail-safes, expiry, the whole-second meter rule, and what a renter token may
-  and may not do (`demo-evidence/lease-lifecycle.json`,
-  `demo-evidence/testnet/lease-lifecycle.json`).
-- Fault injection, 42 of 42 checks (`demo-evidence/fault-injection.json`).
-- The agent booting a simulated telescope and a camera in a real browser, with
-  capability detection reported honestly.
-
-Not verified:
-
-- **A physical phone.** Phone checks used an Android 16 emulator running Chrome
-  and the browser test cameras in Chromium and WebKit. Hardware camera controls,
-  iOS power management and real network transitions still need physical devices.
-- **The internet.** Everything ran on one machine, so there is no NAT
-  traversal in the evidence. Set `APERTURE_ICE_SERVERS` to a STUN/TURN array
-  for a deployment across networks.
-- **Many renters with their own wallets.** Renters are identified by a token and
-  capped, but the wallet behind them is still the server's own node: the demo
-  has one renter identity, not accounts. The custodial model and what it assumes
-  are written down in
-  [`docs/05-fiber-payments.md`](docs/05-fiber-payments.md#8-the-custodial-model-and-what-it-assumes).
-- **A refund that a stalled node cannot turn into two.** FNN offers no
-  idempotency key for a keysend, so a refund is identified by a marker in the
-  payment's custom records and a lost reply is recovered from the node's payment
-  list. The remaining gap — a node that accepts a refund and then stalls longer
-  than the payment timeout plus ten seconds — is documented in
-  [`docs/05-fiber-payments.md`](docs/05-fiber-payments.md#9-security-notes).
+See [the release report](docs/08-review.md) and [sanitized checks](demo-evidence/review-20261217.json). The connected demo uses one host payment node. Direct payouts to independent device owners, real-world cross-network camera reliability, human JoyID approval and mainnet operations remain unverified. The public trial makes no payment requests. Advertising a physical telescope or mainnet service would exceed the scope of this demo.
 
 ## Configuration
 

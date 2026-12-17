@@ -120,9 +120,8 @@ sheet. We show it as one.
 - **Escrow, not prepayment.** The renter's payment is held in a Fiber HTLC. It
   settles when the machine delivers; it is cancelled — refunded — if it does
   not. This is the trust mechanism that lets strangers share hardware.
-- **Routing.** Payments travel over Fiber payment channels. Aperture operates a
-  routing node and earns forwarding fees; in production the platform fee is an
-  explicit split (target 5% to the host's node, 95% to the device owner).
+- **Routing.** One operator node receives payments. The proposed 5% platform fee and 95% device-owner share are business hypotheses. Direct owner settlement remains future work.
+
 - **Why a payment-channel network.** Per-second billing for a physical machine
   is the canonical case for off-chain micropayments: a lease of 60 seconds at
   0.02 CKB/s is 1.2 CKB — trivial to settle off-chain, impossible to settle
@@ -139,9 +138,7 @@ A product that claims to move matter must be honest about what is simulated.
   labelled **SIMULATION** everywhere they appear, including in the image they
   produce, and they exist to prove the adapter architecture and the lease
   machinery — not to fake hardware.
-- **Real money.** Real Fiber Network nodes, real channels, real HTLCs, real
-  CKB. Testnet for the demonstration; the same code path runs on mainnet by
-  changing one configuration value.
+- **Test funds.** The demo uses actual hold invoices and channels on Devnet or CKB Testnet. Mainnet is outside this release.
 
 ## 7. Principles we design against
 

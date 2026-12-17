@@ -2,7 +2,7 @@
 
 This is a local Devnet / CKB Testnet release. The photographic direction remains the observatory: real scientific photography, credited field films and a labelled telescope simulation. The new work covers continuous interaction and a separate user-owned browser wallet.
 
-Local previews:
+The addresses below belong to an earlier workstation preview. For the current entry points and setup follow the [release guide](08-review.md).
 
 - [Devnet guest demonstration](http://localhost:8790/): Wallet → Continue as guest uses the platform’s demo funds.
 - [CKB Testnet](http://localhost:8794/): create/unlock a passkey wallet, connect a CKB funding wallet, fund its private-relay channel and reserve time. Guest mode remains available here.

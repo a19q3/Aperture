@@ -7,8 +7,7 @@ chain. RPC names and parameters follow
 
 ## 1. The payment plane
 
-Aperture runs its own payment network. There is no public LSP, no public routing
-node and no custodial wallet in the path.
+The following topology describes the platform-funded Guest flow. A separate [Testnet browser wallet](07-interaction-wallet-release.md) can take the renter role. Both use the same operator host. There is no dependency on a public LSP.
 
 ```
    renter node                relay node                host node
@@ -215,15 +214,7 @@ to `send_payment` is lost, the host node's `list_payments` is searched for that
 marker and the node's own hash is adopted, so the attempt is confirmed instead
 of being paid a second time.
 
-**What "not confirmed" means.** `send_payment` returns as soon as the payment is
-`Created`; the lease then polls `get_payment` on the host node. Until the node
-reports `Success`, the refund row stays `unresolved` and the lease stays open
-with `moneyPending` — the API and the receipt say the refund is still being
-confirmed rather than that it was paid. If the node reports `Failed`, or holds
-no payment with that marker once the payment timeout plus ten seconds have
-passed, the attempt is recorded as failed and a fresh attempt with a new marker
-starts after a back-off. A refund that cannot be routed is never silently
-dropped and never written off as credit.
+**Pending refunds.** The host reconciles dispatch against the node’s payment history. An unknown outcome, an RPC error or a missing history entry leaves the refund unresolved. A replacement attempt requires a definitive failure. In the browser-wallet flow the renter signs an exact-amount refund invoice. The server persists the dispatch state and uses the original payment hash to resolve uncertainty.
 
 ## 4. Renewal
 
@@ -269,23 +260,13 @@ pnpm devnet:up            # local CKB dev chain + nodes + funding + bootstrap
 `pnpm fiber:bootstrap` is idempotent and prints the topology, then runs a real
 escrowed payment and a real cancelled payment as a smoke test.
 
-## 7. Onboarding a node (what a host would do in production)
+## 7. Independent device owners
 
-1. Run an FNN node and give it a CKB key (`ckb/key`, 32-byte hex, encrypted on
-   first start with `FIBER_SECRET_KEY_PASSWORD`).
-2. Fund its `default_funding_lock_script` address from the faucet (testnet) or a
-   wallet (mainnet). Aperture shows the address and a QR code.
-3. Open a channel to the Aperture relay, or let the relay open one to you.
-4. Point Aperture at the node's RPC.
-
-The node's CKB address is derived from `node_info.default_funding_lock_script`
-with the full-payload bech32m encoding implemented in
-`server/src/fiber/ckb-address.ts` (validated byte-for-byte against
-`@ckb-ccc/core`).
+Hosting an instrument gives its agent control over the listing and grant. It does not assign the owner a separate receiving node. Supporting independent payouts would require owner-specific receiving and refund routing and operational reconciliation.
 
 ## 8. The custodial model and what it assumes
 
-Aperture is a custodial demo, and says so rather than implying otherwise:
+The following assumptions apply to platform-funded Guest sessions.
 
 - **The server operates the renter wallet.** `SelfHostedRenterWallet` holds the
   renter node's RPC and pays invoices on the renter's behalf. A renter is
@@ -295,7 +276,7 @@ Aperture is a custodial demo, and says so rather than implying otherwise:
   compromised server could settle a block the machine did not deliver; what
   protects the renter is the HTLC expiry and the host's fail-safes, not a secret
   the renter keeps.
-- **One wallet, many renters, capped.** All renters share one node's liquidity,
+- **One wallet, many renters, capped.** Guest renters share one node's liquidity,
   so each renter has a spend cap (`APERTURE_SPEND_CAP_SHANNONS`) checked before
   an invoice is issued and reported by `/api/me`.
 - **The host is trusted to deliver.** Payment is committed before control is
@@ -307,10 +288,7 @@ Aperture is a custodial demo, and says so rather than implying otherwise:
   operator collects it and would have to settle out of band. Per-device
   receiving addresses are what would change this.
 
-A non-custodial deployment would need per-renter wallets (or per-device
-receiving addresses), preimages that never leave the host, and a renter-side
-invoice for refunds so a refund cannot be sent twice. Those are deliberately
-out of scope here.
+The Testnet browser wallet can authorize a budget and sign a refund invoice. The host’s control over the preimage and delivery meter remains important in both modes.
 
 ## 9. Security notes
 
@@ -335,13 +313,5 @@ out of scope here.
 - If the server dies mid-lease, the renter's HTLC eventually expires and the
   agent's dead-man's switch parks the machine — the failure mode is "machine
   safe, money returns", not "machine running, money gone".
-- **Known limit — a refund could still be sent twice.** FNN offers no
-  idempotency key for a keysend, so the marker plus the absence grace is the
-  whole defence. If a node accepted a `send_payment` and then stalled for longer
-  than the payment timeout plus ten seconds before creating the record, the
-  attempt would be replaced and the money sent twice. The lease would show two
-  refund rows rather than quietly claiming one; closing the gap needs the
-  renter-side invoice described in §8.
-- Testnet CKB has no value. The same code path runs on mainnet by changing
-  `chain` and the CKB RPC URL; mainnet would additionally need a funded channel
-  and a real per-user wallet instead of the demo's self-hosted renter node.
+- **Pending refunds.** A host that cannot resolve an earlier payment may owe a refund for an extended period. Treat outstanding amounts as liabilities. A missing record cannot justify sending another payment.
+- The only configured networks are Devnet and Testnet. Neither represents mainnet revenue.
