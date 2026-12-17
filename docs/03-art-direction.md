@@ -186,7 +186,7 @@ story.
 
 ## 9. Sound
 
-The black header carries one sound preference across the marketplace and host console. Sound starts off. Each cue reinforces a visible change and all controls work in silence.
+The black header carries one sound preference across the marketplace and host console. Sound defaults to on. A brief stereo chord plays when the front door opens, or on the first permitted gesture. A saved mute preference silences both the opening and interaction cues. Each cue reinforces a visible change and all controls work in silence.
 
 - Dragging the divider moves a short mechanical sound across the stereo field. The centre has a distinct detent. The focus ring uses the same spacing and a distinct mark at 50 µm.
 - Pressing, releasing early and locking funds have separate cues. The payment animation has no success tone of its own. A live view sounds only on the first decoded frame.

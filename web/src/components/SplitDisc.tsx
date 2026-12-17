@@ -1,6 +1,8 @@
 import { cue } from '../lib/sound';
 import { ChevronsLeftRight } from 'lucide-react';
 import { useRef, type PointerEvent, type ReactNode } from 'react';
+import { OpticalRim, indexAngle } from './OpticalRim';
+import { Loupe } from './Loupe';
 import { Icon } from '../design/Icon';
 
 function rim(x: number) {
@@ -38,6 +40,7 @@ export function SplitDisc({
       else if (Math.round(old / 2.5) !== Math.round(x / 2.5)) cue('detent', x / 50 - 1);
     }
     previous.current = x;
+    track.current?.style.setProperty('--bearing', indexAngle(x));
     line.current.style.top = rim(x);
     cover.current.style.clipPath = 'inset(0 ' + (100 - x) + '% 0 0)';
     line.current.style.left = x + '%';
@@ -58,6 +61,7 @@ export function SplitDisc({
   function move(e: PointerEvent<HTMLDivElement>) {
     const d = drag.current;
     if (!d || e.pointerId !== d.id) return;
+    if (e.pointerType === 'touch' && e.currentTarget.dataset.inspected) return;
     const delta = e.clientX - d.x;
     if (!d.active && Math.abs(delta) < 4) return;
     d.active = true;
@@ -67,6 +71,7 @@ export function SplitDisc({
     const d = drag.current;
     if (!d || d.id !== e.pointerId || !slider.current || !track.current) return;
     drag.current = null;
+    if (e.pointerType === 'touch' && e.currentTarget.dataset.inspected) return;
     if (e.type === 'pointercancel') {
       paint(d.start, false);
       return;
@@ -83,7 +88,8 @@ export function SplitDisc({
     }
   }
   return (
-    <div className="disc-axis" ref={track}>
+    <div className="disc-axis" ref={track} style={{ '--bearing': indexAngle(initial) } as React.CSSProperties}>
+      <OpticalRim />
       <div
         className="disc"
         onPointerDown={begin}
@@ -105,6 +111,7 @@ export function SplitDisc({
           <Icon glyph={ChevronsLeftRight} size={23} />
         </span>
       </div>
+      <Loupe split />
       <div className="split-scale">
         <i className="engraving" />
         <input
@@ -121,7 +128,9 @@ export function SplitDisc({
             onRest?.(e.currentTarget.valueAsNumber);
           }}
         />
-        <span>Drag to reveal</span>
+        <span>
+          Drag to reveal <b className="inspect-hint"> · Hold for 2×</b>
+        </span>
       </div>
     </div>
   );

@@ -49,10 +49,10 @@ const spectral = Array.from({ length: 256 }, (_, index) => {
   return palette[i]!.map((a, c) => Math.round(a + (palette[i + 1]![c]! - a) * (t - i)));
 });
 
-export async function photographicField(subject: Subject, detail: boolean, small = false) {
+export async function photographicField(subject: Subject, detail: boolean, small = false, base = '/') {
   const img = new Image();
   const tycho = subject === 'moon' && detail;
-  img.src = '/media/half/' + (tycho ? 'tycho' : subject + (small ? '-sm' : '')) + '.webp';
+  img.src = base + 'media/half/' + (tycho ? 'tycho' : subject + (small ? '-sm' : '')) + '.webp';
   await img.decode();
   const field = document.createElement('canvas');
   const micro = subject === 'diatom';

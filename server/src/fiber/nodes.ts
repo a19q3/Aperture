@@ -160,3 +160,18 @@ export function client(id: NodeId): FnnClient {
 export function clientFor(def: NodeDef): FnnClient {
   return new FnnClient(nodeRpcUrl(def));
 }
+
+// A channel can stay ChannelReady after its peer disconnects. Check routing in
+// both directions with one test CKB. A dry run never initiates a transfer.
+export async function probeGuestRoutes(renterKey: string, hostKey: string): Promise<void> {
+  await Promise.all(
+    ([['renter', hostKey], ['host', renterKey]] as const).map(([from, target]) =>
+      client(from).sendPayment({
+        target_pubkey: target,
+        amount: '0x' + CKB.toString(16),
+        keysend: true,
+        dry_run: true,
+      }),
+    ),
+  );
+}

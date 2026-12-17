@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { OpticalField } from './OpticalField';
+import { OpticalRim } from './OpticalRim';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -212,7 +212,7 @@ export function PhoneLink({ health, failed }: { health: HealthResponse | null; f
         <div className="lens-index">
           <span /> Phone camera
         </div>
-        <h1>{title}</h1>
+        <h1>{title === 'Lend your lens.' ? <>Lend your <em>lens.</em></> : title}</h1>
         <p role="status">
           {compact && step === 'waiting'
             ? 'Preview here, or scan the code with another iPhone or Android phone.'
@@ -240,11 +240,8 @@ export function PhoneLink({ health, failed }: { health: HealthResponse | null; f
         </div>
       </div>
       <div className="lens-scope">
-        <div className="lens-rim" aria-hidden="true" />
-        <div className="lens-disc" aria-hidden="true" inert>
-          <OpticalField subject="moon" />
-          <OpticalField subject="diatom" />
-        </div>
+        <div className="lens-rim" aria-hidden="true"><OpticalRim /></div>
+        <div className="lens-disc" aria-hidden="true" />
         {qr ? (
           <img
             data-testid="phone-qr"

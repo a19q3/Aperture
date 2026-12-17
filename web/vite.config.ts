@@ -16,9 +16,9 @@ function walletIsolation(req: IncomingMessage, res: ServerResponse, next: () => 
  * dev server proxies the API and the renter WebSocket instead of duplicating
  * any backend logic.
  */
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   // The server hosts the build at the origin root, next to /agent/.
-  base: '/',
+  base: mode === 'showcase' ? '/Aperture/' : '/',
   plugins: [
     react(),
     {
@@ -53,8 +53,10 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
+    outDir: mode === 'showcase' ? 'dist-showcase' : 'dist',
+    copyPublicDir: mode !== 'showcase',
     rolldownOptions: {
-      input: {
+      input: mode === 'showcase' ? fileURLToPath(new URL('./preview.html', import.meta.url)) : {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         walletBridge: fileURLToPath(new URL('./wallet-bridge.html', import.meta.url)),
       },
@@ -62,4 +64,4 @@ export default defineConfig({
     // Plates and previews are served by the server; nothing here is large.
     chunkSizeWarningLimit: 900,
   },
-});
+}));

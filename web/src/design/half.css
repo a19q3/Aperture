@@ -130,7 +130,7 @@ html {
   overflow: clip;
   color: #fff;
   outline: none;
-  --diameter: min(calc(var(--h) - var(--header-h) - 155px), 49vw);
+  --diameter: min(calc(var(--h) - var(--header-h) - 202px), 46vw);
   --pad: calc((var(--h) - var(--header-h) - var(--diameter) - 100px) / 2);
 }
 .cover,
@@ -584,7 +584,7 @@ html {
     width: 100%;
   }
   .half-stage {
-    --diameter: min(calc(100vw - 36px), calc(var(--h) - var(--header-h) - 355px));
+    --diameter: min(calc(100vw - 62px), calc(var(--h) - var(--header-h) - 335px));
     --pad: 0;
   }
   .cover {

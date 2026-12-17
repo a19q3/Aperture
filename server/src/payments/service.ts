@@ -37,6 +37,7 @@ import {
   NODES,
   NODE_IDS,
   PROFILE,
+  probeGuestRoutes,
   client,
   type NodeId,
 } from '../fiber/nodes.js';
@@ -686,6 +687,12 @@ export class PaymentService implements PaymentPort {
           node.listPeers().catch(() => ({ peers: [] })),
           node.listChannels(),
         ]);
+        const requiredPeers: NodeId[] = id === 'relay' ? ['renter', 'host'] : ['relay'];
+        for (const peer of requiredPeers) {
+          if (!peers.peers.some((p) => p.pubkey === keys.get(peer))) {
+            problems.push(`${id} is disconnected from ${peer}`);
+          }
+        }
         nodes.push({
           id,
           name: def.name,
@@ -719,6 +726,13 @@ export class PaymentService implements PaymentPort {
       problems.push('the renter → relay → host path is incomplete');
     }
 
+    if (!problems.length) {
+      try {
+        await probeGuestRoutes(keys.get('renter')!, keys.get('host')!);
+      } catch {
+        problems.push('guest payment or refund route unavailable');
+      }
+    }
     const status: NetworkStatus = {
       profile: PROFILE,
       currency: FIBER_CURRENCY,
@@ -727,7 +741,7 @@ export class PaymentService implements PaymentPort {
       nodes,
       channels: [...channels.values()],
       ready: problems.length === 0,
-      note: problems.length === 0 ? 'all channels ready' : problems.join('; '),
+      note: problems.length === 0 ? 'payment and refund routes ready' : problems.join('; '),
     };
     this.statusCache = { at: Date.now(), status };
     return status;

@@ -8,6 +8,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Icon } from '../design/Icon';
 import { useReducedMotion } from '../lib/hooks';
 import { OpticalField } from './OpticalField';
+import { Loupe } from './Loupe';
 import { FocusRing } from './FocusRing';
 import { SplitDisc } from './SplitDisc';
 
@@ -29,7 +30,10 @@ function readPose() {
   return { subject: 'moon' as Subject, split: 50, focus: 50 };
 }
 
-export function OtherHalf({ devices }: { devices: Device[] }) {
+export function OtherHalf({ devices, previewQuote }: {
+  devices: Device[];
+  previewQuote?: (subject: Subject, focus: number) => void;
+}) {
   const [pose, setPose] = useState(readPose);
   const { subject, focus, split } = pose;
   const latest = useRef(pose);
@@ -76,7 +80,7 @@ export function OtherHalf({ devices }: { devices: Device[] }) {
     const context = gsap.context(() => {
       const transition = gsap.timeline({ paused: true });
       transition
-        .to('.cover-type, .split-scale, .disc-rule', { autoAlpha: 0, duration: 0.25, ease: 'power1.out' }, 0)
+        .to('.cover-type, .split-scale, .disc-rule, .optical-rim, .night-sky', { autoAlpha: 0, duration: 0.25, ease: 'power1.out' }, 0)
         .fromTo(view, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.23, ease: 'power1.inOut' }, 0.65)
         .fromTo(
           '.trial-copy, .trial-tools',
@@ -173,6 +177,7 @@ export function OtherHalf({ devices }: { devices: Device[] }) {
       <span id="trial" className="trial-anchor" aria-hidden="true" />
       <div className="half-stage" ref={top} tabIndex={-1} data-inside={inside}>
         <div className="cover" inert={inside}>
+          <div className="night-sky" aria-hidden="true" />
           <h1 className="cover-type cover-line">
             Control remote instruments
             <br /> by the second.
@@ -189,7 +194,11 @@ export function OtherHalf({ devices }: { devices: Device[] }) {
             onSelect={(side) => go(side === 'left' ? 'moon' : 'diatom')}
           />
           {option('diatom')}
-          <Link
+          {previewQuote ? (
+            <a className="cover-type all-link" href="#index">
+              See the receipt <Icon glyph={ArrowRight} />
+            </a>
+          ) : <Link
             className="cover-type all-link"
             to="/#index"
             onClick={(event) => {
@@ -205,7 +214,7 @@ export function OtherHalf({ devices }: { devices: Device[] }) {
             }}
           >
             All instruments <Icon glyph={ArrowRight} />
-          </Link>
+          </Link>}
         </div>
         <div className="trial" tabIndex={-1} ref={detail} inert={!inside} aria-label={title + ' free trial'}>
           <div className="trial-field">
@@ -214,7 +223,7 @@ export function OtherHalf({ devices }: { devices: Device[] }) {
               <div>
                 <span className="field-kind">Free trial · Simulation</span>
                 <h2>{title}</h2>
-                <a className="trial-source" href="/media/credits.html">
+                <a className="trial-source" href={import.meta.env.BASE_URL + 'media/credits.html'}>
                   {scene} · Recorded source <Icon glyph={ArrowUpRight} size={14} />
                 </a>
               </div>
@@ -223,6 +232,7 @@ export function OtherHalf({ devices }: { devices: Device[] }) {
               </button>
             </div>
             <i className="focus-target" aria-hidden="true" />
+            <Loupe />
           </div>
           <div className="trial-tools">
             <div className="trial-switch" data-subject={subject}>
@@ -243,7 +253,11 @@ export function OtherHalf({ devices }: { devices: Device[] }) {
               ))}
             </div>
             <FocusRing label="Trial focus" value={focus} onChange={(n) => remember({ ...pose, focus: n })} />
-            {match ? (
+            {previewQuote ? (
+              <button className="white-key" type="button" onClick={() => previewQuote(subject, focus)}>
+                Reserve time <Icon glyph={ArrowRight} />
+              </button>
+            ) : match ? (
               <Link className="white-key" to={'/devices/' + match.id + '?frame=f' + focus} viewTransition>
                 Reserve time <Icon glyph={ArrowRight} />
               </Link>

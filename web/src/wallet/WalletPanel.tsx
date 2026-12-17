@@ -525,7 +525,7 @@ function GuestMode({ primary = false }: { primary?: boolean }) {
   const [pending, setPending] = useState(false);
   return (
     <div className="wallet-guest" data-primary={primary || undefined}>
-      <p>Use shared demo funds to try a session. No passkey or deposit needed.</p>
+      <p>Use shared test funds for this demo. No passkey or deposit needed.</p>
       <Button
         variant={primary ? 'primary' : 'quiet'}
         disabled={pending}
@@ -550,6 +550,21 @@ function GuestMode({ primary = false }: { primary?: boolean }) {
   );
 }
 
+// A pair of engraved wave fronts. Static paths keep the optical pattern sharp
+// at every display density, including the phone sheet.
+const engraving = (
+  <svg className="fiber-print" viewBox="0 0 400 128" fill="none" aria-hidden="true">
+    {[0, 1].map((side) => (
+      <g key={side} transform={side ? 'translate(400 128) rotate(180)' : undefined}
+        stroke={side ? '#ff8c4e' : '#e5dfcf'} strokeWidth=".65">
+        {Array.from({length:34}, (_, i) => (
+          <path key={i} d={`M-5 ${38+i*1.67} C 102 ${-115+i*5.7} 120 ${230-i*6.8} 203 64 S 302 ${-46+i*5.8} 405 ${43+i*1.7}`} />
+        ))}
+      </g>
+    ))}
+  </svg>
+);
+
 function WalletSheet({ title, error, children }: { title: string; error: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const close = useDialogMotion(ref, () => updateWallet({ open: false }), 'sheet');
@@ -572,6 +587,7 @@ function WalletSheet({ title, error, children }: { title: string; error: string;
           Close <Icon glyph={X} />
         </Button>
       </header>
+      {title === 'Connect your wallet' && engraving}
       {error && (
         <p className="wallet-error" role="alert">
           {error}

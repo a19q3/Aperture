@@ -8,13 +8,16 @@
   "scripts": {
     "dev": "pnpm -r --parallel dev",
     "build": "pnpm -r build",
+    "build:preview": "bash scripts/preview.sh",
     "start": "pnpm --filter @aperture/server start",
     "typecheck": "pnpm -r typecheck",
 
+    "fiber:install": "bash scripts/install-fiber.sh",
     "fiber:start": "tsx fiber/scripts/start.ts",
     "fiber:stop": "tsx fiber/scripts/stop.ts",
     "fiber:status": "tsx fiber/scripts/status.ts",
     "fiber:fund": "tsx fiber/scripts/fund-testnet.ts",
+    "fiber:reconnect": "tsx fiber/scripts/bootstrap.ts --reconnect-only",
     "fiber:bootstrap": "tsx fiber/scripts/bootstrap.ts",
     "fiber:addresses": "tsx fiber/scripts/addresses.ts",
 
@@ -22,6 +25,7 @@
     "devnet:nodes": "APERTURE_NETWORK=devnet tsx fiber/scripts/start.ts",
     "devnet:fund": "APERTURE_NETWORK=devnet tsx fiber/scripts/devnet.ts fund",
     "devnet:bootstrap": "APERTURE_NETWORK=devnet tsx fiber/scripts/bootstrap.ts",
+    "devnet:verify": "bash scripts/check-devnet.sh",
     "devnet:up": "pnpm devnet:chain start && pnpm devnet:nodes && pnpm devnet:fund && pnpm devnet:bootstrap",
     "devnet:down": "APERTURE_NETWORK=devnet tsx fiber/scripts/devnet.ts stop && APERTURE_NETWORK=devnet tsx fiber/scripts/stop.ts",
 

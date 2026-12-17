@@ -1,7 +1,7 @@
 import { cue } from '../lib/sound';
 import { formatState } from '../lib/format';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowUpRight, Plus, Share2 } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Aperture, Plus, Share2 } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { formatStamp, type PairPlate } from '@aperture/shared';
 import { SplitDisc } from '../components/SplitDisc';
@@ -223,7 +223,7 @@ function PairDetail({ id, signedIn }: { id: string; signedIn: boolean }) {
               ) : (
                 <div className="pair-empty">
                   {first && photo(first)}
-                  <span>{first ? '?' : '+'}</span>
+                  <span aria-hidden="true">{first ? <Aperture size={52} strokeWidth={1.1} /> : <Plus size={48} />}</span>
                 </div>
               )}
               <div className="pair-credits">

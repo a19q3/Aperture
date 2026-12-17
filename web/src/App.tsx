@@ -7,6 +7,7 @@ import { IrisProvider } from './components/Iris';
 import { PageNote } from './components/PageNote';
 import { SiteHeader } from './components/SiteHeader';
 import { Aperture, Button } from './design';
+import { cue } from './lib/sound';
 import { applySpace } from './design/space';
 import { Cockpit } from './pages/Cockpit';
 import { DevicePage } from './pages/Device';
@@ -21,6 +22,11 @@ function Shell() {
   const previousPath = useRef<string | null>(null);
 
   useEffect(() => {
+    const previous = previousPath.current;
+    // Live control, settlement and pair publication have their own confirmations.
+    if (previous && previous !== location.pathname && !/\/(cockpit|pairs)\//.test(previous + location.pathname)) {
+      cue('turn', location.pathname === '/' ? -0.4 : 0.4);
+    }
     const anchor = location.hash && document.getElementById(location.hash.slice(1));
     if (anchor) anchor.scrollIntoView();
     else if (previousPath.current !== location.pathname) window.scrollTo(0, 0);

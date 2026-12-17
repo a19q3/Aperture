@@ -4,13 +4,17 @@
  *
  *   pnpm fiber:start
  */
-import { NODES, NODE_IDS, isRunning, startNode, waitForRpc, ensureKey, writeConfig } from './lib.js';
+import fs from 'node:fs';
+import { FIBER_BIN, NODES, NODE_IDS, isRunning, startNode, waitForRpc, ensureKey, writeConfig } from './lib.js';
 import { scriptToAddress } from '../../server/src/fiber/ckb-address.js';
 import { clientFor } from '../../server/src/fiber/nodes.js';
 
 const only = process.argv.slice(2).filter((a) => !a.startsWith('-'));
 
 async function main() {
+  if (!fs.existsSync(FIBER_BIN)) {
+    throw new Error('Missing fiber/bin/fnn. Run pnpm fiber:install before starting the nodes.');
+  }
   for (const id of NODE_IDS) {
     if (only.length && !only.includes(id)) continue;
     const def = NODES[id];

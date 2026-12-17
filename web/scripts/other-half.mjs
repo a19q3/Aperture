@@ -42,7 +42,6 @@ async function signIn(p) {
 async function rent(p, side) {
   current = p;
   await p.locator('.disc canvas[data-ready=true]').first().waitFor();
-  await p.getByTestId('sound-toggle').click();
   assert.equal(await p.getByTestId('sound-toggle').getAttribute('aria-pressed'), 'true');
   await p.evaluate(() => document.fonts.ready);
   await shot(p, side + '-home');

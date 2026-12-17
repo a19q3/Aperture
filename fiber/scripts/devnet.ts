@@ -45,7 +45,7 @@ function findBin(name: string): string {
     return execFileSync('bash', ['-lc', `command -v ${name}`], { encoding: 'utf8' }).trim();
   } catch {
     throw new Error(
-      `${name} not found. Put the CKB v0.202.0 binaries in fiber/bin/ (ckb, ckb-cli) or on PATH.`,
+      `${name} not found. Run pnpm fiber:install or put the CKB v0.202.0 binaries in fiber/bin/ (ckb, ckb-cli) or on PATH.`,
     );
   }
 }

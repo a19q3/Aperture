@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 import { motion } from 'motion/react';
 import gsap from 'gsap';
+import { cue } from './sound';
 import { useReducedMotion } from './hooks';
 
 export function SelectionIndicator({ group }: { group: string }) {
@@ -25,6 +26,7 @@ export function useDialogMotion(ref: RefObject<HTMLDialogElement | null>, onClos
     const trigger = document.activeElement;
     closing.current = false;
     dialog?.showModal();
+    if (dialog && !dialog.querySelector('video')) cue('sheet', variant === 'sheet' ? .5 : 0);
     const context = dialog && !reduced ? gsap.context(() => {
       gsap.fromTo(dialog, dialogOffset(variant), {
         opacity: 1, x: 0, y: 0, scale: 1,
@@ -42,6 +44,7 @@ export function useDialogMotion(ref: RefObject<HTMLDialogElement | null>, onClos
   return useCallback(() => {
     if (closing.current) return;
     closing.current = true;
+    cue('back');
     if (!ref.current || reduced) {
       closeCallback.current();
       return;

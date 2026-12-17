@@ -9,7 +9,7 @@ function getSource(subject: Subject, detail: boolean, thumbnail: boolean) {
   if (!sources.has(key)) {
     sources.set(
       key,
-      photographicField(subject, detail, small).catch((error) => {
+      photographicField(subject, detail, small, import.meta.env.BASE_URL).catch((error) => {
         sources.delete(key);
         throw error;
       }),

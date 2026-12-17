@@ -473,3 +473,22 @@
   font: 16px var(--sans);
   margin-top: 10px;
 }
+
+.handset:lang(en) .phone-story h1 {
+  font-family:'Instrument Serif',Georgia,serif;
+  letter-spacing:-.034em;
+  line-height:1.04;
+  font-weight:400;
+}
+.handset .phone-bar button[aria-pressed=true] { color:#ff8149; }
+.handset .phone-cover:before {
+  background:repeating-conic-gradient(#bbb 0 .3deg,transparent .3deg 3deg);
+  mask:radial-gradient(closest-side,transparent 97%,black 97.2%);
+}
+.handset .phone-cover svg { color:#ff9761; border:1px solid #fff6; }
+@media (prefers-reduced-motion:no-preference) {
+  .phone-cover:before { animation: mount-ring .77s cubic-bezier(.2,.72,.2,1); }
+  .phone-cover canvas { animation: expose-frame .55s ease-out; }
+  @keyframes mount-ring { from { transform:rotate(-12deg); opacity:0; } }
+  @keyframes expose-frame { from { opacity:.15; } }
+}

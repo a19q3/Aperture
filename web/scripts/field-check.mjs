@@ -5,7 +5,10 @@ import assert from 'node:assert/strict';
 const base = new URL(process.argv[2]).origin;
 assert(['localhost', '127.0.0.1'].includes(new URL(base).hostname));
 const out = process.argv[3] ?? '/tmp/aperture-fields';
-const browser = await chromium.launch();
+const gated = process.argv.includes('--gated');
+const browser = await chromium.launch({
+  args: ['--autoplay-policy=' + (gated ? 'document-user-activation-required' : 'no-user-gesture-required')],
+});
 const errors = [];
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 page.on('pageerror', (e) => errors.push(e.message));
@@ -59,6 +62,14 @@ const heard = async (name) => {
 };
 try {
   await load();
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.evaluate(() => localStorage.getItem('aperture.sound')), null);
+  if (gated) {
+    assert.equal(await page.evaluate(() => window.contexts[0].state), 'suspended');
+    assert.deepEqual(await meter(), []);
+    await page.keyboard.press('Tab');
+  }
+  await heard(gated ? 'Opening on the first gesture' : 'Opening without a click');
   for (const [width, height] of [
     [320, 640],
     [360, 740],
@@ -90,14 +101,28 @@ try {
       'overlap or small header target at ' + width,
     );
   }
-  assert.equal(await page.evaluate(() => window.contexts.length), 0);
+  assert.equal(await page.evaluate(() => window.contexts.length), 1);
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
   await toggle.click();
   await heard('Enable');
   await wait(200);
   await meter();
   const rect = await page.locator('.half-stage .disc').boundingBox();
+  await page.mouse.move(rect.x + rect.width * 0.3, rect.y + rect.height / 2);
+  const lens = page.locator('.cover .loupe[data-open]');
+  await lens.waitFor();
+  assert(
+    await lens
+      .locator('canvas')
+      .evaluate(
+        (canvas) =>
+          canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3] === 255,
+      ),
+  );
   await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
   await page.mouse.down();
+  await lens.waitFor({ state: 'hidden' });
   await page.mouse.move(rect.x + rect.width * 0.24, rect.y + rect.height / 2, { steps: 16 });
   await page.mouse.up();
   const split = await slider.inputValue();
@@ -130,6 +155,9 @@ try {
   assert.equal(await page.evaluate(() => scrollY), 0);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await load('/#trial');
+  await page.reload();
+  await toggle.waitFor();
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
   await focus.waitFor();
   assert.equal(await focus.inputValue(), '50.5');
   await page.getByRole('button', { name: 'Both views' }).click();
@@ -137,15 +165,48 @@ try {
   await page.locator('.subject--diatom').press('Enter');
   await focus.waitFor();
   assert.equal(await page.locator('.trial h2').textContent(), 'Diatom');
+  assert.equal(await page.evaluate(() => window.contexts.length), 0);
+  assert.deepEqual(await meter(), []);
   await toggle.click();
   await wait(250);
   await page.reload();
   await toggle.waitFor();
   assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
-  assert.equal(await page.evaluate(() => window.contexts.length), 0);
+  assert.equal(await page.evaluate(() => window.contexts.length), 1);
+  await wait(2900);
+  await meter();
   await page.locator('.trial-switch').getByText('Moon').click();
   await heard('Restored preference');
+  await wait(400);
+  await meter();
+  await page.getByRole('button', { name: 'Open wallet' }).click();
+  await page.locator('.wallet-sheet').waitFor();
+  await heard('Wallet opened');
+  await wait(350);
+  await meter();
+  await page.keyboard.press('Escape');
+  await page.locator('.wallet-sheet').waitFor({ state: 'hidden' });
+  await heard('Wallet closed');
+  await page.getByRole('link', { name: 'Field notes', exact: true }).first().click();
+  await page.waitForURL('**/captures');
+  await heard('Field notes opened');
   await toggle.click();
+  await page.goto(base + '/#index');
+  await page.getByRole('group', { name: 'Directory layout' }).waitFor();
+  const labels = () => page.locator('.index a.table__link').evaluateAll((nodes) => nodes.map((n) => n.href));
+  const gallery = page.getByRole('button', { name: 'Gallery view' });
+  const list = page.getByRole('button', { name: 'List view' });
+  assert.equal(await gallery.getAttribute('aria-pressed'), 'true');
+  const entries = await labels();
+  await list.click();
+  assert.deepEqual(await labels(), entries);
+  await page.reload();
+  await list.waitFor();
+  assert.equal(await list.getAttribute('aria-pressed'), 'true');
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+  assert.equal(await page.evaluate(() => window.contexts.length), 0);
+  await gallery.click();
+  assert.deepEqual(await labels(), entries);
   assert.deepEqual(errors, []);
   console.log('✓ Layout, gestures, audio, reload, keyboard and reduced motion');
 } finally {

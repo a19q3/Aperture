@@ -1,5 +1,4 @@
 import { cue } from '../lib/sound';
-import { SplitDisc } from '../components/SplitDisc';
 import { OpticalField } from '../components/OpticalField';
 import { MyPairs } from './Pair';
 import { useMemo, useState } from 'react';
@@ -66,15 +65,18 @@ export function FieldNotes() {
     else next.delete('compare');
     setParams(next, { replace: true, preventScrollReset: true });
   };
-  const selectPlate = (id: string) => setSelected((previous) =>
-    previous.includes(id) ? previous.filter((entry) => entry !== id) : [...previous.slice(-1), id],
-  );
+  const selectPlate = (id: string) => {
+    cue('select', selected.includes(id) ? -.4 : .4);
+    setSelected((previous) => previous.includes(id)
+      ? previous.filter((entry) => entry !== id)
+      : [...previous.slice(-1), id]);
+  };
 
   return (
     <div className="page archive-page">
       <div className="shell">
         <header className="observing-title">
-          <h1 className="t-display masthead__title">Field notes</h1>
+          <h1 className="t-display masthead__title">Field <em>notes</em></h1>
           <p className="t-lead measure">
             {allPlates.length
               ? allPlates.length + (allPlates.length === 1 ? ' observation' : ' observations') + ' · Open a frame to inspect its settings.'
@@ -126,11 +128,18 @@ export function FieldNotes() {
           <PageNote label="Field notes">Reading the log.</PageNote>
         ) : allPlates.length === 0 ? (
           <section className="archive-intro" aria-labelledby="archive-intro-title">
-            <div className="pair-art">
-              <SplitDisc label="Reveal the two sample photographs" left={<OpticalField subject="moon" focus={50}/>} right={<OpticalField subject="diatom" focus={50}/>}/>
+            <div className="sample-prints" aria-label="Sample photographs">
+              <figure>
+                <OpticalField subject="moon" focus={50} />
+                <figcaption>01　Tycho crater</figcaption>
+              </figure>
+              <figure>
+                <OpticalField subject="diatom" focus={50} />
+                <figcaption>02　Arachnoidiscus</figcaption>
+              </figure>
             </div>
             <div className="archive-intro__copy">
-              <h2 id="archive-intro-title">Two of a kind.</h2>
+              <h2 id="archive-intro-title">Two of a <em>kind.</em></h2>
               <p>Capture a frame. Invite a friend to shoot the other half. Publish the pair when you both approve.</p>
               <div className="archive-intro__actions">
                 <Button variant="primary" to="/#index">Find an instrument <Icon glyph={ArrowRight} /></Button>

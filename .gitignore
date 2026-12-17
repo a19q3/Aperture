@@ -27,3 +27,4 @@ fiber/devnet/deployer.key
 .env
 .env.*
 !.env.example
+web/dist-showcase/

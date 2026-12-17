@@ -428,7 +428,7 @@ try {
   await renter.getByTestId('row-' + camera.id).waitFor();
 
   const soundPressed = await renter.getByTestId('sound-toggle').getAttribute('aria-pressed');
-  check('sound is off until it is turned on', soundPressed === 'false', `aria-pressed=${soundPressed}`);
+  check('a new visitor has sound enabled by default', soundPressed === 'true', `aria-pressed=${soundPressed}`);
   const readTopbar = () => renter.locator('.site-header').evaluate(header =>
     [header, ...header.querySelectorAll('a, button')].map(element => {
       const { x, y, width, height } = element.getBoundingClientRect();

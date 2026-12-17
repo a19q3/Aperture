@@ -1,4 +1,5 @@
 import { ArrowRight, ChevronLeft, ChevronRight, Download, X } from 'lucide-react';
+import { Loupe } from './Loupe';
 import { Icon } from '../design/Icon';
 import { useDialogMotion } from '../lib/interaction';
 import { useRef } from 'react';
@@ -59,7 +60,11 @@ export function PlateViewer({ capture, imageUrl, deviceName, state, navigation, 
           </nav>
         )}
 
-        <img className="viewer__img" src={imageUrl} alt={caption ? `Plate ${capture.plate}: ${caption}` : `Plate ${capture.plate}`} />
+        <div className="viewer__print" key={capture.id}>
+          <img className="viewer__img" src={imageUrl} draggable={false}
+            alt={caption ? `Plate ${capture.plate}: ${caption}` : `Plate ${capture.plate}`} />
+          <Loupe />
+        </div>
 
         <div className="viewer__meta">
           <p className="viewer__caption t-serif">{caption || 'Untitled.'}</p>

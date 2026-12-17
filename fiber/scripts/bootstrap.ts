@@ -19,6 +19,7 @@ import {
   ACTIVE_PROFILE,
   PROFILE,
   nodeMultiaddr,
+  probeGuestRoutes,
   clientFor,
   type NodeId,
 } from '../../server/src/fiber/nodes.js';
@@ -197,6 +198,24 @@ async function printTopology() {
   }
 }
 
+// Local readiness can precede gossip about the other end of a two-hop route.
+// Retry only read-only probes, never an invoice dispatch with an unknown outcome.
+async function waitForRoutes() {
+  log('   • waiting for bidirectional routing');
+  await pollUntil(
+    async () => {
+      try {
+        await probeGuestRoutes(infos.renter!.pubkey, infos.host!.pubkey);
+        return { ready: true };
+      } catch (error) {
+        return { ready: false, reason: String(error) };
+      }
+    },
+    (probe) => probe.ready,
+    { intervalMs: 1500, timeoutMs: 120_000, label: 'renter → host and host → renter routes' },
+  );
+}
+
 async function smokePayment() {
   log('\n4. Escrowed payment (hold invoice → lock → settle)');
   const amount = 1n * CKB;
@@ -266,8 +285,14 @@ async function main() {
     log(`   ${id.padEnd(6)} ${infos[id]!.pubkey}`);
   }
   await connectPeers();
+  if (process.argv.includes('--reconnect-only')) {
+    await waitForRoutes();
+    log('Payment and refund routes are available. No funds were sent.');
+    return;
+  }
   await openChannels();
   await printTopology();
+  await waitForRoutes();
   await smokePayment();
   await smokeRefund();
   log('\nPayment plane verified: escrow, settlement and refund all work on real Fiber channels.');

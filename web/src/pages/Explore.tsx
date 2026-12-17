@@ -1,6 +1,6 @@
 import { cue } from '../lib/sound';
 import { OtherHalf } from '../components/OtherHalf';
-import { Aperture, ArrowDown, ArrowRight, ArrowUpRight, Camera, Clock3, Play, Telescope } from 'lucide-react';
+import { Aperture, LayoutGrid, List, ArrowDown, ArrowRight, ArrowUpRight, Camera, Clock3, Play, Telescope } from 'lucide-react';
 import { Icon } from '../design/Icon';
 import { AnimatePresence, motion } from 'motion/react';
 import { SelectionIndicator } from '../lib/interaction';
@@ -213,6 +213,19 @@ export function Explore() {
     subjects.findIndex((entry) => entry.kind === kind),
   );
   const subject = subjects[field]!;
+  const [gallery, setGallery] = useState(() => {
+    try {
+      const saved = localStorage.getItem('aperture.directory');
+      if (saved) return saved === 'gallery';
+    } catch { /* session only */ }
+    return matchMedia('(min-width: 880px)').matches;
+  });
+  function switchLayout(next: boolean) {
+    if (gallery === next) return;
+    cue('select');
+    setGallery(next);
+    try { localStorage.setItem('aperture.directory', next ? 'gallery' : 'list'); } catch { /* session only */ }
+  }
   const [film, setFilm] = useState<Film | null>(null);
   const devices = useMemo(
     () =>
@@ -358,7 +371,7 @@ export function Explore() {
       <div className="shell">
         <section id="index" className="directory" aria-labelledby="directory-title">
           <header className="directory__head">
-            <h2 id="directory-title">Instrument directory</h2>
+            <h2 id="directory-title">Instrument <em>directory</em></h2>
             {data && (
               <p className="directory__status" data-testid="world-state">
                 {available} available · {matching.length} listed
@@ -390,16 +403,22 @@ export function Explore() {
                   );
                 })}
               </nav>
+              <div className="directory__options">
               <label className="directory__available">
                 <input type="checkbox" checked={availableOnly} onChange={(event) => updateFilter(kind, event.target.checked)} />
                 Available now
               </label>
+              <div className="view-choice" role="group" aria-label="Directory layout">
+                <button type="button" aria-label="Gallery view" title="Gallery view" aria-pressed={gallery} onClick={() => switchLayout(true)}><Icon glyph={LayoutGrid} /></button>
+                <button type="button" aria-label="List view" title="List view" aria-pressed={!gallery} onClick={() => switchLayout(false)}><Icon glyph={List} /></button>
+              </div>
+              </div>
               </div>
               {error && <p role="status">Showing the last directory update. Reconnecting…</p>}
               {rows.length ? (
                 <Table
                   linkColumn="name"
-                  className="index"
+                  className={gallery ? 'index index--gallery' : 'index'}
                   columns={COLUMNS}
                   rows={rows}
                   rowKey={(row) => row.device.id}
@@ -441,7 +460,7 @@ export function Explore() {
         </section>
         <section className="guide" aria-labelledby="guide-title">
           <header className="directory__head">
-            <h2 id="guide-title">How renting works</h2>
+            <h2 id="guide-title">How renting <em>works</em></h2>
             <button className="guide__demo" type="button" onClick={() => setFilm('demo')}>
               Recorded demo <Icon glyph={Play} />
             </button>
@@ -475,7 +494,7 @@ export function Explore() {
       ) : (
         <section className="shell study-invite" aria-labelledby="study-heading">
           <div>
-            <h2 id="study-heading">Orion study</h2>
+            <h2 id="study-heading">Orion <em>study</em></h2>
             <p>Compare two recorded focus settings on the Orion Nebula.</p>
           </div>
           <Link className="type-link" to="#iris">

@@ -1,4 +1,4 @@
-import { Volume2, VolumeX, Wallet, Menu, X, Aperture } from 'lucide-react';
+import { VolumeX, Wallet, Menu, X, Aperture } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../design/Icon';
 import { openWallet, useWalletState } from '../wallet/state';
@@ -6,7 +6,37 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { shannonsToCkb } from '@aperture/shared';
 import { api } from '../lib/api';
 import { usePoll } from '../lib/hooks';
-import { useSound } from '../lib/sound';
+import { useSound, onSound } from '../lib/sound';
+
+function SoundWave() {
+  const wave = useRef<HTMLSpanElement>(null);
+  useEffect(
+    () =>
+      onSound((name) => {
+        if (!wave.current || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const duration = name === 'opening' ? 1500 : name === 'detent' ? 150 : 420;
+        Array.from(wave.current.children).forEach((bar, i) => {
+          bar.getAnimations().forEach((animation) => animation.cancel());
+          bar.animate(
+            [
+              { transform: 'scaleY(1)' },
+              { transform: 'scaleY(' + (i % 2 ? 1.35 : 1.95) + ')', offset: 0.16 },
+              { transform: 'scaleY(1)' },
+            ],
+            { duration, delay: i * 9, easing: 'ease-out' },
+          );
+        });
+      }),
+    [],
+  );
+  return (
+    <span className="sound-wave" aria-hidden="true" ref={wave}>
+      {[5, 11, 8, 16, 7, 12, 4].map((h) => (
+        <i key={h} style={{ height: h }} />
+      ))}
+    </span>
+  );
+}
 
 export function SiteHeader() {
   const { data: network } = usePoll(() => api.network(), 15000, 'network');
@@ -66,9 +96,10 @@ export function SiteHeader() {
             aria-label={sound.on ? 'Mute sound' : 'Enable sound'}
             title={networkLine + ' · Sound ' + (sound.on ? 'on' : 'off')}
             data-testid="sound-toggle"
+            data-sound-toggle=""
             onClick={sound.toggle}
           >
-            <Icon glyph={sound.on ? Volume2 : VolumeX} size={17} />
+            {sound.on ? <SoundWave /> : <Icon glyph={VolumeX} size={17} />}
           </button>
           <button
             type="button"
@@ -81,7 +112,7 @@ export function SiteHeader() {
             title={networkLine}
           >
             <Icon glyph={Wallet} size={19} />
-            <span>{ready ? shannonsToCkb(wallet.spendableShannons, 2) + ' CKB' : 'Wallet'}</span>
+            <span>{ready ? shannonsToCkb(wallet.spendableShannons, 2) + ' CKB' : network?.profile === 'testnet' ? 'Testnet wallet' : 'Wallet'}</span>
           </button>
           <button
             type="button"

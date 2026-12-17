@@ -1,5 +1,8 @@
 const KEY = 'aperture.sound';
 export type Cue =
+  | 'opening'
+  | 'turn'
+  | 'sheet'
   | 'enable'
   | 'detent'
   | 'centre'
@@ -22,12 +25,20 @@ export type Cue =
 
 function readPreference() {
   try {
-    return localStorage.getItem(KEY) === 'on';
+    return localStorage.getItem(KEY) !== 'off';
   } catch {
-    return false;
+    return true;
   }
 }
 let enabled = readPreference();
+const pulses = new Set<(name: Cue) => void>();
+export function onSound(pulse: (name: Cue) => void) {
+  pulses.add(pulse);
+  return () => {
+    pulses.delete(pulse);
+  };
+}
+
 const listeners = new Set<() => void>();
 const last = new Map<Cue, number>();
 let engine: ReturnType<typeof createEngine> | undefined;
@@ -51,13 +62,26 @@ function createEngine() {
     bus.connect(output);
     const now = ctx.currentTime + 0.003;
     let voices = 0;
-    function voice(ms: number, hz: number, duration: number, volume: number, mechanical = false, end = hz) {
+    function voice(
+      ms: number,
+      hz: number,
+      duration: number,
+      volume: number,
+      mechanical = false,
+      end = hz,
+      attack = mechanical ? 1 : 4,
+      pan = 0,
+    ) {
       const t = now + ms / 1000;
       const amp = ctx.createGain();
       amp.gain.setValueAtTime(0, t);
-      amp.gain.linearRampToValueAtTime(volume, t + (mechanical ? 0.001 : 0.004));
+      amp.gain.linearRampToValueAtTime(volume, t + attack / 1000);
       amp.gain.exponentialRampToValueAtTime(0.00001, t + duration / 1000);
-      amp.connect(bus);
+      if (pan) {
+        const spatial = ctx.createStereoPanner();
+        spatial.pan.value = pan;
+        amp.connect(spatial).connect(bus);
+      } else amp.connect(bus);
       let source: AudioScheduledSourceNode;
       if (mechanical) {
         const sample = ctx.createBufferSource();
@@ -87,6 +111,25 @@ function createEngine() {
     }
     const click = (delay: number, hz: number, level: number) => voice(delay, hz, 44, level, true, hz * 0.56);
     switch (name) {
+      case 'opening':
+        // Two glass tones meet at the centre, like the two halves of the lens.
+        voice(0, 146.83, 2680, 0.057, false, 146.83, 340);
+        voice(20, 293.66, 2310, 0.053, false, 293.66, 105, -0.55);
+        voice(100, 440, 2350, 0.045, false, 440, 155, 0.55);
+        voice(285, 880, 1510, 0.014, false, 880, 17, 0.32);
+        voice(505, 1174.66, 1810, 0.009, false, 1174.66, 55, -0.3);
+        break;
+      case 'turn':
+        // The same fifth as the opening, shorter and lower as the view changes.
+        voice(0, 800, 175, .087, true, 1850, 28);
+        voice(20, 220, 490, .057, false, 220, 45);
+        voice(69, 330, 548, .035, false, 330, 32);
+        break;
+      case 'sheet':
+        voice(0, 525, 160, .12, true, 1920, 20);
+        voice(8, 330, 310, .046, false, 330, 15);
+        voice(59, 495, 354, .028, false, 495, 23);
+        break;
       case 'enable':
         click(0, 1800, 0.16);
         voice(8, 440, 230, 0.075);
@@ -179,16 +222,33 @@ function createEngine() {
   return { ctx, output, play };
 }
 
-// Reopen only on a trusted gesture. There is no queue to replay old events
-// after restoring a tab, enabling sound or dismissing a browser autoplay gate.
+// The audio context may run immediately or stay suspended until a real gesture.
+// Only the opening is deferred. Device events that happened in silence expire.
+let opening = false;
 function unlock() {
   if (!enabled || document.hidden) return;
   try {
-    engine ??= createEngine();
-    if (engine.ctx.state !== 'running') void engine.ctx.resume().catch(() => {});
+    const active = (engine ??= createEngine());
+    const ready = () => {
+      if (!opening || active !== engine || active.ctx.state !== 'running' || document.hidden || !enabled) return;
+      opening = false;
+      cue('opening');
+    };
+    if (active.ctx.state === 'running') ready();
+    else
+      void active.ctx
+        .resume()
+        .then(ready)
+        .catch(() => {});
   } catch {
     /* unsupported audio must never interfere with control */
   }
+}
+
+/** Called once by the marketplace. A host or an instrument never plays an intro. */
+export function openSound() {
+  opening = enabled;
+  unlock();
 }
 
 function silence() {
@@ -207,7 +267,10 @@ export function soundEnabled() {
 }
 function change(next: boolean) {
   enabled = next;
-  if (!enabled) silence();
+  if (!enabled) {
+    opening = false;
+    silence();
+  }
   for (const listener of listeners) listener();
 }
 export function setSoundEnabled(next: boolean) {
@@ -229,13 +292,20 @@ export function subscribe(listener: () => void) {
   };
 }
 if (typeof window !== 'undefined') {
-  for (const type of ['pointerdown', 'pointerup', 'keydown'])
-    window.addEventListener(type, unlock, { capture: true, passive: true });
+  const activate = (event: Event) => {
+    if (!event.isTrusted) return;
+    // Don't open the sound while the first action is to mute it.
+    if (event.target instanceof Element && event.target.closest('[data-sound-toggle]')) return;
+    unlock();
+  };
+  for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click'])
+    window.addEventListener(type, activate, { capture: true, passive: true });
   window.addEventListener('storage', (e) => {
     if (e.key === KEY || !e.key) change(readPreference());
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) silence();
+    else if (opening) unlock();
   });
   window.addEventListener('pagehide', silence);
 }
@@ -248,6 +318,8 @@ const interval: Partial<Record<Cue, number>> = {
   ack: 135,
   error: 1300,
   live: 1500,
+  turn: 240,
+  sheet: 200,
   enter: 330,
   back: 330,
 };
@@ -258,6 +330,7 @@ export function cue(name: Cue, position = 0) {
   last.set(name, now);
   try {
     engine.play(name, Math.min(1, Math.max(-1, position)));
+    for (const pulse of pulses) pulse(name);
   } catch {
     /* non-essential feedback */
   }

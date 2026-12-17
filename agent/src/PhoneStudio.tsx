@@ -540,7 +540,7 @@ export function PhoneStudio() {
           {media && frame && (
             <span className="phone-caption">
               <MicOff size={15} />
-              {t('Audio off', '未开启麦克风')}
+              {t('Microphone off', '未开启麦克风')}
             </span>
           )}
         </div>
@@ -558,7 +558,7 @@ export function PhoneStudio() {
               </>
             )}
           </div>
-          <h1>{heading}</h1>
+          <h1>{heading === 'Lend your lens.' ? <>Lend your <em>lens.</em></> : heading}</h1>
           <p className="phone-about" aria-live="polite">
             {body}
           </p>

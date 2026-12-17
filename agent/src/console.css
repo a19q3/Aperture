@@ -431,3 +431,11 @@ button {
 }
 .hardware-details { margin-top: 12px; }
 .hardware-details summary { cursor: pointer; padding-block: 12px; }
+
+.console .title {
+  font-family:'Instrument Serif', Georgia, serif;
+  font-weight:400;
+  letter-spacing:-.03em;
+  line-height:1.04;
+}
+.console .host-sound[aria-pressed=true] { color:#ff8149; }
