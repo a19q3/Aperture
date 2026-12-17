@@ -75,7 +75,9 @@ if (fs.existsSync(config.webDist)) {
       next();
       return;
     }
-    res.sendFile(index);
+    // Resolve the fixed file within the build root. An absolute deployment
+    // path can include a hidden parent directory such as ~/.local/share.
+    res.sendFile('index.html', { root: config.webDist });
   });
 }
 if (fs.existsSync(config.agentDist)) {

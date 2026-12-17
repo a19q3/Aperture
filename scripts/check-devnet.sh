@@ -8,9 +8,9 @@ for command in git unshare ip curl pnpm node tar; do command -v "$command" >/dev
 unshare -Urnpf --mount-proc true
 root=$(mktemp -d "${TMPDIR:-/tmp}/aperture-review.XXXXXXXX")
 echo "Reviewing $(git rev-parse HEAD) in $root"
-mkdir "$root/app"
-git archive HEAD | tar -xf - -C "$root/app"
-cd "$root/app"
+mkdir "$root/.app"
+git archive HEAD | tar -xf - -C "$root/.app"
+cd "$root/.app"
 pnpm install --frozen-lockfile
 pnpm fiber:install
 pnpm typecheck
@@ -49,6 +49,8 @@ for suite in browser protocol pair; do
     curl -fsS "$base/api/network" | node -e '
       const data=JSON.parse(require("fs").readFileSync(0,"utf8"));
       if (data.profile!=="devnet" || !data.ready) throw Error(data.note)'
+    # Deep links must serve the same entry even under a hidden checkout path.
+    curl -fsS "$base/captures" | cmp - web/dist/index.html
     case $suite in
       browser) node web/scripts/drive.mjs --base "$base" --width 1440 --token-file "$APERTURE_DATA_DIR/renter-token.txt" --out "$out" ;;
       protocol) pnpm exec tsx server/scripts/lease-lifecycle.ts --base "$base" --token-file "$APERTURE_DATA_DIR/renter-token.txt" --admin-token-file "$APERTURE_DATA_DIR/admin-token.txt" --evidence "$out/protocol.json" ;;
