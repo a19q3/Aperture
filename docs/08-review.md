@@ -39,7 +39,7 @@ pnpm devnet:verify
 
 The verifier archives the committed tree into a new temporary directory, checks the lockfile, installs verified binaries, compiles the application and installs the matching Chromium. It runs a new CKB chain, three FNN nodes and two channels in a private user, network and PID namespace. A dummy network interface gives Chromium a local ICE candidate. No test traffic leaves this namespace. The suite verifies browser operation, protocol behavior and the cooperative photograph with separate temporary databases. It shuts down its own nodes on exit. The printed directory contains locally generated test identities and captures. Keep it private.
 
-If the machine disallows unprivileged namespaces or dummy network interfaces, use the [manual setup](../README.md#run-it) on a Linux machine without competing Aperture nodes. Native support on other platforms has not been tested. For manual setups use binaries for your own platform and the versions below. The installer targets Linux x86-64 and preserves files that differ from its pinned versions.
+If the machine disallows unprivileged namespaces or dummy network interfaces, use the [manual setup](09-local-setup.md) on a Linux machine without competing Aperture nodes. Native support on other platforms has not been tested. For manual setups use binaries for your own platform and the versions below. The installer targets Linux x86-64 and preserves files that differ from its pinned versions.
 
 |Executable|Upstream|Verified Linux x86-64 executable SHA-256|
 |---|---|---|
